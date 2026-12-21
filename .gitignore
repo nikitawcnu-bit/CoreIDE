@@ -9,3 +9,9 @@ Thumbs.db
 
 build_err.txt
 
+
+.env
+.env.*
+!.env.example
+corepair-server/.env
+android/local.properties
