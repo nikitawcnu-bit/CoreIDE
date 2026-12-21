@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoreIDE — быстрая IDE на Rust</title>
+  <meta name="description" content="CoreIDE — нативная IDE на Rust с Material You-стилем, подсветкой синтаксиса и фокусом на скорость." />
+  <meta name="theme-color" content="#12141A" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0f1117; --bg2:#12141a; --surface:#191c25; --surface2:#202532; --surface3:#2a3142;
+      --text:#e8ebf3; --muted:#a0a8b8; --primary:#8ab4ff; --primary2:#c4b0ff; --green:#8bd5a0;
+      --border:#2d3446; --glow:0 20px 60px rgba(0,0,0,.35); --radius:28px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; color:var(--text); line-height:1.55; overflow-x:hidden;
+      background:
+        radial-gradient(1100px 520px at 12% -5%, rgba(138,180,255,.24), transparent 60%),
+        radial-gradient(900px 500px at 88% 8%, rgba(196,176,255,.18), transparent 60%),
+        radial-gradient(700px 420px at 50% 100%, rgba(139,213,160,.08), transparent 60%),
+        linear-gradient(180deg,#10131a 0%, #12141a 100%);
+    }
+    a{color:inherit}
+    .wrap{max-width:1180px;margin:0 auto;padding:24px 22px 72px}
+    .nav{
+      display:flex;align-items:center;justify-content:space-between;gap:16px;
+      padding:14px 18px;margin:8px 0 18px;background:rgba(25,28,37,.72);
+      border:1px solid rgba(255,255,255,.06);border-radius:999px;backdrop-filter:blur(14px);
+      position:sticky;top:14px;z-index:10;box-shadow:0 8px 30px rgba(0,0,0,.18);
+    }
+    .brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.2px;font-size:18px;text-decoration:none}
+    .brand-mark{
+      width:38px;height:38px;border-radius:14px;display:grid;place-items:center;
+      background:linear-gradient(135deg,#7aa2f7,#bb9af7);color:#11141b;font-weight:800;
+      box-shadow:0 8px 20px rgba(122,162,247,.28);
+    }
+    .nav-links{display:flex;gap:8px;flex-wrap:wrap}
+    .nav-links a{text-decoration:none;color:var(--muted);padding:10px 14px;border-radius:999px;font-size:14px;font-weight:600}
+    .nav-links a:hover{background:rgba(255,255,255,.05);color:var(--text)}
+    .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:center;padding:42px 0 20px}
+    .eyebrow{
+      display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:999px;
+      background:rgba(122,162,247,.12);border:1px solid rgba(122,162,247,.25);color:#cfe0ff;font-size:13px;font-weight:700;
+    }
+    .eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px rgba(139,213,160,.12)}
+    h1{margin:20px 0 16px;font-size:62px;line-height:1.02;letter-spacing:-0.035em;max-width:760px}
+    .grad{background:linear-gradient(135deg,var(--primary) 0%,#b7caff 45%,var(--primary2) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .lead{font-size:19px;color:var(--muted);max-width:720px;margin:0}
+    .actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:30px}
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:15px 24px;border-radius:999px;
+      text-decoration:none;font-weight:700;font-size:15px;border:1px solid transparent;transition:all .18s ease;cursor:pointer;
+    }
+    .btn:hover{transform:translateY(-2px)}
+    .btn-primary{background:linear-gradient(135deg,#8ab4ff,#a8c7ff);color:#11141b;box-shadow:0 10px 28px rgba(138,180,255,.24)}
+    .btn-secondary{background:rgba(255,255,255,.04);color:var(--text);border-color:var(--border)}
+    .btn-secondary:hover{background:rgba(255,255,255,.08)}
+    .meta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+    .pill{padding:9px 14px;border-radius:999px;background:#1a2030;border:1px solid #303a52;color:#c8d5ef;font-size:13px;font-weight:600}
+
+    /* App preview */
+    .hero-card{
+      background:linear-gradient(180deg,rgba(32,37,50,.95),rgba(25,28,37,.95));
+      border:1px solid var(--border);border-radius:32px;padding:18px;box-shadow:var(--glow);position:relative;overflow:hidden;
+    }
+    .hero-card::before{content:"";position:absolute;inset:-1px;background:radial-gradient(500px 220px at 20% 0%,rgba(138,180,255,.18),transparent 60%);pointer-events:none}
+    .app{border-radius:20px;overflow:hidden;border:1px solid #343b4f;background:#151821;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .app-top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#1d2230;border-bottom:1px solid #343b4f}
+    .d{width:10px;height:10px;border-radius:50%}.dr{background:#f7768e}.dy{background:#e0af68}.dg{background:#8bd5a0}
+    .app-top .title{margin-left:8px;color:#c7d2ea;font-size:12px;font-family:"JetBrains Mono",monospace}
+    .app-body{display:grid;grid-template-columns:170px 1fr;min-height:320px}
+    .side{background:#181c27;border-right:1px solid #2d3446;padding:14px}
+    .side .h{font-size:11px;color:#8f98aa;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+    .side .item{padding:8px 10px;border-radius:10px;color:#b8c2d8;font-size:12px;margin-bottom:4px}
+    .side .item.active{background:#27314a;color:#d7e6ff}
+    .editor{padding:14px 16px;font-family:"JetBrains Mono",monospace;font-size:12px;line-height:1.8}
+    .tabs{display:flex;gap:8px;margin-bottom:12px}
+    .tab{padding:7px 12px;border-radius:999px;background:#202636;color:#aeb8cc;font-size:11px}
+    .tab.active{background:#2b3a5e;color:#d7e6ff;border:1px solid #4562a3}
+    .ln{color:#5f6a82;user-select:none}
+    .kw{color:#bb9af7}.fn{color:#7aa2f7}.st{color:#9ece6a}.cm{color:#6b748d}.ty{color:#7dcfff}
+    .logo-badge{display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05)}
+    .logo-badge img{width:44px;height:44px}
+    .logo-badge strong{display:block;font-size:14px}
+    .logo-badge span{color:var(--muted);font-size:12px}
+
+    .section{margin-top:36px}
+    .section-head{margin-bottom:18px}
+    .section h2{margin:0;font-size:34px;letter-spacing:-0.02em}
+    .section p.sub{margin:8px 0 0;color:var(--muted);max-width:700px}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+    .card{background:rgba(25,28,37,.78);border:1px solid var(--border);border-radius:26px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+    .feature .icon{
+      width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:22px;margin-bottom:14px;
+      background:linear-gradient(135deg,rgba(138,180,255,.18),rgba(196,176,255,.16));border:1px solid rgba(138,180,255,.2);
+    }
+    .feature h3{margin:0 0 8px;font-size:20px}
+    .feature p{margin:0;color:var(--muted);font-size:15px}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .code{
+      margin:0;background:#0d1017;border:1px solid #2a3142;border-radius:22px;padding:20px;
+      font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;line-height:1.75;color:#dbe2f2;overflow:auto;
+    }
+    .code .c{color:#6b748d}
+    .list{margin:0;padding-left:20px;color:var(--muted)}
+    .list li{margin:8px 0}
+
+    /* Palette */
+    .palette{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:14px}
+    .swatch{border-radius:18px;padding:14px;border:1px solid rgba(255,255,255,.06);min-height:96px;display:flex;flex-direction:column;justify-content:flex-end}
+    .swatch b{font-size:13px}.swatch span{font-size:11px;opacity:.85;font-family:"JetBrains Mono",monospace}
+
+    .preview{border-radius:26px;overflow:hidden;border:1px solid var(--border);background:#11141b;box-shadow:var(--glow)}
+    .preview-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#1a1e28;border-bottom:1px solid var(--border)}
+    .preview-top span{margin-left:10px;color:var(--muted);font-size:13px;font-family:"JetBrains Mono",monospace}
+    .preview iframe{width:100%;height:540px;border:0;background:#11141b}
+
+    .docs-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+    .doc-link{display:block;padding:16px;border-radius:18px;text-decoration:none;background:rgba(255,255,255,.03);border:1px solid var(--border);font-weight:600;color:#dbe4f7;transition:.18s}
+    .doc-link:hover{background:rgba(138,180,255,.1);border-color:rgba(138,180,255,.28);transform:translateY(-1px)}
+    .doc-link small{display:block;margin-top:6px;color:var(--muted);font-weight:500}
+    .footer{margin-top:40px;padding:22px 4px 0;border-top:1px solid var(--border);color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px}
+    .footer strong{color:var(--text)}
+    @media (max-width:980px){
+      .hero,.split{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.docs-grid{grid-template-columns:1fr 1fr}.palette{grid-template-columns:1fr 1fr 1fr}
+      h1{font-size:46px}.nav{border-radius:24px}.app-body{grid-template-columns:1fr}.side{display:none}
+    }
+    @media (max-width:560px){
+      h1{font-size:38px}.docs-grid{grid-template-columns:1fr}.palette{grid-template-columns:1fr 1fr}.btn{width:100%}.preview iframe{height:420px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="#"><div class="brand-mark">◉</div> CoreIDE</a>
+      <div class="nav-links">
+        <a href="#features">Возможности</a>
+        <a href="#start">Запуск</a>
+        <a href="#mockup">Мокап</a>
+        <a href="#docs">Документы</a>
+        <a href="https://github.com/nikitawcnu-bit/CoreIDE">GitHub</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> Rust • Material You • Нативный прототип</div>
+        <h1><span class="grad">CoreIDE</span> — IDE, которая не мешает писать код</h1>
+        <p class="lead">Быстрая, спокойная и нативная среда разработки на Rust. Material You-стиль, понятные настройки, подсветка синтаксиса и интерфейс, который ставит код на первое место.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE">Открыть репозиторий</a>
+          <a class="btn btn-secondary" href="./mockup.html">Открыть мокап</a>
+          <a class="btn btn-secondary" href="#start">Как запустить</a>
+        </div>
+        <div class="meta-row">
+          <div class="pill">⚡ Нативный Rust</div>
+          <div class="pill">🎨 Material You</div>
+          <div class="pill">⌨️ Keyboard-first</div>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <div class="app">
+          <div class="app-top">
+            <div class="d dr"></div><div class="d dy"></div><div class="d dg"></div>
+            <span class="title">CoreIDE — main.rs</span>
+          </div>
+          <div class="app-body">
+            <div class="side">
+              <div class="h">Проводник</div>
+              <div class="item active">main.rs</div>
+              <div class="item">theme.rs</div>
+              <div class="item">Cargo.toml</div>
+              <div class="item">README.md</div>
+              <div class="h" style="margin-top:14px">Настройки</div>
+              <div class="item">Тёмная тема</div>
+              <div class="item">Material You</div>
+            </div>
+            <div class="editor">
+              <div class="tabs">
+                <div class="tab active">main.rs</div>
+                <div class="tab">theme.rs</div>
+              </div>
+              <div><span class="ln"> 1 </span><span class="kw">fn</span> <span class="fn">main</span>() {</div>
+              <div><span class="ln"> 2 </span>    <span class="cm">// CoreIDE — фокус на коде</span></div>
+              <div><span class="ln"> 3 </span>    <span class="kw">let</span> app = <span class="ty">CoreIdeApp</span>::new();</div>
+              <div><span class="ln"> 4 </span>    app.<span class="fn">run</span>();</div>
+              <div><span class="ln"> 5 </span>}</div>
+              <div><span class="ln"> 6 </span></div>
+              <div><span class="ln"> 7 </span><span class="kw">struct</span> <span class="ty">CoreIdeApp</span> {</div>
+              <div><span class="ln"> 8 </span>    theme: <span class="ty">MaterialTheme</span>,</div>
+              <div><span class="ln"> 9 </span>    tabs: <span class="ty">Vec</span>&lt;<span class="ty">EditorTab</span>&gt;,</div>
+              <div><span class="ln">10 </span>}</div>
+            </div>
+          </div>
+        </div>
+        <div class="logo-badge">
+          <img src="./icon.svg" alt="Иконка CoreIDE" />
+          <div>
+            <strong>CoreIDE</strong>
+            <span>Нативная IDE на Rust в стиле Material You</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="section-head">
+        <h2>Сделано для фокуса</h2>
+        <p class="sub">CoreIDE сочетает нативную скорость, аккуратный визуальный язык и базовые инструменты, нужные каждый день.</p>
+      </div>
+      <div class="grid">
+        <article class="card feature">
+          <div class="icon">🎨</div>
+          <h3>Material You</h3>
+          <p>Тональные поверхности, мягкие скругления и акцент, который настраивается seed-цветом под ваш вкус.</p>
+        </article>
+        <article class="card feature">
+          <div class="icon">⚙️</div>
+          <h3>Понятные настройки</h3>
+          <p>Тема, размер шрифта, номера строк, перенос строк, табы и панели — всё рядом и без перегруза.</p>
+        </article>
+        <article class="card feature">
+          <div class="icon">✍️</div>
+          <h3>Подсветка синтаксиса</h3>
+          <p>Редактор с вкладками и подсветкой кода помогает быстро ориентироваться в проектах на Rust и не только.</p>
+        </article>
+      </div>
+
+      <div class="palette">
+        <div class="swatch" style="background:#7AA2F7;color:#10131a"><b>Primary</b><span>#7AA2F7</span></div>
+        <div class="swatch" style="background:#BB9AF7;color:#10131a"><b>Accent</b><span>#BB9AF7</span></div>
+        <div class="swatch" style="background:#1A1D26;color:#e8ebf3"><b>Surface</b><span>#1A1D26</span></div>
+        <div class="swatch" style="background:#12141A;color:#e8ebf3;border-color:#2d3446"><b>Background</b><span>#12141A</span></div>
+        <div class="swatch" style="background:#8BD5A0;color:#10131a"><b>Success</b><span>#8BD5A0</span></div>
+      </div>
+    </section>
+
+    <section class="section split" id="start">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:30px">Быстрый запуск</h2>
+        <p style="color:var(--muted);margin-top:0">Нужен установленный Rust toolchain (cargo).</p>
+        <pre class="code"><span class="c"># Клонировать репозиторий</span>
+git clone https://github.com/nikitawcnu-bit/CoreIDE.git
+cd CoreIDE
+
+<span class="c"># Запустить прототип</span>
+cargo run</pre>
+        <p style="color:var(--muted);margin-bottom:0">После запуска откроется нативное окно CoreIDE с редактором, настройками и Material You-темой.</p>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0;font-size:30px">Что уже есть в прототипе</h2>
+        <ul class="list">
+          <li>Нативный GUI на Rust (<code>eframe/egui</code>)</li>
+          <li>Material You-палитра из seed-цвета</li>
+          <li>Тёмная и светлая тема</li>
+          <li>Вкладки редактора и номера строк</li>
+          <li>Подсветка синтаксиса (<code>syntect</code>)</li>
+          <li>Открытие и сохранение файлов</li>
+          <li>Проводник, нижняя панель, строка состояния</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="mockup">
+      <div class="section-head">
+        <h2>Мокап интерфейса</h2>
+        <p class="sub">Дизайн-концепт CoreIDE — спокойная тёмная тема, аккуратная геометрия и фокус на редакторе.</p>
+      </div>
+      <div class="preview">
+        <div class="preview-top">
+          <div class="d dr"></div><div class="d dy"></div><div class="d dg"></div>
+          <span>docs/mockup.html</span>
+        </div>
+        <iframe src="./mockup.html" title="Мокап CoreIDE" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="section-head">
+        <h2>Документация проекта</h2>
+        <p class="sub">Дизайн и архитектура CoreIDE собраны в отдельных документах.</p>
+      </div>
+      <div class="docs-grid">
+        <a class="doc-link" href="./BRAND.md">Бренд<small>Айдентика и стиль</small></a>
+        <a class="doc-link" href="./PRODUCT_SPEC.md">Спецификация<small>Продукт и roadmap</small></a>
+        <a class="doc-link" href="./UI_LAYOUT.md">UI Layout<small>Структура окна</small></a>
+        <a class="doc-link" href="./EDITOR_UX.md">UX редактора<small>Поведение и сценарии</small></a>
+        <a class="doc-link" href="./ARCHITECTURE.md">Архитектура<small>Технический план</small></a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div><strong>CoreIDE</strong> — быстрая, сфокусированная IDE на Rust.</div>
+      <div><a href="https://github.com/nikitawcnu-bit/CoreIDE" style="color:#cfe0ff;text-decoration:none">github.com/nikitawcnu-bit/CoreIDE</a></div>
+    </footer>
+  </div>
+</body>
+</html>
