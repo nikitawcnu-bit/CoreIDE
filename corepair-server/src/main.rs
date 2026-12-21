@@ -1,4 +1,4 @@
-mod error;
+﻿mod error;
 mod models;
 mod routes;
 mod state;
@@ -33,7 +33,9 @@ async fn main() {
         .expect("failed to bind TCP listener");
 
     info!("corepair-server listening on http://{addr}");
+    info!("mobile:  http://{addr}/mobile");
     info!("health:  http://{addr}/health");
+    info!("mcp:     http://{addr}/mcp");
     info!("ws:      ws://{addr}/ws");
 
     axum::serve(listener, app)

@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a1020" />
+  <title>CorePair — Мобильная панель</title>
+  <style>
+    :root {
+      --bg-a: #08111f;
+      --bg-b: #12284a;
+      --bg-c: #1a3a5c;
+      --glass: rgba(255, 255, 255, 0.10);
+      --glass-strong: rgba(255, 255, 255, 0.16);
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --glass-border-soft: rgba(255, 255, 255, 0.10);
+      --text: #eef6ff;
+      --muted: #b9c9dd;
+      --accent: #7dd3fc;
+      --accent-2: #a78bfa;
+      --ok: #86efac;
+      --warn: #fcd34d;
+      --bad: #fca5a5;
+      --shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 700px at 10% -10%, #3b82f640, transparent 60%),
+        radial-gradient(900px 600px at 100% 10%, #a78bfa35, transparent 55%),
+        radial-gradient(700px 500px at 50% 120%, #22d3ee25, transparent 60%),
+        linear-gradient(180deg, var(--bg-b) 0%, var(--bg-a) 100%);
+      min-height: 100vh;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom) 16px;
+      overflow-x: hidden;
+    }
+    .orb {
+      position: fixed;
+      border-radius: 999px;
+      filter: blur(2px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.7;
+    }
+    .orb.a { width: 220px; height: 220px; top: 60px; right: -60px; background: radial-gradient(circle at 30% 30%, #93c5fd90, #6366f120 70%); }
+    .orb.b { width: 180px; height: 180px; bottom: 120px; left: -50px; background: radial-gradient(circle at 30% 30%, #67e8f980, #06b6d410 70%); }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 20px 0 40px;
+    }
+    .hero {
+      padding: 22px 20px;
+      margin-bottom: 16px;
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .logo {
+      width: 52px; height: 52px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa 60%, #22d3ee);
+      box-shadow: 0 8px 24px rgba(96,165,250,0.35);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #08111f;
+      font-size: 20px;
+      flex: 0 0 auto;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.15;
+      letter-spacing: 0.2px;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--glass-border-soft);
+      color: #dbeafe;
+      font-size: 12px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #94a3b8;
+      box-shadow: 0 0 0 4px rgba(148,163,184,0.12);
+      flex: 0 0 auto;
+    }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 0 4px rgba(134,239,172,0.14); }
+    .dot.bad { background: var(--bad); box-shadow: 0 0 0 4px rgba(252,165,165,0.14); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 0 4px rgba(252,211,77,0.14); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 760px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .span-2 { grid-column: span 2; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.06));
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+    .card p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: linear-gradient(180deg, rgba(125,211,252,0.28), rgba(167,139,250,0.18));
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease, background 0.15s ease;
+      min-height: 44px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+    }
+    button:hover { filter: brightness(1.06); }
+    button:active { transform: translateY(1px) scale(0.995); }
+    button.secondary {
+      background: rgba(255,255,255,0.08);
+    }
+    button:disabled { opacity: 0.6; cursor: default; }
+
+    .field {
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: #d7e7fb;
+      margin-bottom: 6px;
+    }
+    .field input {
+      width: 100%;
+      min-height: 46px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(7, 16, 32, 0.35);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .field input:focus {
+      border-color: rgba(125,211,252,0.7);
+      box-shadow: 0 0 0 3px rgba(125,211,252,0.15);
+    }
+
+    .status-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(5, 12, 24, 0.35);
+      border: 1px solid rgba(255,255,255,0.10);
+      min-height: 54px;
+    }
+    .status-title {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .status-value {
+      font-size: 14px;
+      line-height: 1.5;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .big-code {
+      margin-top: 10px;
+      display: none;
+      padding: 16px;
+      border-radius: 18px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(125,211,252,0.18), rgba(167,139,250,0.10));
+      border: 1px solid rgba(125,211,252,0.35);
+    }
+    .big-code .label {
+      font-size: 12px;
+      color: #dbeafe;
+      margin-bottom: 6px;
+    }
+    .big-code .code {
+      font-size: 34px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #f0f9ff;
+      word-break: break-word;
+    }
+    .big-code .hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .agents-list {
+      margin-top: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .agent {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    .agent-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 6px;
+    }
+    .agent-name {
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.3;
+    }
+    .agent-badge {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(134,239,172,0.14);
+      color: #bbf7d0;
+      border: 1px solid rgba(134,239,172,0.25);
+      white-space: nowrap;
+    }
+    .agent-meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .empty {
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px dashed rgba(255,255,255,0.18);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      background: rgba(255,255,255,0.03);
+    }
+    .footer {
+      margin-top: 16px;
+      text-align: center;
+      color: #9fb3cc;
+      font-size: 12px;
+      line-height: 1.6;
+      padding: 10px 8px;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    a { color: #bae6fd; }
+  </style>
+</head>
+<body>
+  <div class="orb a"></div>
+  <div class="orb b"></div>
+  <div class="wrap">
+    <header class="hero">
+      <div class="brand">
+        <div class="logo">CP</div>
+        <div>
+          <h1>CorePair</h1>
+          <p class="subtitle">Мобильная панель подключения к серверу CoreIDE. Проверьте сервер, получите код пары и просмотрите подключённые устройства.</p>
+        </div>
+      </div>
+      <div class="meta-row">
+        <div class="pill"><span class="dot" id="serverDot"></span><span id="serverPill">Сервер: проверка...</span></div>
+        <div class="pill"><span class="dot ok"></span><span id="originPill" class="mono">/</span></div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="card">
+        <h2>Состояние сервера</h2>
+        <p>Проверка доступности CorePair API. Используется endpoint <span class="mono">/health</span>.</p>
+        <div class="row">
+          <button id="btnHealth">Проверить здоровье</button>
+          <button id="btnVersion" class="secondary">Версия</button>
+        </div>
+        <div class="status-box">
+          <div class="status-title">Результат</div>
+          <div class="status-value" id="healthResult">Нажмите кнопку, чтобы выполнить проверку.</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Код для сопряжения</h2>
+        <p>Создайте код пары для этого телефона или другого устройства. Код подтверждается через API сервера.</p>
+        <div class="field">
+          <label for="deviceName">Имя устройства</label>
+          <input id="deviceName" type="text" maxlength="60" placeholder="Например: Мой телефон" />
+        </div>
+        <div class="field">
+          <label for="platform">Платформа</label>
+          <input id="platform" type="text" maxlength="40" placeholder="android / ios / web" />
+        </div>
+        <div class="row">
+          <button id="btnPair">Получить код пары</button>
+          <button id="btnCopyCode" class="secondary">Скопировать код</button>
+        </div>
+        <div class="big-code" id="pairBox">
+          <div class="label">Код подтверждения</div>
+          <div class="code mono" id="pairCode">—</div>
+          <div class="hint" id="pairHint"></div>
+        </div>
+        <div class="status-box">
+          <div class="status-title">Статус сопряжения</div>
+          <div class="status-value" id="pairResult">Код ещё не запрошен.</div>
+        </div>
+      </section>
+
+      <section class="card span-2">
+        <h2>Подключённые агенты</h2>
+        <p>Список устройств/агентов, которые уже подтверждены в CorePair (in-memory состояние сервера).</p>
+        <div class="row">
+          <button id="btnAgents">Обновить список</button>
+          <button id="btnAutoRefresh" class="secondary">Автообновление: выкл.</button>
+        </div>
+        <div class="agents-list" id="agentsList">
+          <div class="empty">Список пока не загружен.</div>
+        </div>
+      </section>
+
+      <section class="card span-2">
+        <h2>MCP-статус</h2>
+        <p>Быстрая проверка MCP-слоя сервера через <span class="mono">POST /mcp</span> (метод <span class="mono">tools/list</span>).</p>
+        <div class="row">
+          <button id="btnMcp" class="secondary">Проверить MCP</button>
+        </div>
+        <div class="status-box">
+          <div class="status-title">Ответ MCP</div>
+          <div class="status-value mono" id="mcpResult">Проверка ещё не выполнялась.</div>
+        </div>
+      </section>
+    </main>
+
+    <div class="footer">
+      CorePair mobile web panel • работает по той же сети, что и сервер • API: <span class="mono">/health</span>, <span class="mono">/api/v1/*</span>, <span class="mono">/mcp</span>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const serverDot = $('serverDot');
+    const serverPill = $('serverPill');
+    const originPill = $('originPill');
+    const healthResult = $('healthResult');
+    const pairResult = $('pairResult');
+    const pairBox = $('pairBox');
+    const pairCode = $('pairCode');
+    const pairHint = $('pairHint');
+    const agentsList = $('agentsList');
+    const mcpResult = $('mcpResult');
+    const deviceNameInput = $('deviceName');
+    const platformInput = $('platform');
+    const btnAutoRefresh = $('btnAutoRefresh');
+
+    let lastPairCode = '';
+    let autoRefreshTimer = null;
+
+    function setServerStatus(state, text) {
+      serverDot.className = 'dot ' + (state || '');
+      serverPill.textContent = text;
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '—';
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        return d.toLocaleString('ru-RU');
+      } catch { return iso; }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    async function apiFetch(path, options) {
+      const res = await fetch(path, {
+        headers: { 'Accept': 'application/json', ...(options && options.headers ? options.headers : {}) },
+        ...options
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+      if (!res.ok) {
+        const msg = (data && (data.message || data.error)) ? (data.message || data.error) : ('HTTP ' + res.status);
+        const err = new Error(msg);
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    }
+
+    async function checkHealth() {
+      setServerStatus('warn', 'Сервер: проверка...');
+      healthResult.textContent = 'Запрос к /health...';
+      try {
+        const data = await apiFetch('/health');
+        setServerStatus('ok', 'Сервер: онлайн');
+        healthResult.textContent = 'OK • ' + (data.service || 'corepair-server') + '\nВремя сервера: ' + fmtTime(data.time);
+      } catch (e) {
+        setServerStatus('bad', 'Сервер: недоступен');
+        healthResult.textContent = 'Ошибка: ' + e.message;
+      }
+    }
+
+    async function checkVersion() {
+      healthResult.textContent = 'Запрос к /version...';
+      try {
+        const data = await apiFetch('/version');
+        healthResult.textContent = 'Сервис: ' + (data.name || 'corepair-server') + '\nВерсия: ' + (data.version || 'unknown');
+      } catch (e) {
+        healthResult.textContent = 'Ошибка: ' + e.message;
+      }
+    }
+
+    function defaultDeviceName() {
+      const ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) return 'Android телефон';
+      if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone/iPad';
+      return 'Мобильный браузер';
+    }
+
+    function defaultPlatform() {
+      const ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) return 'android';
+      if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+      return 'web';
+    }
+
+    async function createPairCode() {
+      const deviceName = deviceNameInput.value.trim() || defaultDeviceName();
+      const platform = platformInput.value.trim() || defaultPlatform();
+      pairResult.textContent = 'Создаём код пары...';
+      $('btnPair').disabled = true;
+      try {
+        const data = await apiFetch('/api/v1/pair/device-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_name: deviceName, platform: platform })
+        });
+        lastPairCode = data.user_code || '';
+        pairCode.textContent = lastPairCode || '—';
+        pairHint.textContent = 'Действует ' + Math.round((data.expires_in_seconds || 600) / 60) + ' мин. • Интервал опроса: ' + (data.interval_seconds || 5) + ' c' +
+          (data.verification_uri ? '\nURI подтверждения: ' + data.verification_uri : '');
+        pairBox.style.display = 'block';
+        pairResult.textContent = 'Код создан для устройства "' + deviceName + '" (' + platform + ').\nПодтвердите его на стороне клиента/сервера (endpoint /api/v1/pair/confirm).';
+      } catch (e) {
+        pairResult.textContent = 'Ошибка при создании кода: ' + e.message;
+      } finally {
+        $('btnPair').disabled = false;
+      }
+    }
+
+    async function copyPairCode() {
+      const code = lastPairCode || pairCode.textContent || '';
+      if (!code || code === '—') {
+        pairResult.textContent = 'Сначала получите код пары.';
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(code);
+        pairResult.textContent = 'Код скопирован в буфер обмена: ' + code;
+      } catch {
+        pairResult.textContent = 'Не удалось скопировать автоматически. Код: ' + code;
+      }
+    }
+
+    function renderAgents(agents) {
+      if (!agents || agents.length === 0) {
+        agentsList.innerHTML = '<div class="empty">Пока нет подключённых агентов. Создайте код пары и подтвердите его, чтобы устройство появилось в списке.</div>';
+        return;
+      }
+      agentsList.innerHTML = agents.map((a) => {
+        const name = escapeHtml(a.name || 'Без имени');
+        const platform = escapeHtml(a.platform || 'unknown');
+        const status = escapeHtml(a.status || 'unknown');
+        const id = escapeHtml(a.id || '');
+        const paired = escapeHtml(fmtTime(a.paired_at));
+        const seen = escapeHtml(fmtTime(a.last_seen_at));
+        return `
+          <div class="agent">
+            <div class="agent-top">
+              <div class="agent-name">${name}</div>
+              <div class="agent-badge">${status}</div>
+            </div>
+            <div class="agent-meta">
+              Платформа: <span class="mono">${platform}</span><br/>
+              ID: <span class="mono">${id}</span><br/>
+              Подключён: ${paired}<br/>
+              Последняя активность: ${seen}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadAgents() {
+      agentsList.innerHTML = '<div class="empty">Загрузка списка агентов...</div>';
+      try {
+        const data = await apiFetch('/api/v1/agents');
+        renderAgents(data.agents || []);
+        setServerStatus('ok', 'Сервер: онлайн');
+      } catch (e) {
+        agentsList.innerHTML = '<div class="empty">Ошибка загрузки: ' + escapeHtml(e.message) + '</div>';
+        setServerStatus('bad', 'Сервер: недоступен');
+      }
+    }
+
+    async function checkMcp() {
+      mcpResult.textContent = 'Запрос к /mcp (tools/list)...';
+      try {
+        const data = await apiFetch('/mcp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+        });
+        const tools = (((data || {}).result || {}).tools || []).map(t => t.name);
+        mcpResult.textContent = 'OK • MCP отвечает.\nИнструменты: ' + (tools.length ? tools.join(', ') : '(пусто)');
+      } catch (e) {
+        mcpResult.textContent = 'Ошибка MCP: ' + e.message;
+      }
+    }
+
+    function toggleAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+        btnAutoRefresh.textContent = 'Автообновление: выкл.';
+        return;
+      }
+      autoRefreshTimer = setInterval(() => { loadAgents(); }, 5000);
+      btnAutoRefresh.textContent = 'Автообновление: вкл.';
+      loadAgents();
+    }
+
+    $('btnHealth').addEventListener('click', checkHealth);
+    $('btnVersion').addEventListener('click', checkVersion);
+    $('btnPair').addEventListener('click', createPairCode);
+    $('btnCopyCode').addEventListener('click', copyPairCode);
+    $('btnAgents').addEventListener('click', loadAgents);
+    $('btnMcp').addEventListener('click', checkMcp);
+    btnAutoRefresh.addEventListener('click', toggleAutoRefresh);
+
+    originPill.textContent = window.location.origin;
+    deviceNameInput.value = defaultDeviceName();
+    platformInput.value = defaultPlatform();
+
+    // Initial load
+    checkHealth();
+    loadAgents();
+  </script>
+</body>
+</html>

@@ -1,53 +1,40 @@
 # CorePair Server
 
-`corepair-server` — отдельный серверный скелет для **CorePair**: связки устройств и агентов экосистемы CoreIDE.
+`corepair-server` — минимальный сервер (MVP/stub) для проекта **CorePair**: подключение и сопряжение устройств/агентов CoreIDE.
 
-## Назначение
+## Что это
 
-CorePair нужен как серверная точка координации между:
+CorePair нужен как безопасный слой между клиентами CoreIDE (desktop/mobile), локальными агентами и будущим MCP/agent bridge.
 
-- клиентами CoreIDE (desktop/mobile),
-- пользовательскими аккаунтами,
-- агентами и устройствами, которые нужно безопасно связать,
-- будущим мостом для MCP/agent-коммуникации.
+Текущая версия — in-memory каркас без постоянной БД.
 
-Текущая версия — минимальный скелет (MVP-заготовка) без реальной базы данных. Данные хранятся в памяти процесса и сбрасываются при перезапуске.
-
-## Что уже есть
+## Возможности
 
 - HTTP API на `axum` + `tokio`.
-- `GET /health` — проверка состояния сервиса.
-- `GET /version` — версия сервиса.
-- Заглушки аккаунтов:
+- Health/version endpoints:
+  - `GET /health`
+  - `GET /version`
+- Auth stub (in-memory):
   - `POST /api/v1/auth/register`
   - `POST /api/v1/auth/login`
   - `GET /api/v1/auth/me`
-- Заглушки связки устройств:
+- Pairing stub (device-code flow):
   - `POST /api/v1/pair/device-code`
   - `POST /api/v1/pair/confirm`
   - `GET /api/v1/agents`
-- WebSocket-заглушка: `GET /ws`.
+- MCP-style JSON-RPC endpoint:
+  - `POST /mcp`
+  - методы: `initialize`, `ping`, `tools/list`, `tools/call`
+  - инструменты (`tools/call`): `ping`, `get_server_info`, `list_agents`, `create_pair_code`
+- Мобильная web-страница (Liquid Glass UI, русский интерфейс):
+  - `GET /` и `GET /mobile`
+  - проверка здоровья сервера
+  - создание кода сопряжения
+  - просмотр списка агентов
+  - быстрая проверка MCP (`tools/list`)
+- WebSocket stub: `GET /ws` (hello/ack).
 
-## Структура проекта
-
-```text
-corepair-server/
-  Cargo.toml
-  README.md
-  src/
-    main.rs        # запуск сервера, tracing, graceful shutdown
-    error.rs       # единый формат ошибок API
-    models.rs      # DTO/модели запросов и ответов
-    state.rs       # in-memory состояние (заглушка хранилища)
-    routes/
-      mod.rs       # сборка роутера
-      health.rs    # health/version
-      auth.rs      # register/login/me
-      pairing.rs   # device code/pair/agents
-      ws.rs        # WebSocket-заглушка
-```
-
-## Быстрый запуск
+## Быстрый старт
 
 Требования: установленный Rust toolchain (stable).
 
@@ -65,6 +52,11 @@ curl http://127.0.0.1:8787/health
 curl http://127.0.0.1:8787/version
 ```
 
+Мобильная панель:
+
+- локально: `http://127.0.0.1:8787/mobile`
+- с телефона в той же сети: `http://<IP_ПК>:8787/mobile`
+
 ## Переменные окружения
 
 - `COREPAIR_PORT` — порт HTTP-сервера (по умолчанию `8787`).
@@ -78,63 +70,38 @@ $env:RUST_LOG="info"
 cargo run
 ```
 
-## Протокол (заглушка)
+## MCP endpoint (пример)
 
-### 1) Проверка сервиса
+`POST /mcp` принимает JSON-RPC-подобный запрос.
 
-- `GET /health` -> статус сервиса и текущее время.
-- `GET /version` -> имя и версия.
+Пример `tools/list`:
 
-### 2) Аккаунты (in-memory stub)
-
-- `POST /api/v1/auth/register`
-  - тело: `{ "email": "...", "password": "...", "display_name": "..." }`
-  - результат: токен сессии и публичный профиль.
-- `POST /api/v1/auth/login`
-  - тело: `{ "email": "...", "password": "..." }`
-  - результат: токен сессии и профиль.
-- `GET /api/v1/auth/me`
-  - заголовок: `Authorization: Bearer <token>`
-  - результат: профиль текущего пользователя.
-
-> Важно: это заглушка. Пароли и сессии хранятся в памяти процесса, без хэширования и без постоянного хранилища.
-
-### 3) Связка устройства (device code flow, stub)
-
-- `POST /api/v1/pair/device-code`
-  - тело: `{ "device_name": "My PC", "platform": "windows" }`
-  - результат: `device_code`, `user_code`, `verification_uri`, сроки действия.
-- `POST /api/v1/pair/confirm`
-  - тело: `{ "user_code": "XXXX-XXXX" }`
-  - результат: связанный агент + `access_token` (заглушка).
-- `GET /api/v1/agents`
-  - результат: список связанных агентов/устройств в памяти.
-
-### 4) WebSocket (stub)
-
-- `GET /ws` — устанавливает WebSocket-соединение.
-- При подключении сервер отправляет приветственное JSON-сообщение `type=hello`.
-- На текстовые сообщения отвечает `type=ack` с эхом.
-- Бинарные сообщения в заглушке не поддерживаются.
-
-Пример приветствия:
-
-```json
-{"type":"hello","service":"corepair-server","message":"CorePair WebSocket stub connected"}
+```bash
+curl -X POST http://127.0.0.1:8787/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
-## Ограничения текущего скелета
+Пример `tools/call` (`create_pair_code`):
 
-- Нет реальной БД (только in-memory).
-- Нет настоящей аутентификации/безопасного хранения паролей.
-- Нет реального протокола подтверждения владения устройством.
-- Нет персистентных агентов, очередей сообщений и маршрутизации команд.
-- WebSocket пока служит только как транспортная заглушка.
+```bash
+curl -X POST http://127.0.0.1:8787/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"create_pair_code","arguments":{"device_name":"My Phone","platform":"android"}}}'
+```
 
-## Следующие шаги (рекомендуемые)
+## Ограничения текущей версии
 
-1. Подключить постоянное хранилище (SQLite/PostgreSQL).
-2. Ввести нормальную модель идентификации (хэш паролей, refresh/session tokens).
-3. Реализовать полноценный device-code flow с подтверждением от авторизованного пользователя.
-4. Добавить протокол сообщений для агентов (heartbeat, capabilities, command routing).
-5. Встроить наблюдаемость и политики безопасности (rate limit, audit log, mTLS/подписи).
+- Нет постоянной БД (всё в памяти).
+- Нет реальной криптографии/безопасного хранения паролей и токенов.
+- Нет полноценной аутентификации и авторизации для MCP/агентов.
+- Pairing подтверждается упрощённо (stub).
+- WebSocket — только базовый echo/ack.
+
+## Следующие шаги
+
+1. Добавить постоянное хранилище (SQLite/PostgreSQL).
+2. Реализовать нормальный auth и lifecycle токенов.
+3. Довести device-code flow до production-сценария.
+4. Расширить MCP-инструменты (статус агентов, команды, bridge).
+5. Добавить policy/audit/rate limiting.

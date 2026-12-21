@@ -215,3 +215,19 @@ CorePair должен стать "диспетчером доверия и ма�
 4. Определить версионированный протокол сообщений WS (envelope + типы событий).
 5. Добавить MCP bridge слой (реестр инструментов, маршрутизация, policy enforcement).
 6. Добавить тесты API/протокола и интеграционные сценарии Windows/Linux/Android.
+
+## 9. Текущее состояние MVP (corepair-server)
+
+В corepair-server/ реализован минимальный рабочий каркас:
+
+- HTTP API (здоровье, auth stub, pairing stub, список агентов).
+- MCP-style JSON-RPC endpoint POST /mcp с методами initialize, ping, 	ools/list, 	ools/call.
+- Базовые MCP-инструменты: ping, get_server_info, list_agents, create_pair_code (поверх in-memory state).
+- Мобильная web-страница GET /mobile (также /) на русском языке в стиле Liquid Glass:
+  - проверка /health;
+  - создание кода сопряжения;
+  - просмотр списка агентов;
+  - быстрая проверка MCP.
+- CORS включён (для локального MVP), WebSocket stub сохранён.
+
+Это основа для следующего шага: реальная авторизация, подтверждение pairing от авторизованного пользователя, персистентность и расширение MCP-инструментов.
