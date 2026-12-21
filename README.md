@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
 
 <img src="assets/icon.svg" width="120" alt="CoreIDE logo" />
 
@@ -8,10 +8,10 @@
 
 [![Rust](https://img.shields.io/badge/Rust-1.76%2B-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-Material%20You-7AA2F7)](docs/DESIGN_SYSTEM.md)
-[![Targets](https://img.shields.io/badge/Targets-Windows%20%7C%20Linux%20%7C%20Android-8BD5A0)](#платформы)
-[![License](https://img.shields.io/badge/License-MIT-BB9AF7)](#лицензия)
+[![Targets](https://img.shields.io/badge/Targets-Windows%20%7C%20Linux%20%7C%20Android-8BD5A0)](#?????????)
+[![License](https://img.shields.io/badge/License-MIT-BB9AF7)](#????????)
 
-[Сайт проекта](docs/index.html) · [Мокап интерфейса](docs/mockup.html) · [Архитектура](docs/ARCHITECTURE.md) · [Документы](#документация)
+[Сайт проекта](docs/index.html) · [Мокап интерфейса](docs/mockup.html) · [Архитектура](docs/ARCHITECTURE.md) · [Документы](#????????????)
 
 </div>
 
