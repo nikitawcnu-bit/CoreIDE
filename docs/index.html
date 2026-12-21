@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
   <style>
     :root{
       --bg:#0f1117; --bg2:#12141a; --surface:#191c25; --surface2:#202532; --surface3:#2a3142;
@@ -90,7 +91,9 @@
     .section p.sub{margin:8px 0 0;color:var(--muted);max-width:700px}
     .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
     .card{background:rgba(25,28,37,.78);border:1px solid var(--border);border-radius:26px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
-    .feature .icon{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:22px;margin-bottom:14px;background:linear-gradient(135deg,rgba(138,180,255,.18),rgba(196,176,255,.16));border:1px solid rgba(138,180,255,.2);}
+    .feature .icon{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;margin-bottom:14px;background:linear-gradient(135deg,rgba(138,180,255,.18),rgba(196,176,255,.16));border:1px solid rgba(138,180,255,.2);color:#aecdff;}
+    .ms{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:24px;line-height:1;display:inline-block;vertical-align:middle;-webkit-font-smoothing:antialiased;}
+    .pill .ms{font-size:16px;margin-right:4px;color:#aecdff;}
     .feature h3{margin:0 0 8px;font-size:20px}
     .feature p{margin:0;color:var(--muted);font-size:15px}
     .split{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -140,9 +143,9 @@
           <a class="btn btn-secondary" href="#start">Как запустить</a>
         </div>
         <div class="meta-row">
-          <div class="pill">⚡ Нативный Rust</div>
-          <div class="pill">🎨 Material You</div>
-          <div class="pill">📱 Windows / Linux / Android</div>
+          <div class="pill"><span class="ms">bolt</span>Нативный Rust</div>
+          <div class="pill"><span class="ms">palette</span>Material You</div>
+          <div class="pill"><span class="ms">devices</span>Windows / Linux / Android</div>
         </div>
       </div>
 
@@ -198,17 +201,17 @@
       </div>
       <div class="grid">
         <article class="card feature">
-          <div class="icon">🎨</div>
+          <div class="icon"><span class="ms">palette</span></div>
           <h3>Material You</h3>
           <p>Тональные поверхности, мягкие скругления и акцент, который настраивается seed-цветом под ваш вкус.</p>
         </article>
         <article class="card feature">
-          <div class="icon">⚙️</div>
+          <div class="icon"><span class="ms">settings</span></div>
           <h3>Понятные настройки</h3>
           <p>Тема, размер шрифта, номера строк, перенос строк, табы и панели — всё рядом и без перегруза.</p>
         </article>
         <article class="card feature">
-          <div class="icon">✍️</div>
+          <div class="icon"><span class="ms">code</span></div>
           <h3>Подсветка синтаксиса</h3>
           <p>Редактор с вкладками и подсветкой кода помогает быстро ориентироваться в проектах на Rust и не только.</p>
         </article>
@@ -230,17 +233,17 @@
       </div>
       <div class="grid">
         <article class="card feature">
-          <div class="icon">🔌</div>
+          <div class="icon"><span class="ms">extension</span></div>
           <h3>Плагины и ИИ</h3>
           <p>Система плагинов, подключение ИИ-агентов и нейросетей прямо в рабочий процесс. Запуск кода без полной компиляции.</p>
         </article>
         <article class="card feature">
-          <div class="icon">🌐</div>
+          <div class="icon"><span class="ms">public</span></div>
           <h3>Доступ откуда угодно</h3>
           <p>Если компьютер включён и CoreIDE запущена (или лежит в tray), можно подключиться удалённо.</p>
         </article>
         <article class="card feature">
-          <div class="icon">📱</div>
+          <div class="icon"><span class="ms">smartphone</span></div>
           <h3>CorePair + мобильный клиент</h3>
           <p>MCP-сервер <strong>CorePair</strong> для связки устройств и подключения к агентам (OpenCode, Codex, Claude Code) с Android.</p>
         </article>
