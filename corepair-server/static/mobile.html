@@ -349,7 +349,34 @@
         </div>
       </section>
 
-      <section class="card">
+            <section class="card span-2" id="authCard">
+        <h2>Аккаунт</h2>
+        <p id="authModeText">Проверка режима авторизации...</p>
+        <div class="field">
+          <label for="authEmail">Email</label>
+          <input id="authEmail" type="email" maxlength="120" placeholder="you@example.com" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="authPassword">Пароль</label>
+          <input id="authPassword" type="password" maxlength="120" placeholder="Минимум 6 символов" autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="authDisplayName">Имя (для регистрации, необязательно)</label>
+          <input id="authDisplayName" type="text" maxlength="60" placeholder="Alex" />
+        </div>
+        <div class="row">
+          <button id="btnRegister">Регистрация</button>
+          <button id="btnLogin" class="secondary">Войти</button>
+          <button id="btnMe" class="secondary">Профиль</button>
+          <button id="btnLogout" class="secondary">Выйти</button>
+        </div>
+        <div class="status-box">
+          <div class="status-title">Статус аккаунта</div>
+          <div class="status-value" id="authResult">Не выполнен вход.</div>
+        </div>
+      </section>
+
+<section class="card">
         <h2>Код для сопряжения</h2>
         <p>Создайте код пары для этого телефона или другого устройства. Код подтверждается через API сервера.</p>
         <div class="field">
@@ -608,6 +635,128 @@
       loadAgents();
     }
 
+
+    // --- Auth (Supabase/local) ---
+    const authResult = $('authResult');
+    const authModeText = $('authModeText');
+    const authEmail = $('authEmail');
+    const authPassword = $('authPassword');
+    const authDisplayName = $('authDisplayName');
+
+    function getSession() {
+      try { return JSON.parse(localStorage.getItem('corepair_session') || 'null'); } catch { return null; }
+    }
+    function setSession(s) {
+      if (!s) localStorage.removeItem('corepair_session');
+      else localStorage.setItem('corepair_session', JSON.stringify(s));
+    }
+    function authHeaders() {
+      const s = getSession();
+      if (s && s.token) return { 'Authorization': 'Bearer ' + s.token };
+      return {};
+    }
+    function showSession(s) {
+      if (!s || !s.token) {
+        authResult.textContent = 'Не выполнен вход.';
+        return;
+      }
+      const u = s.user || {};
+      authResult.textContent = 'Вход выполнен.
+Email: ' + (u.email || '-') + '
+Имя: ' + (u.display_name || '-') + '
+ID: ' + (u.id || '-') + '
+Режим: ' + (s.mode || '-');
+    }
+
+    async function loadAuthConfig() {
+      try {
+        const cfg = await apiFetch('/api/v1/auth/config');
+        if (cfg.supabase_configured) {
+          authModeText.textContent = 'Режим: Supabase Auth (' + (cfg.supabase_url || 'configured') + '). Войдите или зарегистрируйтесь по email и паролю.';
+        } else {
+          authModeText.textContent = 'Режим: локальный (in-memory). Supabase не настроен (SUPABASE_URL / SUPABASE_ANON_KEY). Можно использовать локальный вход для теста.';
+        }
+        return cfg;
+      } catch (e) {
+        authModeText.textContent = 'Не удалось получить конфиг авторизации: ' + e.message;
+        return null;
+      }
+    }
+
+    async function doRegister() {
+      const email = authEmail.value.trim();
+      const password = authPassword.value;
+      const display_name = authDisplayName.value.trim() || undefined;
+      if (!email || !password) { authResult.textContent = 'Введите email и пароль.'; return; }
+      authResult.textContent = 'Регистрация...';
+      try {
+        const data = await apiFetch('/api/v1/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, display_name })
+        });
+        if (!data.token) {
+          setSession(null);
+          authResult.textContent = 'Регистрация создана, но сессия не выдана. Подтвердите email (если требуется) и войдите.';
+          return;
+        }
+        setSession(data);
+        showSession(data);
+      } catch (e) {
+        authResult.textContent = 'Ошибка регистрации: ' + e.message;
+      }
+    }
+
+    async function doLogin() {
+      const email = authEmail.value.trim();
+      const password = authPassword.value;
+      if (!email || !password) { authResult.textContent = 'Введите email и пароль.'; return; }
+      authResult.textContent = 'Вход...';
+      try {
+        const data = await apiFetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        setSession(data);
+        showSession(data);
+      } catch (e) {
+        authResult.textContent = 'Ошибка входа: ' + e.message;
+      }
+    }
+
+    async function doMe() {
+      const s = getSession();
+      if (!s || !s.token) { authResult.textContent = 'Сначала войдите.'; return; }
+      authResult.textContent = 'Запрос профиля...';
+      try {
+        const data = await apiFetch('/api/v1/auth/me', { headers: { ...authHeaders() } });
+        s.user = data;
+        setSession(s);
+        showSession(s);
+      } catch (e) {
+        authResult.textContent = 'Ошибка: ' + e.message;
+        if (e.status === 401) { setSession(null); }
+      }
+    }
+
+    async function doLogout() {
+      const s = getSession();
+      if (!s || !s.token) { setSession(null); showSession(null); return; }
+      authResult.textContent = 'Выход...';
+      try {
+        await apiFetch('/api/v1/auth/logout', { method: 'POST', headers: { ...authHeaders() } });
+      } catch (e) {
+        // clear local session anyway
+      }
+      setSession(null);
+      showSession(null);
+    }
+
+    $('btnRegister').addEventListener('click', doRegister);
+    $('btnLogin').addEventListener('click', doLogin);
+    $('btnMe').addEventListener('click', doMe);
+    $('btnLogout').addEventListener('click', doLogout);
     $('btnHealth').addEventListener('click', checkHealth);
     $('btnVersion').addEventListener('click', checkVersion);
     $('btnPair').addEventListener('click', createPairCode);
@@ -623,6 +772,8 @@
     // Initial load
     checkHealth();
     loadAgents();
+    loadAuthConfig();
+    showSession(getSession());
   </script>
 </body>
 </html>

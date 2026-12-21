@@ -2,6 +2,7 @@
 mod models;
 mod routes;
 mod state;
+mod supabase;
 
 use std::net::SocketAddr;
 
@@ -18,6 +19,7 @@ async fn main() {
     init_tracing();
 
     let state = AppState::new();
+    let auth_mode = state.auth_mode().to_string();
     let app = routes::router(state)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http());
@@ -37,6 +39,7 @@ async fn main() {
     info!("health:  http://{addr}/health");
     info!("mcp:     http://{addr}/mcp");
     info!("ws:      ws://{addr}/ws");
+    info!("auth mode: {}", auth_mode);
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

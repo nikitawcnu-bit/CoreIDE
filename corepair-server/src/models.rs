@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize)]
@@ -26,7 +27,12 @@ pub struct User {
 #[derive(Debug, Clone, Serialize)]
 pub struct AuthResponse {
     pub token: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_in: Option<i64>,
     pub user: UserPublic,
+    pub mode: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,6 +64,27 @@ pub struct LoginRequest {
     pub email: String,
     pub password: String,
 }
+
+#[derive(Debug, Deserialize)]
+pub struct RefreshRequest {
+    pub refresh_token: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AuthConfigResponse {
+    pub mode: String,
+    pub supabase_configured: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supabase_url: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LogoutResponse {
+    pub ok: bool,
+    pub mode: String,
+}
+
+
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentDevice {

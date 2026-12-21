@@ -70,6 +70,52 @@ $env:RUST_LOG="info"
 cargo run
 ```
 
+
+## Supabase Auth (optional)
+
+By default the server uses local in-memory auth (stub). To enable Supabase Auth, set env vars before start:
+
+- `SUPABASE_URL` - your Supabase project URL (example: `https://xxxx.supabase.co`)
+- `SUPABASE_ANON_KEY` - public anon key (safe for client-side use with RLS)
+
+Optional:
+- `COREPAIR_PORT` - server port (default `8787`)
+- `RUST_LOG` - log level
+
+PowerShell example:
+
+```powershell
+$env:SUPABASE_URL="https://YOUR_PROJECT.supabase.co"
+$env:SUPABASE_ANON_KEY="YOUR_ANON_KEY"
+$env:COREPAIR_PORT="8787"
+cargo run
+```
+
+When Supabase is configured, these endpoints proxy to Supabase GoTrue:
+- `POST /api/v1/auth/register` -> `/auth/v1/signup`
+- `POST /api/v1/auth/login` -> `/auth/v1/token?grant_type=password`
+- `GET /api/v1/auth/me` -> `/auth/v1/user`
+- `POST /api/v1/auth/logout` -> `/auth/v1/logout`
+- `POST /api/v1/auth/refresh` -> `/auth/v1/token?grant_type=refresh_token`
+- `GET /api/v1/auth/config` -> returns current auth mode (no secrets)
+
+If `SUPABASE_URL` / `SUPABASE_ANON_KEY` are not set, the server falls back to local in-memory auth.
+
+### Supabase setup checklist (what to do in Supabase)
+
+1. Create a Supabase project.
+2. In Project Settings -> API copy:
+   - Project URL -> `SUPABASE_URL`
+   - `anon` public key -> `SUPABASE_ANON_KEY`
+3. In Authentication -> Providers enable Email provider.
+4. (Recommended for quick local testing) In Authentication -> Providers -> Email disable "Confirm email", or be ready to confirm email before login.
+5. Start `corepair-server` with env vars and open `/mobile`.
+6. Register/login from the mobile page. Session is stored in browser localStorage.
+
+Notes:
+- Do NOT use `service_role` key in CorePair server/mobile client.
+- This is a minimal auth shell/proxy for MVP; production needs RLS policies, proper session handling, and rate limiting.
+
 ## MCP endpoint (пример)
 
 `POST /mcp` принимает JSON-RPC-подобный запрос.

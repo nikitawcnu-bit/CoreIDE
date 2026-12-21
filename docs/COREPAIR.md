@@ -231,3 +231,43 @@ CorePair должен стать "диспетчером доверия и ма�
 - CORS включён (для локального MVP), WebSocket stub сохранён.
 
 Это основа для следующего шага: реальная авторизация, подтверждение pairing от авторизованного пользователя, персистентность и расширение MCP-инструментов.
+
+
+## 10. Supabase integration (MVP, configurable)
+
+The server supports two auth modes:
+
+- `local` (default): in-memory stub (no persistence)
+- `supabase`: proxies auth requests to Supabase GoTrue HTTP API
+
+### Environment variables
+
+- `SUPABASE_URL` (required for supabase mode), e.g. `https://xxxx.supabase.co`
+- `SUPABASE_ANON_KEY` (required for supabase mode)
+- `COREPAIR_PORT` (optional, default `8787`)
+
+If both Supabase vars are set, server starts in `supabase` mode. Otherwise it falls back to `local`.
+
+### API endpoints (auth)
+
+- `POST /api/v1/auth/register` - register (email/password)
+- `POST /api/v1/auth/login` - login (email/password)
+- `POST /api/v1/auth/logout` - logout (Bearer token)
+- `POST /api/v1/auth/refresh` - refresh session (refresh_token)
+- `GET /api/v1/auth/me` - current user (Bearer token)
+- `GET /api/v1/auth/config` - auth mode/config (no secrets)
+
+### What to configure in Supabase
+
+1. Create project.
+2. Copy Project URL and anon key from Project Settings -> API.
+3. Enable Email auth provider (Authentication -> Providers -> Email).
+4. For quick testing, disable email confirmation (or confirm emails manually).
+5. Run server with `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+6. Use `/mobile` to register/login; session is stored in localStorage.
+
+### Notes
+
+- Use only the `anon` key in this project. Do not use `service_role`.
+- Mobile/web client stores session tokens in localStorage (MVP only).
+- Next step: tie Supabase user identity to device pairing/agent ownership and add RLS-backed persistence.

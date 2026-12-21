@@ -5,6 +5,7 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 use crate::models::{AgentDevice, DeviceCodeResponse, User};
+use crate::supabase::{SupabaseClient, SupabaseConfig};
 
 #[derive(Debug, Clone)]
 pub struct Session {
@@ -34,13 +35,24 @@ pub struct InnerState {
 #[derive(Clone, Default)]
 pub struct AppState {
     pub inner: Arc<RwLock<InnerState>>,
+    pub supabase: Option<SupabaseClient>,
 }
 
 impl AppState {
     pub fn new() -> Self {
+        let supabase = SupabaseConfig::from_env().map(SupabaseClient::new);
         Self {
             inner: Arc::new(RwLock::new(InnerState::default())),
+            supabase,
         }
+    }
+
+    pub fn auth_mode(&self) -> &'static str {
+        if self.supabase.is_some() { "supabase" } else { "local" }
+    }
+
+    pub fn supabase_configured(&self) -> bool {
+        self.supabase.is_some()
     }
 
     pub async fn register_user(
