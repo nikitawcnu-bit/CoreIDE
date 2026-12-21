@@ -1,65 +1,185 @@
 use eframe::egui::Color32;
 
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub struct MaterialTheme {
     pub dark: bool,
     pub primary: Color32,
+    pub on_primary: Color32,
     pub on_primary_container: Color32,
     pub primary_container: Color32,
+    pub secondary: Color32,
     pub secondary_container: Color32,
     pub on_secondary_container: Color32,
     pub background: Color32,
     pub surface: Color32,
+    pub surface_dim: Color32,
     pub surface_container_low: Color32,
     pub surface_container: Color32,
     pub surface_container_high: Color32,
+    pub surface_container_highest: Color32,
     pub on_surface: Color32,
     pub on_surface_variant: Color32,
+    pub outline: Color32,
     pub outline_variant: Color32,
+    pub glass: Color32,
+    pub glass_border: Color32,
     pub ok: Color32,
     pub warn: Color32,
+    pub error: Color32,
 }
 
 impl MaterialTheme {
     pub fn from_seed(seed: [u8; 3], dark: bool) -> Self {
         let seed = Color32::from_rgb(seed[0], seed[1], seed[2]);
         let (h, s, _l) = rgb_to_hsl(seed);
-        let primary = if dark { hsl_to_rgb(h, (s * 0.85).clamp(0.2, 0.9), 0.72) } else { hsl_to_rgb(h, (s * 0.90).clamp(0.2, 0.9), 0.40) };
-        let primary_container = if dark { hsl_to_rgb(h, (s * 0.55).clamp(0.15, 0.8), 0.28) } else { hsl_to_rgb(h, (s * 0.60).clamp(0.15, 0.8), 0.86) };
-        let on_primary_container = if dark { hsl_to_rgb(h, (s * 0.35).clamp(0.05, 0.7), 0.92) } else { hsl_to_rgb(h, (s * 0.45).clamp(0.05, 0.7), 0.12) };
+        let sat = (s * 0.85).clamp(0.18, 0.90);
 
-        let secondary_h = (h + 20.0) % 360.0;
-        let secondary_container = if dark { hsl_to_rgb(secondary_h, 0.20, 0.26) } else { hsl_to_rgb(secondary_h, 0.25, 0.88) };
-        let on_secondary_container = if dark { hsl_to_rgb(secondary_h, 0.20, 0.90) } else { hsl_to_rgb(secondary_h, 0.20, 0.18) };
+        let primary = if dark {
+            hsl_to_rgb(h, sat, 0.74)
+        } else {
+            hsl_to_rgb(h, sat, 0.40)
+        };
+        let on_primary = if dark {
+            hsl_to_rgb(h, sat * 0.6, 0.12)
+        } else {
+            Color32::from_rgb(255, 255, 255)
+        };
+        let primary_container = if dark {
+            hsl_to_rgb(h, (sat * 0.55).clamp(0.12, 0.75), 0.28)
+        } else {
+            hsl_to_rgb(h, (sat * 0.55).clamp(0.12, 0.75), 0.88)
+        };
+        let on_primary_container = if dark {
+            hsl_to_rgb(h, (sat * 0.35).clamp(0.05, 0.7), 0.92)
+        } else {
+            hsl_to_rgb(h, (sat * 0.45).clamp(0.05, 0.7), 0.14)
+        };
+
+        let secondary_h = (h + 24.0) % 360.0;
+        let secondary = if dark {
+            hsl_to_rgb(secondary_h, 0.28, 0.72)
+        } else {
+            hsl_to_rgb(secondary_h, 0.30, 0.42)
+        };
+        let secondary_container = if dark {
+            hsl_to_rgb(secondary_h, 0.22, 0.24)
+        } else {
+            hsl_to_rgb(secondary_h, 0.28, 0.90)
+        };
+        let on_secondary_container = if dark {
+            hsl_to_rgb(secondary_h, 0.18, 0.92)
+        } else {
+            hsl_to_rgb(secondary_h, 0.20, 0.16)
+        };
 
         let neutral_h = h;
-        let background = if dark { hsl_to_rgb(neutral_h, 0.10, 0.08) } else { hsl_to_rgb(neutral_h, 0.15, 0.98) };
-        let surface = if dark { hsl_to_rgb(neutral_h, 0.10, 0.10) } else { hsl_to_rgb(neutral_h, 0.12, 0.96) };
-        let surface_container_low = if dark { hsl_to_rgb(neutral_h, 0.10, 0.12) } else { hsl_to_rgb(neutral_h, 0.10, 0.94) };
-        let surface_container = if dark { hsl_to_rgb(neutral_h, 0.10, 0.15) } else { hsl_to_rgb(neutral_h, 0.10, 0.92) };
-        let surface_container_high = if dark { hsl_to_rgb(neutral_h, 0.10, 0.19) } else { hsl_to_rgb(neutral_h, 0.10, 0.89) };
+        let background = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.075)
+        } else {
+            hsl_to_rgb(neutral_h, 0.18, 0.985)
+        };
+        let surface_dim = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.095)
+        } else {
+            hsl_to_rgb(neutral_h, 0.10, 0.94)
+        };
+        let surface = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.115)
+        } else {
+            hsl_to_rgb(neutral_h, 0.12, 0.975)
+        };
+        let surface_container_low = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.14)
+        } else {
+            hsl_to_rgb(neutral_h, 0.10, 0.955)
+        };
+        let surface_container = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.17)
+        } else {
+            hsl_to_rgb(neutral_h, 0.10, 0.935)
+        };
+        let surface_container_high = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.21)
+        } else {
+            hsl_to_rgb(neutral_h, 0.10, 0.91)
+        };
+        let surface_container_highest = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.25)
+        } else {
+            hsl_to_rgb(neutral_h, 0.10, 0.885)
+        };
 
-        let on_surface = if dark { Color32::from_rgb(230, 232, 239) } else { Color32::from_rgb(28, 30, 36) };
-        let on_surface_variant = if dark { Color32::from_rgb(170, 176, 190) } else { Color32::from_rgb(78, 84, 98) };
-        let outline_variant = if dark { hsl_to_rgb(neutral_h, 0.10, 0.28) } else { hsl_to_rgb(neutral_h, 0.10, 0.78) };
+        let on_surface = if dark {
+            Color32::from_rgb(236, 238, 244)
+        } else {
+            Color32::from_rgb(27, 30, 36)
+        };
+        let on_surface_variant = if dark {
+            Color32::from_rgb(176, 182, 196)
+        } else {
+            Color32::from_rgb(76, 82, 96)
+        };
+        let outline = if dark {
+            hsl_to_rgb(neutral_h, 0.08, 0.46)
+        } else {
+            hsl_to_rgb(neutral_h, 0.08, 0.62)
+        };
+        let outline_variant = if dark {
+            hsl_to_rgb(neutral_h, 0.10, 0.30)
+        } else {
+            hsl_to_rgb(neutral_h, 0.10, 0.80)
+        };
+
+        // "Glass" surfaces: slightly translucent-looking solid colors (egui doesn't do real blur)
+        let glass = if dark {
+            Color32::from_rgba_unmultiplied(42, 48, 62, 210)
+        } else {
+            Color32::from_rgba_unmultiplied(255, 255, 255, 215)
+        };
+        let glass_border = if dark {
+            Color32::from_rgba_unmultiplied(140, 160, 200, 45)
+        } else {
+            Color32::from_rgba_unmultiplied(120, 140, 180, 55)
+        };
 
         Self {
             dark,
             primary,
+            on_primary,
             on_primary_container,
             primary_container,
+            secondary,
             secondary_container,
             on_secondary_container,
             background,
             surface,
+            surface_dim,
             surface_container_low,
             surface_container,
             surface_container_high,
+            surface_container_highest,
             on_surface,
             on_surface_variant,
+            outline,
             outline_variant,
-            ok: Color32::from_rgb(139, 213, 160),
-            warn: Color32::from_rgb(224, 175, 104),
+            glass,
+            glass_border,
+            ok: if dark {
+                Color32::from_rgb(139, 213, 160)
+            } else {
+                Color32::from_rgb(46, 140, 90)
+            },
+            warn: if dark {
+                Color32::from_rgb(240, 196, 120)
+            } else {
+                Color32::from_rgb(176, 112, 24)
+            },
+            error: if dark {
+                Color32::from_rgb(255, 138, 128)
+            } else {
+                Color32::from_rgb(186, 48, 48)
+            },
         }
     }
 }
@@ -75,7 +195,11 @@ fn rgb_to_hsl(c: Color32) -> (f32, f32, f32) {
         return (0.0, 0.0, l);
     }
     let d = max - min;
-    let s = if l > 0.5 { d / (2.0 - max - min) } else { d / (max + min) };
+    let s = if l > 0.5 {
+        d / (2.0 - max - min)
+    } else {
+        d / (max + min)
+    };
     let h = if (max - r).abs() < f32::EPSILON {
         ((g - b) / d + if g < b { 6.0 } else { 0.0 }) * 60.0
     } else if (max - g).abs() < f32::EPSILON {

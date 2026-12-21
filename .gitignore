@@ -1,4 +1,6 @@
 /target
+corepair-server/target/
+**/target/
 /.idea
 /.vscode
 *.log
