@@ -10,7 +10,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
   <style>
     :root{
       --bg:#0f1117; --bg2:#12141a; --surface:#191c25; --surface2:#202532; --surface3:#2a3142;
@@ -63,7 +62,7 @@
     .btn-secondary{background:rgba(255,255,255,.04);color:var(--text);border-color:var(--border)}
     .btn-secondary:hover{background:rgba(255,255,255,.08)}
     .meta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-    .pill{padding:9px 14px;border-radius:999px;background:#1a2030;border:1px solid #303a52;color:#c8d5ef;font-size:13px;font-weight:600}
+    .pill{display:inline-flex;align-items:center;gap:4px;padding:9px 14px;border-radius:999px;background:#1a2030;border:1px solid #303a52;color:#c8d5ef;font-size:13px;font-weight:600}
     .hero-card{background:linear-gradient(180deg,rgba(32,37,50,.95),rgba(25,28,37,.95));border:1px solid var(--border);border-radius:32px;padding:18px;box-shadow:var(--glow);position:relative;overflow:hidden;}
     .hero-card::before{content:"";position:absolute;inset:-1px;background:radial-gradient(500px 220px at 20% 0%,rgba(138,180,255,.18),transparent 60%);pointer-events:none}
     .app{border-radius:20px;overflow:hidden;border:1px solid #343b4f;background:#151821;box-shadow:0 10px 30px rgba(0,0,0,.25)}
@@ -92,8 +91,8 @@
     .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
     .card{background:rgba(25,28,37,.78);border:1px solid var(--border);border-radius:26px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
     .feature .icon{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;margin-bottom:14px;background:linear-gradient(135deg,rgba(138,180,255,.18),rgba(196,176,255,.16));border:1px solid rgba(138,180,255,.2);color:#aecdff;}
-    .ms{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:24px;line-height:1;display:inline-block;vertical-align:middle;-webkit-font-smoothing:antialiased;}
-    .pill .ms{font-size:16px;margin-right:4px;color:#aecdff;}
+    .ico{width:22px;height:22px;display:block;}
+    .pill .ico{width:16px;height:16px;margin-right:6px;flex:0 0 auto;color:#aecdff;}
     .feature h3{margin:0 0 8px;font-size:20px}
     .feature p{margin:0;color:var(--muted);font-size:15px}
     .split{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -143,8 +142,8 @@
           <a class="btn btn-secondary" href="#start">Как запустить</a>
         </div>
         <div class="meta-row">
-          <div class="pill"><span class="ms">bolt</span>Нативный Rust</div>
-          <div class="pill"><span class="ms">palette</span>Material You</div>
+          <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Нативный Rust</div>
+          <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>Material You</div>
           <div class="pill"><span class="ms">devices</span>Windows / Linux / Android</div>
         </div>
       </div>
@@ -201,17 +200,17 @@
       </div>
       <div class="grid">
         <article class="card feature">
-          <div class="icon"><span class="ms">palette</span></div>
+          <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></div>
           <h3>Material You</h3>
           <p>Тональные поверхности, мягкие скругления и акцент, который настраивается seed-цветом под ваш вкус.</p>
         </article>
         <article class="card feature">
-          <div class="icon"><span class="ms">settings</span></div>
+          <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
           <h3>Понятные настройки</h3>
           <p>Тема, размер шрифта, номера строк, перенос строк, табы и панели — всё рядом и без перегруза.</p>
         </article>
         <article class="card feature">
-          <div class="icon"><span class="ms">code</span></div>
+          <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
           <h3>Подсветка синтаксиса</h3>
           <p>Редактор с вкладками и подсветкой кода помогает быстро ориентироваться в проектах на Rust и не только.</p>
         </article>
@@ -233,17 +232,17 @@
       </div>
       <div class="grid">
         <article class="card feature">
-          <div class="icon"><span class="ms">extension</span></div>
+          <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.5"/><path d="M16 2v6h6"/><path d="m10 13 2 2 4-4"/></svg></div>
           <h3>Плагины и ИИ</h3>
           <p>Система плагинов, подключение ИИ-агентов и нейросетей прямо в рабочий процесс. Запуск кода без полной компиляции.</p>
         </article>
         <article class="card feature">
-          <div class="icon"><span class="ms">public</span></div>
+          <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
           <h3>Доступ откуда угодно</h3>
           <p>Если компьютер включён и CoreIDE запущена (или лежит в tray), можно подключиться удалённо.</p>
         </article>
         <article class="card feature">
-          <div class="icon"><span class="ms">smartphone</span></div>
+          <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></div>
           <h3>CorePair + мобильный клиент</h3>
           <p>MCP-сервер <strong>CorePair</strong> для связки устройств и подключения к агентам (OpenCode, Codex, Claude Code) с Android.</p>
         </article>
