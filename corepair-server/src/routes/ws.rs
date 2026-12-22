@@ -1,7 +1,8 @@
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
 use axum::response::IntoResponse;
-use serde_json::json;
+use chrono::Utc;
+use serde_json::{json, Value};
 use tracing::{info, warn};
 
 use crate::state::AppState;
@@ -16,7 +17,9 @@ async fn handle_socket(mut socket: WebSocket) {
     let hello = json!({
         "type": "hello",
         "service": "corepair-server",
-        "message": "CorePair WebSocket stub connected"
+        "version": env!("CARGO_PKG_VERSION"),
+        "time": Utc::now(),
+        "message": "CorePair WebSocket connected"
     });
 
     if socket
@@ -30,19 +33,21 @@ async fn handle_socket(mut socket: WebSocket) {
     while let Some(msg) = socket.recv().await {
         match msg {
             Ok(Message::Text(text)) => {
-                // Stub behavior: echo back a structured acknowledgement.
-                let ack = json!({
-                    "type": "ack",
-                    "received": text,
-                });
-                if socket.send(Message::Text(ack.to_string())).await.is_err() {
+                let response = handle_text_message(&text);
+                if socket
+                    .send(Message::Text(response.to_string()))
+                    .await
+                    .is_err()
+                {
                     break;
                 }
             }
             Ok(Message::Binary(_)) => {
                 let ack = json!({
                     "type": "error",
-                    "message": "binary frames are not supported in stub"
+                    "error": "unsupported_binary",
+                    "message": "binary frames are not supported",
+                    "time": Utc::now()
                 });
                 if socket.send(Message::Text(ack.to_string())).await.is_err() {
                     break;
@@ -63,4 +68,39 @@ async fn handle_socket(mut socket: WebSocket) {
     }
 
     info!("ws client disconnected");
+}
+
+fn handle_text_message(text: &str) -> Value {
+    // Accept plain text or JSON. For JSON, respond with a typed ack.
+    if let Ok(value) = serde_json::from_str::<Value>(text) {
+        let msg_type = value
+            .get("type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("message");
+
+        match msg_type {
+            "ping" => json!({
+                "type": "pong",
+                "time": Utc::now(),
+                "ok": true
+            }),
+            "hello" => json!({
+                "type": "hello_ack",
+                "time": Utc::now(),
+                "ok": true
+            }),
+            _ => json!({
+                "type": "ack",
+                "received_type": msg_type,
+                "received": value,
+                "time": Utc::now()
+            }),
+        }
+    } else {
+        json!({
+            "type": "ack",
+            "received": text,
+            "time": Utc::now()
+        })
+    }
 }

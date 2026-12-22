@@ -1,19 +1,66 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct HealthResponse {
     pub status: String,
     pub service: String,
+    pub version: String,
     pub time: DateTime<Utc>,
+    pub uptime_seconds: u64,
+    pub auth_mode: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct VersionResponse {
     pub name: String,
     pub version: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct InfoResponse {
+    pub name: String,
+    pub version: String,
+    pub time: DateTime<Utc>,
+    pub uptime_seconds: u64,
+    pub auth_mode: String,
+    pub supabase_configured: bool,
+    pub endpoints: InfoEndpoints,
+    pub mcp: McpInfo,
+    pub stats: ServerStats,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct InfoEndpoints {
+    pub health: String,
+    pub version: String,
+    pub info: String,
+    pub mcp: String,
+    pub ws: String,
+    pub mobile: String,
+    pub auth_config: String,
+    pub pair_device_code: String,
+    pub pair_confirm: String,
+    pub pair_poll: String,
+    pub agents: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct McpInfo {
+    pub endpoint: String,
+    pub protocol_version: String,
+    pub methods: Vec<String>,
+    pub tools: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ServerStats {
+    pub users: usize,
+    pub sessions: usize,
+    pub pending_device_codes: usize,
+    pub agents_total: usize,
+    pub agents_online: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,8 +131,6 @@ pub struct LogoutResponse {
     pub mode: String,
 }
 
-
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentDevice {
     pub id: Uuid,
@@ -94,12 +139,22 @@ pub struct AgentDevice {
     pub paired_at: DateTime<Utc>,
     pub last_seen_at: DateTime<Utc>,
     pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_heartbeat_at: Option<DateTime<Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct DeviceCodeRequest {
     pub device_name: String,
     pub platform: String,
+    #[serde(default)]
+    pub client_version: Option<String>,
+    #[serde(default)]
+    pub capabilities: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -125,9 +180,50 @@ pub struct PairConfirmResponse {
     pub access_token: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PairPollRequest {
+    pub device_code: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PairPollResponse {
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<AgentDevice>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access_token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_in_seconds: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AgentHeartbeatRequest {
+    pub status: Option<String>,
+    pub client_version: Option<String>,
+    pub capabilities: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AgentHeartbeatResponse {
+    pub ok: bool,
+    pub agent: AgentDevice,
+    pub server_time: DateTime<Utc>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AgentsResponse {
     pub agents: Vec<AgentDevice>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AgentResponse {
+    pub agent: AgentDevice,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DeleteAgentResponse {
+    pub ok: bool,
+    pub deleted_id: Uuid,
 }
 
 #[derive(Debug, Serialize)]

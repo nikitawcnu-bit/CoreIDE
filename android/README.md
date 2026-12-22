@@ -1,72 +1,85 @@
-# CorePair Android (skeleton)
+# CorePair Android (Companion)
 
-Минимальный Android-проект (Kotlin + Jetpack Compose, Material 3) для companion-клиента CorePair.
+Android companion app for CorePair (Kotlin + Jetpack Compose, Material 3).
 
-## Что есть
+The app is a lightweight control surface for pairing and monitoring a desktop CorePair agent from a phone.
 
-- Экран настройки сервера (URL CorePair server)
-- Проверка режима авторизации (`/api/v1/auth/config`)
-- Вход/регистрация (email + password) через API CorePair server
-  - если сервер настроен на Supabase, используется Supabase через сервер
-  - если Supabase не настроен, сервер использует локальный in-memory режим
-- Просмотр списка агентов (`/api/v1/agents`)
-- Создание pair-code (`/api/v1/pair/device-code`)
-- Локальное хранение сессии (DataStore)
+## Features
 
-## Требования
+- **Connect**: configure CorePair server URL, check `/api/v1/auth/config`, detect auth mode (Supabase or local).
+- **Account**: register/login (email + password), load profile, logout, local session persistence.
+- **Pairing**: generate a device pairing code (`/api/v1/pair/device-code`) and copy it for the desktop agent flow.
+- **Agents**: list paired agents (`/api/v1/agents`) with status/platform metadata.
+- **Status**: runtime diagnostics (current status, last error, server/session summary).
 
-- Android Studio (рекомендуется последняя стабильная)
-- Android SDK / Platform 34
+UI style: Material 3 dark theme with a "liquid glass" look (translucent panels, gradient background, accent status pill).
+
+## Project structure
+
+- `app/src/main/java/com/coreide/corepair/MainActivity.kt` - Activity entry point.
+- `app/src/main/java/com/coreide/corepair/ui/` - Compose UI (theme, navigation, screens, view model).
+- `app/src/main/java/com/coreide/corepair/data/` - API client, models, DataStore session storage.
+- `app/src/main/res/` - Android resources (strings/theme).
+
+## Requirements
+
+- Android Studio (latest stable recommended)
+- Android SDK Platform 34
 - JDK 17
 
-## Запуск в Android Studio
+## Run in Android Studio
 
-1. Откройте папку `android/` в Android Studio.
-2. Дождитесь Gradle Sync.
-3. Запустите конфигурацию `app` на эмуляторе или устройстве.
+1. Open the `android/` directory in Android Studio.
+2. Run Gradle Sync.
+3. Select the `app` configuration and run on an emulator/device.
 
-## Сервер
+## Server URL
 
-По умолчанию в приложении указан URL:
+Default value is convenient for Android Emulator:
 
-- `http://10.0.2.2:8787` (для Android Emulator, где CorePair server запущен на хост-машине)
+- `http://10.0.2.2:8787` (host machine localhost from emulator)
 
-Если запускаете на реальном телефоне:
+For a physical device:
 
-- укажите `http://<IP_ПК>:8787`
-- убедитесь, что телефон и ПК в одной сети
-- проверьте firewall
+- use `http://<YOUR_PC_LAN_IP>:8787`
+- make sure phone and PC are on the same network
+- allow inbound port in firewall if needed
 
-## Supabase
+The manifest enables cleartext HTTP (`usesCleartextTraffic="true"`) for local development. For production, use HTTPS and tighten network security config.
 
-Supabase настраивается на стороне `corepair-server` (не в Android-клиенте):
+## Supabase / Auth modes
+
+The mobile app talks to CorePair server API (not directly to Supabase).
+
+Server auth mode depends on server env:
 
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 
-Если переменные не заданы, сервер работает в локальном режиме (in-memory), и приложение покажет это в статусе.
+If Supabase is not configured, CorePair server can use local in-memory auth (dev fallback). Check the Connect screen to see the active mode.
 
-## Сборка debug APK (локально)
+## Build debug APK
 
-Если установлен Gradle:
+If Gradle is installed system-wide:
 
 ```bash
 cd android
 gradle assembleDebug
 ```
 
-Если есть Gradle Wrapper (`gradlew` / `gradlew.bat` + `gradle/wrapper/gradle-wrapper.jar`):
+If you add Gradle Wrapper files (`gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`), you can use:
 
 ```bash
 cd android
 ./gradlew assembleDebug
 ```
 
-APK будет в:
+APK output:
 
 - `android/app/build/outputs/apk/debug/`
 
-## Примечания
+## Notes / next steps
 
-- Это skeleton: структура и базовые экраны готовы, но production-логика (refresh token flow, безопасное хранение, обработка ошибок, UX) требует доработки.
-- Для сборки в CI используется GitHub Actions workflow `.github/workflows/android.yml` (best-effort).
+- This is a skeleton companion app (not production-hardened).
+- Recommended next steps: refresh-token flow, secure token storage, deep links, better error mapping, push/status updates, and automated UI tests.
+- GitHub Actions workflow `.github/workflows/android.yml` (if present in the repo) can build debug APK as a best-effort CI check.

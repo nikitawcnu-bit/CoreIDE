@@ -3,683 +3,301 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CoreIDE — быстрая IDE на Rust</title>
-  <meta name="description" content="CoreIDE — нативная IDE на Rust с интерфейсом в стиле Liquid Glass, подсветкой синтаксиса и фокусом на скорость." />
+  <title>CoreIDE — быстрая нативная IDE на Rust</title>
+  <meta name="description" content="CoreIDE — нативная IDE на Rust с интерфейсом Liquid Glass. Быстрый запуск, понятный редактор, CorePair для мобильного доступа и открытая разработка." />
   <meta name="theme-color" content="#0a0f19" />
+  <meta name="color-scheme" content="dark" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root{
       --bg:#080c14;
-      --bg2:#0f1522;
       --text:#eef4ff;
-      --muted:#c5d2e6;
-      --muted2:#9aa9bf;
-      --primary:#a9cbff;
-      --primary2:#d7c0ff;
-      --mint:#9ee6c0;
-      --line:rgba(255,255,255,.18);
-      --line-soft:rgba(255,255,255,.10);
-      --glass-tint:rgba(255,255,255,.10);
-      --glass-tint-strong:rgba(255,255,255,.16);
-      --shadow:0 24px 70px rgba(0,0,0,.34);
-      --shadow-soft:0 10px 28px rgba(0,0,0,.18);
-      --radius:26px;
-      --radius-lg:34px;
-      --blur:22px;
+      --muted:#c3d0e4;
+      --muted-2:#98a8bf;
+      --primary:#b7d5ff;
+      --mint:#a6e8c7;
+      --line:rgba(255,255,255,.16);
+      --shadow-soft:0 10px 28px rgba(0,0,0,.16);
+      --radius:24px;
+      --max:1200px;
+      --blur:18px;
     }
     *{box-sizing:border-box}
     html{scroll-behavior:smooth}
     body{
-      margin:0;
-      font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;
-      color:var(--text);
-      line-height:1.6;
-      overflow-x:hidden;
-      min-height:100vh;
+      margin:0;min-height:100vh;overflow-x:hidden;color:var(--text);line-height:1.6;
+      font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
       background:
-        radial-gradient(1000px 560px at 10% -8%, rgba(130,180,255,.30), transparent 62%),
-        radial-gradient(820px 500px at 90% 6%, rgba(214,170,255,.22), transparent 64%),
-        radial-gradient(760px 460px at 55% 105%, rgba(120,230,190,.12), transparent 68%),
+        radial-gradient(900px 520px at 10% -6%, rgba(130,180,255,.24), transparent 62%),
+        radial-gradient(760px 460px at 92% 6%, rgba(214,170,255,.18), transparent 64%),
+        radial-gradient(700px 420px at 55% 105%, rgba(120,230,190,.10), transparent 68%),
         linear-gradient(180deg, #080c14 0%, #0d1320 48%, #0a101a 100%);
     }
-    /* Ambient liquid blobs */
-    .ambient{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
-    .blob{position:absolute;border-radius:50%;filter:blur(10px);opacity:.55;mix-blend-mode:screen;
-      background:radial-gradient(circle at 32% 32%, rgba(255,255,255,.45), rgba(150,200,255,.16) 38%, rgba(150,200,255,.02) 64%, transparent 74%);
-      animation:float 22s ease-in-out infinite;
-    }
-    .blob.b1{width:480px;height:480px;left:-120px;top:12%;animation-duration:26s}
-    .blob.b2{width:380px;height:380px;right:-90px;top:40%;background:radial-gradient(circle at 32% 32%, rgba(255,255,255,.38), rgba(220,170,255,.16) 38%, rgba(220,170,255,.02) 64%, transparent 74%);animation-duration:24s;animation-delay:-6s}
-    .blob.b3{width:300px;height:300px;left:38%;bottom:8%;background:radial-gradient(circle at 32% 32%, rgba(255,255,255,.30), rgba(140,230,190,.14) 38%, rgba(140,230,190,.02) 64%, transparent 74%);animation-duration:28s;animation-delay:-12s}
-    @keyframes float{
-      0%,100%{transform:translate3d(0,0,0) scale(1)}
-      33%{transform:translate3d(14px,-12px,0) scale(1.015)}
-      66%{transform:translate3d(-10px,10px,0) scale(.99)}
-    }
-    /* subtle grain */
-    body::before{
-      content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.025;
-      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-      mix-blend-mode:overlay;
-    }
-
-    a{color:inherit}
-    .wrap{max-width:1200px;margin:0 auto;padding:22px 22px 72px;position:relative}
+    body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(180deg, rgba(255,255,255,.02), transparent 22%), radial-gradient(1200px 700px at 50% -10%, rgba(255,255,255,.04), transparent 70%)}
+    body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.02;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");mix-blend-mode:overlay}
+    img,svg{display:block} a{color:inherit}
+    code,pre,.mono{font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace}
+    .skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+    .skip-link:focus{left:16px;top:16px;width:auto;height:auto;padding:10px 14px;z-index:1000;border-radius:12px;background:#182235;color:#fff;border:1px solid rgba(255,255,255,.25)}
+    .wrap{max-width:var(--max);margin:0 auto;padding:20px 22px 72px;position:relative}
     .ico{width:18px;height:18px;display:inline-block;vertical-align:-0.2em;flex-shrink:0}
     .ico-lg{width:22px;height:22px}
-
-    /* Liquid glass primitives */
-    .glass{
-      position:relative;
-      background:linear-gradient(180deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.05) 100%);
-      border:1px solid var(--line);
-      box-shadow:var(--shadow-soft), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(255,255,255,.05);
-      backdrop-filter: blur(var(--blur)) saturate(135%);
-      -webkit-backdrop-filter: blur(var(--blur)) saturate(135%);
-      overflow:hidden;
-    }
-    .glass::before{
-      content:"";position:absolute;inset:0;pointer-events:none;
-      background:
-        radial-gradient(800px 220px at 15% -10%, rgba(255,255,255,.28), transparent 58%),
-        radial-gradient(420px 180px at 85% 0%, rgba(255,255,255,.12), transparent 62%);
-      opacity:.85;
-    }
-    .glass::after{
-      content:"";position:absolute;top:0;left:8%;right:8%;height:1px;pointer-events:none;
-      background:linear-gradient(90deg, transparent, rgba(255,255,255,.72), transparent);
-      opacity:.75;
-    }
+    .glass{position:relative;background:linear-gradient(180deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,.05) 100%);border:1px solid var(--line);box-shadow:var(--shadow-soft), inset 0 1px 0 rgba(255,255,255,.40), inset 0 -1px 0 rgba(255,255,255,.04);backdrop-filter: blur(var(--blur)) saturate(130%);-webkit-backdrop-filter: blur(var(--blur)) saturate(130%);overflow:hidden}
+    .glass::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(700px 220px at 14% -10%, rgba(255,255,255,.22), transparent 58%), radial-gradient(420px 180px at 86% 0%, rgba(255,255,255,.10), transparent 62%)}
+    .glass::after{content:"";position:absolute;top:0;left:10%;right:10%;height:1px;pointer-events:none;background:linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent);opacity:.75}
     .glass > *{position:relative;z-index:1}
-
-    /* Nav */
-    .nav{
-      display:flex;align-items:center;justify-content:space-between;gap:16px;
-      padding:10px 14px;margin:6px 0 8px;border-radius:999px;
-      position:sticky;top:14px;z-index:40;
-      background:linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06));
-      border:1px solid rgba(255,255,255,.22);
-      box-shadow:0 10px 30px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.06);
-      backdrop-filter: blur(24px) saturate(145%);
-      -webkit-backdrop-filter: blur(24px) saturate(145%);
-    }
+    .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 14px;margin:6px 0 8px;border-radius:999px;position:sticky;top:14px;z-index:40;background:linear-gradient(180deg, rgba(255,255,255,.15), rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.20);box-shadow:0 10px 28px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.50), inset 0 -1px 0 rgba(255,255,255,.05);backdrop-filter: blur(20px) saturate(140%);-webkit-backdrop-filter: blur(20px) saturate(140%)}
     .brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.2px;font-size:18px;text-decoration:none;white-space:nowrap}
-    .brand-mark{
-      width:38px;height:38px;border-radius:13px;display:grid;place-items:center;
-      background:linear-gradient(135deg,rgba(170,215,255,.96),rgba(220,190,255,.90));
-      color:#0f1420;
-      box-shadow:0 8px 20px rgba(130,170,255,.28), inset 0 1px 0 rgba(255,255,255,.9), inset 0 -2px 6px rgba(0,0,0,.08);
-      border:1px solid rgba(255,255,255,.50);
-    }
+    .brand-mark{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(176,218,255,.96),rgba(224,196,255,.90));color:#101621;box-shadow:0 8px 20px rgba(130,170,255,.24), inset 0 1px 0 rgba(255,255,255,.9), inset 0 -2px 6px rgba(0,0,0,.08);border:1px solid rgba(255,255,255,.48);flex-shrink:0}
     .brand-mark svg{width:20px;height:20px}
     .nav-links{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
-    .nav-links a{
-      text-decoration:none;color:var(--muted);padding:9px 13px;border-radius:999px;font-size:14px;font-weight:600;
-      transition:all .18s ease; border:1px solid transparent; white-space:nowrap;
-    }
+    .nav-links a{text-decoration:none;color:var(--muted);padding:9px 13px;border-radius:999px;font-size:14px;font-weight:600;transition:background .18s ease,color .18s ease,border-color .18s ease;border:1px solid transparent;white-space:nowrap}
     .nav-links a:hover{background:rgba(255,255,255,.09);color:var(--text);border-color:rgba(255,255,255,.10)}
     .nav-links a.gh{color:#e9f2ff;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14)}
-
-    /* Hero */
-    .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:34px;align-items:end;padding:58px 0 24px}
+    .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:34px;align-items:end;padding:56px 0 24px}
     .hero-copy{max-width:760px}
-    .eyebrow{
-      display:inline-flex;align-items:center;gap:10px;padding:9px 15px;border-radius:999px;
-      background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05));
-      border:1px solid rgba(255,255,255,.22);color:#eaf2ff;font-size:13px;font-weight:700;
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 6px 16px rgba(0,0,0,.10);
-    }
-    .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(158,230,192,.12), 0 0 14px rgba(158,230,192,.75)}
-    h1{margin:22px 0 18px;font-size:clamp(38px,6vw,62px);line-height:1.04;letter-spacing:-0.04em;max-width:780px;text-wrap:balance}
-    .grad{
-      background:linear-gradient(135deg,#f0f7ff 0%,#b7d3ff 38%, #e1ccff 72%, #cdefdf 100%);
-      -webkit-background-clip:text;background-clip:text;color:transparent;
-      filter:drop-shadow(0 6px 24px rgba(140,180,255,.14));
-    }
+    .eyebrow{display:inline-flex;align-items:center;gap:10px;padding:9px 15px;border-radius:999px;background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.20);color:#eaf2ff;font-size:13px;font-weight:700;backdrop-filter: blur(12px);-webkit-backdrop-filter: blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.42), 0 6px 16px rgba(0,0,0,.10)}
+    .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(166,232,199,.12), 0 0 14px rgba(166,232,199,.70)}
+    h1{margin:22px 0 18px;font-size:clamp(38px,6vw,62px);line-height:1.04;letter-spacing:-0.04em;max-width:800px;text-wrap:balance}
+    .grad{background:linear-gradient(135deg,#f0f7ff 0%,#b7d5ff 38%, #e1ccff 72%, #cbefde 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
     .lead{font-size:19px;color:var(--muted);max-width:660px;margin:0;line-height:1.75}
     .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
-    .btn{
-      display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;border-radius:999px;
-      text-decoration:none;font-weight:700;font-size:15px;border:1px solid transparent;
-      transition:transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
-      cursor:pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      position:relative; overflow:hidden; min-height:48px;
-    }
-    .btn:hover{transform:translateY(-1px)}
-    .btn:active{transform:translateY(0)}
-    .btn-primary{
-      background:linear-gradient(135deg,rgba(176,214,255,.96),rgba(224,198,255,.93));
-      color:#101521;
-      box-shadow:0 12px 28px rgba(140,180,255,.24), inset 0 1px 0 rgba(255,255,255,.92), inset 0 -2px 8px rgba(0,0,0,.05);
-      border-color:rgba(255,255,255,.50);
-    }
-    .btn-primary:hover{box-shadow:0 16px 34px rgba(140,180,255,.30), inset 0 1px 0 rgba(255,255,255,.96), inset 0 -2px 8px rgba(0,0,0,.05)}
-    .btn-secondary{
-      background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.05));
-      color:var(--text);border-color:rgba(255,255,255,.20);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.38), 0 4px 12px rgba(0,0,0,.08);
-    }
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:700;font-size:15px;border:1px solid transparent;transition:transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;cursor:pointer;backdrop-filter: blur(10px);-webkit-backdrop-filter: blur(10px);position:relative;overflow:hidden;min-height:48px}
+    .btn:hover{transform:translateY(-1px)} .btn:active{transform:translateY(0)}
+    .btn:focus-visible,a:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid #b9d8ff;outline-offset:2px}
+    .btn-primary{background:linear-gradient(135deg,rgba(180,216,255,.96),rgba(228,202,255,.93));color:#101521;box-shadow:0 12px 28px rgba(140,180,255,.22), inset 0 1px 0 rgba(255,255,255,.92), inset 0 -2px 8px rgba(0,0,0,.05);border-color:rgba(255,255,255,.48)}
+    .btn-primary:hover{box-shadow:0 16px 34px rgba(140,180,255,.28), inset 0 1px 0 rgba(255,255,255,.96), inset 0 -2px 8px rgba(0,0,0,.05)}
+    .btn-secondary{background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.05));color:var(--text);border-color:rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.36), 0 4px 12px rgba(0,0,0,.08)}
     .btn-secondary:hover{background:linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.08));border-color:rgba(255,255,255,.30)}
-    .btn .ico{width:18px;height:18px}
-
     .meta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
-    .pill{
-      display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;
-      background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
-      border:1px solid rgba(255,255,255,.16);color:#deebff;font-size:13px;font-weight:600;
-      backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.34);
-    }
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.15);color:#deebff;font-size:13px;font-weight:600;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.32)}
     .pill .ico{width:16px;height:16px;color:#cfe2ff}
-    .hero-note{margin-top:18px;color:var(--muted2);font-size:13px;display:flex;align-items:flex-start;gap:9px;line-height:1.7}
+    .hero-note{margin-top:18px;color:var(--muted-2);font-size:13px;display:flex;align-items:flex-start;gap:9px;line-height:1.7}
     .hero-note .ico{color:#b7d4ff;margin-top:2px}
-
-    /* Hero visual */
     .hero-visual{position:relative;min-width:0}
-    .hero-card{
-      border-radius:34px;padding:16px;
-      background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
-      border:1px solid rgba(255,255,255,.24);
-      box-shadow:0 26px 70px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.06);
-      backdrop-filter:blur(26px) saturate(135%);
-      -webkit-backdrop-filter:blur(26px) saturate(135%);
-      position:relative;overflow:visible;
-      transform:perspective(1200px) rotateY(-3deg) rotateX(1.5deg);
-      transition:transform .35s ease, box-shadow .35s ease;
-    }
-    .hero-card:hover{transform:perspective(1200px) rotateY(-1.5deg) rotateX(.8deg) translateY(-3px);box-shadow:0 30px 76px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.58), inset 0 -1px 0 rgba(255,255,255,.06)}
-    .hero-card::before{
-      content:"";position:absolute;inset:-1px;border-radius:34px;pointer-events:none;
-      background:
-        radial-gradient(640px 240px at 18% 0%, rgba(255,255,255,.32), transparent 58%),
-        radial-gradient(380px 200px at 88% 10%, rgba(210,180,255,.20), transparent 62%);
-    }
-    .hero-card::after{
-      content:"";position:absolute;top:10px;left:10%;right:10%;height:1px;
-      background:linear-gradient(90deg,transparent,rgba(255,255,255,.78),transparent);opacity:.8;pointer-events:none;
-    }
-    .app{
-      border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.18);
-      background:linear-gradient(180deg, rgba(16,22,36,.74), rgba(10,14,24,.82));
-      box-shadow:0 14px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.18);
-      position:relative;z-index:2;
-    }
-    .app-top{
-      display:flex;align-items:center;gap:8px;padding:12px 16px;
-      background:linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.03));
-      border-bottom:1px solid rgba(255,255,255,.09);
-      min-width:0;
-    }
+    .hero-card{border-radius:32px;padding:16px;background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 64px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.52), inset 0 -1px 0 rgba(255,255,255,.05);backdrop-filter:blur(22px) saturate(130%);-webkit-backdrop-filter:blur(22px) saturate(130%);position:relative;overflow:visible;transform:perspective(1200px) rotateY(-2.5deg) rotateX(1.2deg);transition:transform .35s ease, box-shadow .35s ease}
+    .hero-card:hover{transform:perspective(1200px) rotateY(-1.2deg) rotateX(.6deg) translateY(-2px)}
+    .hero-card::before{content:"";position:absolute;inset:-1px;border-radius:32px;pointer-events:none;background:radial-gradient(600px 220px at 18% 0%, rgba(255,255,255,.28), transparent 58%), radial-gradient(360px 200px at 88% 10%, rgba(210,180,255,.16), transparent 62%)}
+    .hero-card::after{content:"";position:absolute;top:10px;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.72),transparent);opacity:.8;pointer-events:none}
+    .app{border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:linear-gradient(180deg, rgba(16,22,36,.78), rgba(10,14,24,.86));box-shadow:0 14px 30px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.16);position:relative;z-index:2}
+    .app-top{display:flex;align-items:center;gap:8px;padding:12px 16px;background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03));border-bottom:1px solid rgba(255,255,255,.09);min-width:0}
     .d{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 1px 0 rgba(255,255,255,.6);flex-shrink:0}
     .dr{background:#ff7f93}.dy{background:#ffd27f}.dg{background:#8ee8aa}
-    .app-top .title{margin-left:8px;color:#dbe7fb;font-size:12px;font-family:"JetBrains Mono",monospace;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .app-top .chip{
-      margin-left:auto;font-size:10px;font-weight:700;color:#dcecff;padding:5px 10px;border-radius:999px;
-      background:rgba(160,210,255,.12);border:1px solid rgba(160,210,255,.22);white-space:nowrap;flex-shrink:0;
-    }
+    .app-top .title{margin-left:8px;color:#dbe7fb;font-size:12px;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .app-top .chip{margin-left:auto;font-size:10px;font-weight:700;color:#dcecff;padding:5px 10px;border-radius:999px;background:rgba(160,210,255,.12);border:1px solid rgba(160,210,255,.20);white-space:nowrap;flex-shrink:0}
     .app-body{display:grid;grid-template-columns:176px 1fr;min-height:320px}
-    .side{
-      background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
-      border-right:1px solid rgba(255,255,255,.10);padding:16px 14px;
-    }
+    .side{background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));border-right:1px solid rgba(255,255,255,.09);padding:16px 14px}
     .side .h{font-size:10px;color:#aebbd5;text-transform:uppercase;letter-spacing:.1em;margin:2px 0 10px 6px;font-weight:700}
-    .side .item{
-      padding:9px 10px;border-radius:12px;color:#c7d4ea;font-size:12px;margin-bottom:4px;
-      display:flex;align-items:center;gap:8px;border:1px solid transparent;
-    }
+    .side .item{padding:9px 10px;border-radius:12px;color:#c7d4ea;font-size:12px;margin-bottom:4px;display:flex;align-items:center;gap:8px;border:1px solid transparent}
     .side .item .ico{width:14px;height:14px;color:#9fb3d4}
-    .side .item.active{
-      background:linear-gradient(180deg, rgba(160,200,255,.24), rgba(160,200,255,.10));
-      color:#f0f6ff;border-color:rgba(170,210,255,.28);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.28);
-    }
+    .side .item.active{background:linear-gradient(180deg, rgba(160,200,255,.22), rgba(160,200,255,.09));color:#f0f6ff;border-color:rgba(170,210,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
     .side .item.active .ico{color:#d7eaff}
-    .editor{padding:16px 18px;font-family:"JetBrains Mono",monospace;font-size:12.5px;line-height:1.85;position:relative;overflow-x:auto}
-    .editor::before{
-      content:"";position:absolute;top:0;right:0;width:180px;height:140px;pointer-events:none;
-      background:radial-gradient(closest-side at 70% 20%, rgba(170,210,255,.12), transparent);
-    }
+    .editor{padding:16px 18px;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.85;position:relative;overflow-x:auto}
+    .editor::before{content:"";position:absolute;top:0;right:0;width:180px;height:140px;pointer-events:none;background:radial-gradient(closest-side at 70% 20%, rgba(170,210,255,.10), transparent)}
     .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
     .tab{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.05);color:#c3d0e6;font-size:11px;border:1px solid rgba(255,255,255,.08)}
-    .tab.active{background:rgba(150,190,255,.18);color:#f0f6ff;border:1px solid rgba(170,210,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+    .tab.active{background:rgba(150,190,255,.18);color:#f0f6ff;border:1px solid rgba(170,210,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.20)}
     .code-line{white-space:pre;position:relative;z-index:1;min-width:max-content}
     .ln{color:#7d8aa3;user-select:none;display:inline-block;width:28px}
     .kw{color:#d5c0ff}.fn{color:#a9cbff}.st{color:#aee8c0}.cm{color:#8b97ae;font-style:italic}.ty{color:#9fdcff}.mac{color:#f0d59a}
-    .logo-badge{
-      display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px 14px;border-radius:18px;
-      background:linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.04));
-      border:1px solid rgba(255,255,255,.13);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.26);
-      position:relative;z-index:2;
-    }
+    .logo-badge{display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px 14px;border-radius:18px;background:linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.24);position:relative;z-index:2}
     .logo-badge img{width:42px;height:42px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.22));flex-shrink:0}
-    .logo-badge strong{display:block;font-size:14px}
-    .logo-badge span{color:var(--muted);font-size:12px;line-height:1.6}
-
-    /* Floating chips */
-    .float-chip{
-      position:absolute;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;
-      background:linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.07));
-      border:1px solid rgba(255,255,255,.26);
-      box-shadow:0 12px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.6);
-      backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
-      font-size:12px;font-weight:700;color:#eef5ff;z-index:5;
-      animation:floatY 8s ease-in-out infinite;
-    }
+    .logo-badge strong{display:block;font-size:14px}.logo-badge span{color:var(--muted);font-size:12px;line-height:1.6}
+    .float-chip{position:absolute;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.07));border:1px solid rgba(255,255,255,.24);box-shadow:0 12px 26px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.55);backdrop-filter:blur(14px) saturate(135%);-webkit-backdrop-filter:blur(14px) saturate(135%);font-size:12px;font-weight:700;color:#eef5ff;z-index:5}
     .float-chip .ico{width:16px;height:16px;color:#d7eaff}
-    .float-chip.c1{top:-14px;right:22px;animation-delay:-1s}
-    .float-chip.c2{bottom:56px;left:-14px;animation-delay:-3s}
-    @keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-
-    /* Sections */
-    .section{margin-top:52px}
+    .float-chip.c1{top:-14px;right:22px}.float-chip.c2{bottom:56px;left:-14px}
+    .section{margin-top:54px;content-visibility:auto;contain-intrinsic-size:1px 600px}
+    .section.hero,.section.no-cv{content-visibility:visible;contain-intrinsic-size:auto}
     .section-head{margin-bottom:24px;max-width:760px}
-    .kicker{
-      display:inline-flex;align-items:center;gap:10px;margin-bottom:12px;
-      font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#cfe0fb;
-    }
+    .kicker{display:inline-flex;align-items:center;gap:10px;margin-bottom:12px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#cfe0fb}
     .kicker::before{content:"";width:20px;height:1px;background:linear-gradient(90deg,#b9d4ff,transparent)}
-    .section h2{margin:0;font-size:clamp(30px,4vw,40px);letter-spacing:-0.03em;line-height:1.14;text-wrap:balance}
-    .section p.sub{margin:12px 0 0;color:var(--muted);max-width:700px;font-size:17px;line-height:1.75}
-
+    .section h2{margin:0;font-size:clamp(30px,4vw,42px);letter-spacing:-0.03em;line-height:1.14;text-wrap:balance}
+    .section p.sub{margin:12px 0 0;color:var(--muted);max-width:720px;font-size:17px;line-height:1.75}
     .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-    .grid.two{grid-template-columns:repeat(2,1fr)}
-    .card{
-      position:relative;
-      background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.045));
-      border:1px solid rgba(255,255,255,.18);border-radius:var(--radius);padding:28px;
-      box-shadow:0 12px 30px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.36), inset 0 -1px 0 rgba(255,255,255,.04);
-      backdrop-filter:blur(20px) saturate(130%);-webkit-backdrop-filter:blur(20px) saturate(130%);
-      overflow:hidden;transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease;
-    }
-    .card:hover{transform:translateY(-2px);box-shadow:0 18px 38px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.44);border-color:rgba(255,255,255,.26)}
-    .card::before{
-      content:"";position:absolute;top:-1px;left:12%;right:12%;height:1px;
-      background:linear-gradient(90deg,transparent,rgba(255,255,255,.62),transparent);pointer-events:none;
-    }
-    .card .shine{
-      position:absolute;top:-50px;right:-50px;width:170px;height:170px;border-radius:50%;
-      background:radial-gradient(circle at 30% 30%, rgba(255,255,255,.18), transparent 68%);
-      pointer-events:none;
-    }
-    .feature .icon{
-      width:52px;height:52px;border-radius:18px;display:grid;place-items:center;margin-bottom:16px;
-      background:linear-gradient(135deg,rgba(170,210,255,.32),rgba(215,185,255,.16));
-      border:1px solid rgba(255,255,255,.28);color:#dcebff;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px rgba(0,0,0,.12);
-    }
+    .card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.17);border-radius:var(--radius);padding:28px;box-shadow:0 12px 30px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(255,255,255,.04);backdrop-filter:blur(18px) saturate(125%);-webkit-backdrop-filter:blur(18px) saturate(125%);overflow:hidden;transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease}
+    .card:hover{transform:translateY(-2px);box-shadow:0 18px 38px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.42);border-color:rgba(255,255,255,.24)}
+    .card::before{content:"";position:absolute;top:-1px;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.58),transparent);pointer-events:none}
+    .card .shine{position:absolute;top:-50px;right:-50px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 30% 30%, rgba(255,255,255,.16), transparent 68%);pointer-events:none}
+    .feature .icon{width:52px;height:52px;border-radius:18px;display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(135deg,rgba(170,210,255,.30),rgba(215,185,255,.15));border:1px solid rgba(255,255,255,.26);color:#dcebff;box-shadow:inset 0 1px 0 rgba(255,255,255,.52), 0 8px 18px rgba(0,0,0,.10)}
     .feature .icon .ico{width:24px;height:24px}
     .feature h3{margin:0 0 8px;font-size:21px;letter-spacing:-.01em}
     .feature p{margin:0;color:var(--muted);font-size:15px}
-    .feature .tag{
-      display:inline-flex;margin-top:14px;padding:6px 10px;border-radius:999px;font-size:11px;font-weight:700;
-      color:#dcecff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
-    }
-
-    /* Download/Build */
+    .feature .tag{display:inline-flex;margin-top:14px;padding:6px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#dcecff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13)}
+    .preview-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:22px;align-items:stretch}
+    .preview-points{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+    .preview-points li{display:flex;gap:12px;align-items:flex-start;color:var(--muted);font-size:14px;line-height:1.7}
+    .preview-points .pt-ico{width:30px;height:30px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;background:rgba(160,200,255,.14);border:1px solid rgba(160,200,255,.20);color:#d7eaff;box-shadow:inset 0 1px 0 rgba(255,255,255,.32)}
+    .preview-points .pt-ico .ico{width:16px;height:16px}
+    .preview-points b{display:block;color:#eef4ff;font-size:14px;margin-bottom:2px}
+    .preview-window{border-radius:28px;padding:14px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.22);box-shadow:0 22px 60px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.50);backdrop-filter:blur(20px) saturate(130%);-webkit-backdrop-filter:blur(20px) saturate(130%)}
+    .pw{border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.15);background:linear-gradient(180deg,rgba(14,19,31,.84),rgba(9,13,22,.92));box-shadow:0 10px 26px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.12)}
+    .pw-top{display:flex;align-items:center;gap:8px;padding:11px 14px;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border-bottom:1px solid rgba(255,255,255,.08);min-width:0}
+    .pw-top .ttl{margin-left:8px;color:#dce8fb;font-size:11px;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pw-top .right{margin-left:auto;display:flex;gap:6px}
+    .pw-top .pill-sm{font-size:9px;font-weight:700;color:#d7e8ff;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);white-space:nowrap}
+    .pw-main{display:grid;grid-template-columns:170px 1fr;min-height:340px}
+    .pw-side{padding:14px 12px;border-right:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015))}
+    .pw-side .sh{font-size:10px;color:#aebbd5;text-transform:uppercase;letter-spacing:.1em;margin:2px 0 8px 6px;font-weight:700}
+    .pw-side .fi{padding:8px 9px;border-radius:10px;color:#c7d4ea;font-size:11px;margin-bottom:4px;display:flex;align-items:center;gap:8px;border:1px solid transparent}
+    .pw-side .fi .ico{width:13px;height:13px;color:#9fb3d4}
+    .pw-side .fi.on{background:linear-gradient(180deg,rgba(160,200,255,.22),rgba(160,200,255,.09));color:#f0f6ff;border-color:rgba(170,210,255,.24)}
+    .pw-side .fi.on .ico{color:#d7eaff}
+    .pw-editor{display:flex;flex-direction:column;min-width:0}
+    .pw-tabs{display:flex;gap:8px;padding:12px 14px 0;flex-wrap:wrap}
+    .pw-tab{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.05);color:#c3d0e6;font-size:11px;border:1px solid rgba(255,255,255,.08)}
+    .pw-tab.on{background:rgba(150,190,255,.18);color:#f0f6ff;border:1px solid rgba(170,210,255,.24)}
+    .pw-code{padding:14px 16px;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.85;overflow:auto;flex:1}
+    .pw-code .row{white-space:pre;min-width:max-content}
+    .pw-bottom{border-top:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);padding:10px 14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+    .pw-bottom .bt{font-size:10px;font-weight:700;color:#c8d7ec;display:inline-flex;align-items:center;gap:6px}
+    .pw-bottom .bt .dot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px rgba(166,232,199,.7)}
+    .pw-bottom .bt.muted{color:#9aaac2;font-weight:600}
+    .pw-status{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid rgba(255,255,255,.08);background:rgba(140,180,255,.08);color:#d4e4fb;font-size:10px;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace}
+    .pw-status span{white-space:nowrap}
     .dl-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:18px}
     .dl-card h3{margin:0 0 10px;font-size:24px;letter-spacing:-.01em}
     .dl-card p{margin:0 0 18px;color:var(--muted);line-height:1.75}
     .dl-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
-    .code{
-      margin:0;background:linear-gradient(180deg, rgba(6,10,18,.74), rgba(10,16,28,.64));
-      border:1px solid rgba(255,255,255,.13);border-radius:20px;padding:20px;
-      font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px;line-height:1.85;color:#e5edfb;overflow:auto;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(0,0,0,.18);
-      position:relative;
-    }
-    .code .c{color:#96a4bf}
-    .code .p{color:#aee8c0}
-    .code-bar{display:flex;align-items:center;gap:8px;margin-bottom:14px;color:#b9c8de;font-size:12px;font-family:Inter,sans-serif;font-weight:600}
+    .code{margin:0;background:linear-gradient(180deg, rgba(6,10,18,.74), rgba(10,16,28,.64));border:1px solid rgba(255,255,255,.13);border-radius:20px;padding:20px;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;font-size:13.5px;line-height:1.85;color:#e5edfb;overflow:auto;box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(0,0,0,.18);position:relative}
+    .code .c{color:#96a4bf}.code .p{color:#aee8c0}
+    .code-bar{display:flex;align-items:center;gap:8px;margin-bottom:14px;color:#b9c8de;font-size:12px;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-weight:600}
     .code-bar .dots{display:flex;gap:6px;margin-right:6px}
     .code-bar .dots i{width:8px;height:8px;border-radius:50%;display:block}
     .steps{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:12px}
     .steps li{display:flex;gap:12px;align-items:flex-start;color:var(--muted);font-size:14px;line-height:1.7}
-    .step-n{
-      width:24px;height:24px;border-radius:8px;flex-shrink:0;display:grid;place-items:center;
-      font-size:12px;font-weight:800;color:#dcecff;
-      background:rgba(160,200,255,.14);border:1px solid rgba(160,200,255,.22);
-      margin-top:1px;
-    }
+    .step-n{width:24px;height:24px;border-radius:8px;flex-shrink:0;display:grid;place-items:center;font-size:12px;font-weight:800;color:#dcecff;background:rgba(160,200,255,.14);border:1px solid rgba(160,200,255,.22);margin-top:1px}
     .req-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
-    .req{
-      display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;
-      background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);color:#d8e6fb;font-size:12px;font-weight:600;
-    }
+    .req{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);color:#d8e6fb;font-size:12px;font-weight:600}
     .req .ico{width:15px;height:15px;color:#bcd7ff}
-
-    /* CorePair section */
     .pair-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
-    .pair-visual{
-      padding:28px;display:flex;align-items:center;justify-content:center;min-height:360px;
-      background:
-        radial-gradient(400px 260px at 50% 30%, rgba(150,200,255,.20), transparent 65%),
-        linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
-    }
+    .pair-visual{padding:28px;display:flex;align-items:center;justify-content:center;min-height:360px;background:radial-gradient(400px 260px at 50% 30%, rgba(150,200,255,.18), transparent 65%), linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.04))}
     .device-stage{position:relative;width:min(100%,420px);height:300px}
-    .desk{
-      position:absolute;left:0;top:30px;width:72%;height:190px;border-radius:20px;
-      background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.06));
-      border:1px solid rgba(255,255,255,.28);
-      box-shadow:0 18px 40px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.55);
-      padding:10px;backdrop-filter:blur(10px);
-    }
-    .desk-inner{
-      height:100%;border-radius:12px;background:rgba(10,14,24,.7);border:1px solid rgba(255,255,255,.10);
-      padding:10px;overflow:hidden;
-    }
-    .desk-inner .bar{height:8px;display:flex;gap:5px;margin-bottom:10px}
-    .desk-inner .bar i{width:6px;height:6px;border-radius:50%}
+    .desk{position:absolute;left:0;top:30px;width:72%;height:190px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.26);box-shadow:0 18px 40px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.52);padding:10px;backdrop-filter:blur(10px)}
+    .desk-inner{height:100%;border-radius:12px;background:rgba(10,14,24,.72);border:1px solid rgba(255,255,255,.10);padding:10px;overflow:hidden}
+    .desk-inner .bar{height:8px;display:flex;gap:5px;margin-bottom:10px}.desk-inner .bar i{width:6px;height:6px;border-radius:50%}
     .desk-inner .line{height:6px;border-radius:3px;background:rgba(160,190,255,.20);margin-bottom:7px}
-    .desk-inner .line.w60{width:60%}.desk-inner .line.w80{width:80%}.desk-inner .line.w40{width:40%}
-    .desk-inner .line.accent{background:rgba(180,160,255,.35);width:50%}
-    .phone{
-      position:absolute;right:10px;bottom:0;width:132px;height:250px;border-radius:30px;
-      background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));
-      border:1px solid rgba(255,255,255,.35);
-      box-shadow:0 22px 50px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.75);
-      padding:10px;backdrop-filter:blur(14px);z-index:2;
-    }
+    .desk-inner .line.w60{width:60%}.desk-inner .line.w80{width:80%}.desk-inner .line.w40{width:40%}.desk-inner .line.accent{background:rgba(180,160,255,.35);width:50%}
+    .phone{position:absolute;right:10px;bottom:0;width:132px;height:250px;border-radius:30px;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.32);box-shadow:0 22px 50px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.72);padding:10px;backdrop-filter:blur(14px);z-index:2}
     .phone-notch{width:54px;height:6px;border-radius:6px;background:rgba(255,255,255,.25);margin:2px auto 10px}
-    .phone-screen{
-      height:calc(100% - 18px);border-radius:20px;background:linear-gradient(180deg,#121a2a,#0c1220);
-      border:1px solid rgba(255,255,255,.10);padding:12px;display:flex;flex-direction:column;gap:8px;
-    }
+    .phone-screen{height:calc(100% - 18px);border-radius:20px;background:linear-gradient(180deg,#121a2a,#0c1220);border:1px solid rgba(255,255,255,.10);padding:12px;display:flex;flex-direction:column;gap:8px}
     .phone-screen .p-head{font-size:9px;font-weight:800;color:#dcecff;letter-spacing:.04em;margin-bottom:4px;display:flex;align-items:center;gap:6px}
     .phone-screen .p-head .dot{width:5px;height:5px;border-radius:50%;background:#9ee6c0;box-shadow:0 0 8px #9ee6c0}
     .p-bubble{padding:8px 9px;border-radius:12px;font-size:8.5px;line-height:1.45;color:#d7e5fb;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10)}
     .p-bubble.me{background:rgba(150,200,255,.18);border-color:rgba(150,200,255,.22);margin-left:10px}
     .p-input{margin-top:auto;height:26px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
-    .link-beam{
-      position:absolute;left:58%;top:52%;width:22%;height:2px;
-      background:linear-gradient(90deg, rgba(160,210,255,.0), rgba(160,210,255,.9), rgba(220,190,255,.0));
-      filter:drop-shadow(0 0 8px rgba(160,210,255,.9));transform:rotate(28deg);opacity:.9;
-    }
-    .link-beam::before,.link-beam::after{
-      content:"";position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#cfe5ff;transform:translateY(-50%);
-      box-shadow:0 0 10px rgba(160,210,255,1);
-    }
+    .link-beam{position:absolute;left:58%;top:52%;width:22%;height:2px;background:linear-gradient(90deg, rgba(160,210,255,.0), rgba(160,210,255,.9), rgba(220,190,255,.0));filter:drop-shadow(0 0 6px rgba(160,210,255,.8));transform:rotate(28deg);opacity:.9}
+    .link-beam::before,.link-beam::after{content:"";position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#cfe5ff;transform:translateY(-50%);box-shadow:0 0 10px rgba(160,210,255,1)}
     .link-beam::before{left:0}.link-beam::after{right:0}
-    .pair-badge{
-      position:absolute;left:38%;top:38%;padding:9px 12px;border-radius:14px;font-size:11px;font-weight:800;color:#eef5ff;
-      background:linear-gradient(180deg,rgba(170,215,255,.30),rgba(255,255,255,.10));
-      border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(12px);
-      box-shadow:0 10px 22px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.7);
-      display:flex;align-items:center;gap:8px;z-index:3;
-    }
+    .pair-badge{position:absolute;left:38%;top:38%;padding:9px 12px;border-radius:14px;font-size:11px;font-weight:800;color:#eef5ff;background:linear-gradient(180deg,rgba(170,215,255,.30),rgba(255,255,255,.10));border:1px solid rgba(255,255,255,.32);backdrop-filter:blur(12px);box-shadow:0 10px 22px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.7);display:flex;align-items:center;gap:8px;z-index:3}
     .pair-badge .ico{width:15px;height:15px}
-
     .feature-list{margin:0;padding:0;list-style:none;display:grid;gap:12px}
     .feature-list li{display:flex;gap:12px;align-items:flex-start;color:#d9e6f8;font-size:15px}
-    .feature-list .li-icon{
-      width:30px;height:30px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;
-      background:rgba(160,200,255,.14);border:1px solid rgba(160,200,255,.22);color:#d7eaff;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
-    }
+    .feature-list .li-icon{width:30px;height:30px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;background:rgba(160,200,255,.14);border:1px solid rgba(160,200,255,.22);color:#d7eaff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
     .feature-list .li-icon .ico{width:16px;height:16px}
     .feature-list span{color:var(--muted);display:block;font-size:13px;margin-top:2px}
-
-    /* Account */
     .account-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
     .form-mock{display:grid;gap:12px;max-width:440px;margin-top:16px}
-    .input-mock{
-      width:100%;padding:15px 16px;border-radius:16px;
-      border:1px solid rgba(255,255,255,.20);
-      background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
-      color:#eef4ff;font:inherit;font-size:14px;
-      backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.25);
-      outline:none;
-    }
-    .input-mock::placeholder{color:#9aaac2}
-    .input-mock:disabled{opacity:.85;cursor:not-allowed}
+    .input-mock{width:100%;padding:15px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.20);background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));color:#eef4ff;font:inherit;font-size:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);outline:none}
+    .input-mock::placeholder{color:#9aaac2}.input-mock:disabled{opacity:.85;cursor:not-allowed}
     .form-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
-    .form-note{margin-top:14px;font-size:12px;color:var(--muted2);display:flex;gap:8px;align-items:flex-start}
+    .form-note{margin-top:14px;font-size:12px;color:var(--muted-2);display:flex;gap:8px;align-items:flex-start}
     .form-note .ico{width:15px;height:15px;margin-top:2px;color:#b8cce6}
     .account-perks{display:grid;gap:12px;margin-top:6px}
-    .perk{
-      display:flex;gap:14px;align-items:flex-start;padding:14px 14px;border-radius:18px;
-      background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);
-    }
-    .perk .li-icon{
-      width:36px;height:36px;border-radius:12px;flex-shrink:0;display:grid;place-items:center;
-      background:linear-gradient(135deg,rgba(160,210,255,.22),rgba(210,180,255,.12));
-      border:1px solid rgba(255,255,255,.20);color:#deebff;
-    }
+    .perk{display:flex;gap:14px;align-items:flex-start;padding:14px 14px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10)}
+    .perk .li-icon{width:36px;height:36px;border-radius:12px;flex-shrink:0;display:grid;place-items:center;background:linear-gradient(135deg,rgba(160,210,255,.22),rgba(210,180,255,.12));border:1px solid rgba(255,255,255,.20);color:#deebff}
     .perk .li-icon .ico{width:18px;height:18px}
-    .perk b{display:block;font-size:15px;margin-bottom:2px;color:#eef4ff}
-    .perk span{color:var(--muted);font-size:13px}
-
-    /* Mockup preview */
-    .preview{
-      border-radius:30px;overflow:hidden;border:1px solid rgba(255,255,255,.22);
-      background:rgba(10,14,22,.55);
-      box-shadow:0 24px 70px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.35);
-      backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-    }
-    .preview-top{
-      display:flex;align-items:center;gap:8px;padding:14px 16px;
-      background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
-      border-bottom:1px solid rgba(255,255,255,.10);
-    }
-    .preview-top span{margin-left:10px;color:var(--muted);font-size:13px;font-family:"JetBrains Mono",monospace}
-    .preview iframe{width:100%;height:560px;border:0;background:#11141b;display:block}
-
-    /* Docs */
+    .perk b{display:block;font-size:15px;margin-bottom:2px;color:#eef4ff}.perk span{color:var(--muted);font-size:13px}
     .docs-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
-    .doc-link{
-      display:block;padding:18px;border-radius:20px;text-decoration:none;
-      background:linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.05));
-      border:1px solid rgba(255,255,255,.18);font-weight:700;color:#eaf2ff;
-      transition:.2s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.32);
-      backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    }
-    .doc-link:hover{background:linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.08));border-color:rgba(255,255,255,.30);transform:translateY(-2px)}
+    .doc-link{display:block;padding:18px;border-radius:20px;text-decoration:none;background:linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.17);font-weight:700;color:#eaf2ff;transition:.2s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.30);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+    .doc-link:hover{background:linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.08));border-color:rgba(255,255,255,.28);transform:translateY(-2px)}
     .doc-link .ico{width:18px;height:18px;color:#c6daff;margin-bottom:10px;display:block}
     .doc-link small{display:block;margin-top:6px;color:var(--muted);font-weight:500;font-size:12px;line-height:1.45}
-
-    /* Footer */
-    .footer{
-      margin-top:44px;padding:24px 4px 0;border-top:1px solid rgba(255,255,255,.12);
-      color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;
-    }
-    .footer strong{color:var(--text)}
-    .footer a{color:#d2e4ff;text-decoration:none}
-    .footer a:hover{text-decoration:underline}
+    .footer{margin-top:44px;padding:24px 4px 0;border-top:1px solid rgba(255,255,255,.12);color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px}
+    .footer strong{color:var(--text)} .footer a{color:#d2e4ff;text-decoration:none} .footer a:hover{text-decoration:underline}
     .footer-links{display:flex;gap:16px;flex-wrap:wrap}
-
-    /* Reveal animations */
-    .reveal{opacity:0;transform:translateY(22px) scale(.985);transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
-    .reveal.visible{opacity:1;transform:translateY(0) scale(1)}
-    @media (prefers-reduced-motion: reduce){
-      .reveal{opacity:1;transform:none;transition:none}
-      .blob,.float-chip{animation:none}
-      .btn,.card,.doc-link,.hero-card{transition:none}
-    }
-
-    /* Responsive */
-    @media (max-width:1080px){
-      .hero{grid-template-columns:1fr;gap:28px;padding-top:38px;align-items:start}
-      .hero-copy{max-width:720px}
-      .hero-visual{max-width:760px;width:100%}
-      .hero-card{transform:none}
-      .hero-card:hover{transform:translateY(-2px)}
-      .dl-grid,.pair-grid,.account-grid{grid-template-columns:1fr}
-    }
-    @media (max-width:900px){
-      .grid{grid-template-columns:1fr}
-      .docs-grid{grid-template-columns:repeat(2,1fr)}
-      .nav{border-radius:24px;align-items:flex-start;flex-direction:column;gap:10px;padding:12px 14px}
-      .nav-links{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-      .nav-links::-webkit-scrollbar{display:none}
-      .app-body{grid-template-columns:1fr;min-height:0}
-      .side{display:none}
-      .float-chip.c2{left:auto;right:10px;bottom:-10px}
-      .pair-visual{min-height:320px;padding:22px}
-    }
-    @media (max-width:700px){
-      .hero{padding-top:28px;gap:24px}
-      .lead{font-size:17px;line-height:1.75}
-      .section{margin-top:44px}
-      .card{padding:22px}
-      .preview iframe{height:420px}
-      .device-stage{width:min(100%,380px);height:280px}
-      .desk{width:74%;height:176px;top:28px}
-      .phone{width:124px;height:236px;right:4px}
-    }
-    @media (max-width:600px){
-      .wrap{padding:14px 14px 52px}
-      .nav{position:static;top:auto}
-      .nav-links a{padding:9px 12px;font-size:13px}
-      h1{font-size:40px;line-height:1.08}
-      .lead{font-size:16px}
-      .section p.sub{font-size:16px}
-      .docs-grid{grid-template-columns:1fr}
-      .actions{flex-direction:column;align-items:stretch}
-      .btn{width:100%}
-      .meta-row{gap:8px}
-      .pill{width:auto}
-      .hero-card{padding:12px;border-radius:28px}
-      .hero-card::before{border-radius:28px}
-      .app{border-radius:18px}
-      .app-top{padding:10px 12px}
-      .app-top .chip{display:none}
-      .editor{padding:14px 14px;font-size:12px;line-height:1.8}
-      .logo-badge{padding:12px;gap:12px}
-      .preview iframe{height:360px}
-      .float-chip{display:none}
-      .form-row{flex-direction:column}
-      .form-row .btn{width:100%}
-      .footer{flex-direction:column;align-items:flex-start}
-    }
-    @media (max-width:420px){
-      h1{font-size:34px}
-      .eyebrow{font-size:12px;padding:8px 12px}
-      .brand span{font-size:17px}
-      .device-stage{height:250px}
-      .desk{width:76%;height:160px;left:0;top:24px}
-      .phone{width:112px;height:214px;right:0}
-      .pair-badge{left:34%;top:36%;font-size:10px;padding:8px 10px}
-      .p-bubble{font-size:8px}
-    }
+    .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s cubic-bezier(.2,.7,.2,1), transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+    .reveal.visible{opacity:1;transform:translateY(0)}
+    @media (prefers-reduced-motion: reduce){.reveal{opacity:1;transform:none;transition:none}.btn,.card,.doc-link,.hero-card{transition:none}html{scroll-behavior:auto}}
+    @media (max-width:1080px){.hero{grid-template-columns:1fr;gap:28px;padding-top:38px;align-items:start}.hero-copy{max-width:720px}.hero-visual{max-width:760px;width:100%}.hero-card{transform:none}.hero-card:hover{transform:translateY(-2px)}.preview-layout,.dl-grid,.pair-grid,.account-grid{grid-template-columns:1fr}}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}.docs-grid{grid-template-columns:repeat(2,1fr)}.nav{border-radius:24px;align-items:flex-start;flex-direction:column;gap:10px;padding:12px 14px}.nav-links{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.nav-links::-webkit-scrollbar{display:none}.app-body,.pw-main{grid-template-columns:1fr;min-height:0}.side,.pw-side{display:none}.float-chip.c2{left:auto;right:10px;bottom:-10px}.pair-visual{min-height:320px;padding:22px}.pw-status{flex-wrap:wrap}}
+    @media (max-width:700px){.hero{padding-top:28px;gap:24px}.lead{font-size:17px;line-height:1.75}.section{margin-top:44px}.card{padding:22px}.device-stage{width:min(100%,380px);height:280px}.desk{width:74%;height:176px;top:28px}.phone{width:124px;height:236px;right:4px}}
+    @media (max-width:600px){.wrap{padding:14px 14px 52px}.nav{position:static;top:auto}.nav-links a{padding:9px 12px;font-size:13px}h1{font-size:40px;line-height:1.08}.lead{font-size:16px}.section p.sub{font-size:16px}.docs-grid{grid-template-columns:1fr}.actions{flex-direction:column;align-items:stretch}.btn{width:100%}.meta-row{gap:8px}.hero-card{padding:12px;border-radius:28px}.hero-card::before{border-radius:28px}.app{border-radius:18px}.app-top{padding:10px 12px}.app-top .chip{display:none}.editor{padding:14px 14px;font-size:12px;line-height:1.8}.logo-badge{padding:12px;gap:12px}.float-chip{display:none}.form-row{flex-direction:column}.form-row .btn{width:100%}.footer{flex-direction:column;align-items:flex-start}.pw-top .right{display:none}}
+    @media (max-width:420px){h1{font-size:34px}.eyebrow{font-size:12px;padding:8px 12px}.brand span{font-size:17px}.device-stage{height:250px}.desk{width:76%;height:160px;left:0;top:24px}.phone{width:112px;height:214px;right:0}.pair-badge{left:34%;top:36%;font-size:10px;padding:8px 10px}.p-bubble{font-size:8px}}
   </style>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true">
-    <span class="blob b1"></span>
-    <span class="blob b2"></span>
-    <span class="blob b3"></span>
-  </div>
-
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
   <div class="wrap">
-    <nav class="nav reveal visible">
+    <nav class="nav reveal visible" aria-label="Основная навигация">
       <a class="brand" href="#top" aria-label="CoreIDE">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="8 7 3 12 8 17"></polyline>
-            <line x1="13" y1="6" x2="11" y2="18"></line>
-            <polyline points="16 7 21 12 16 17"></polyline>
-          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 7 3 12 8 17"></polyline><line x1="13" y1="6" x2="11" y2="18"></line><polyline points="16 7 21 12 16 17"></polyline></svg>
         </div>
         <span>CoreIDE</span>
       </a>
       <div class="nav-links">
         <a href="#features">Возможности</a>
-        <a href="#download">Скачать</a>
+        <a href="#preview">Превью</a>
         <a href="#corepair">CorePair</a>
         <a href="#account">Аккаунт</a>
-        <a href="#mockup">Мокап</a>
+        <a href="#download">Скачать</a>
         <a href="#docs">Документы</a>
-        <a class="gh" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener">GitHub</a>
+        <a class="gh" href="https://github.com/Aenlly/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </nav>
 
-    <main id="top">
-      <section class="hero">
+    <main id="main">
+      <section class="hero no-cv" id="top">
         <div class="hero-copy reveal">
           <div class="eyebrow"><span class="dot"></span> Rust • Liquid Glass • Windows / Linux / Android</div>
           <h1><span class="grad">CoreIDE</span> — IDE, которая не мешает писать код</h1>
-          <p class="lead">Быстрая, спокойная и нативная среда разработки на Rust. Чистый интерфейс, Material You-акценты, подсветка синтаксиса и инструменты, которые помогают держать фокус на коде.</p>
+          <p class="lead">Быстрая, спокойная и нативная среда разработки на Rust. Чистый интерфейс, аккуратная типографика и инструменты, которые помогают держать фокус на коде — на десктопе и в мобильном сценарии.</p>
           <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener">
+            <a class="btn btn-primary" href="https://github.com/Aenlly/CoreIDE/releases" target="_blank" rel="noopener noreferrer">
               <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/></svg>
-              Скачать
+              Скачать релиз
             </a>
             <a class="btn btn-secondary" href="#download">
               <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="M8 6 2 12l6 6"/><path d="M13 4 11 20"/></svg>
               Собрать из исходников
             </a>
-            <a class="btn btn-secondary" href="./mockup.html">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/></svg>
-              Открыть мокап
+            <a class="btn btn-secondary" href="https://github.com/Aenlly/CoreIDE" target="_blank" rel="noopener noreferrer">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+              Открыть GitHub
             </a>
           </div>
           <div class="meta-row">
-            <div class="pill">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-              Нативный Rust
-            </div>
-            <div class="pill">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".7" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".7" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C22 6.01 17.52 2 12 2z"/></svg>
-              Material You
-            </div>
-            <div class="pill">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="11" rx="2"/><path d="M8 19h8"/><path d="M12 15v4"/><path d="M17 8h2.5A1.5 1.5 0 0 1 21 9.5v4a1.5 1.5 0 0 1-1.5 1.5H17"/></svg>
-              Desktop + Mobile
-            </div>
+            <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Нативный Rust</div>
+            <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".7" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".7" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C22 6.01 17.52 2 12 2z"/></svg>Material You</div>
+            <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 20h8"/></svg>Desktop + Mobile</div>
           </div>
           <div class="hero-note">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-10V7l-8-4-8 4v5c0 7 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-            <span>Открытый проект. Собирается локально, без лишней магии.</span>
+            <span>Открытый проект. Собирается локально и развивается прозрачно — без лишней магии.</span>
           </div>
         </div>
 
-        <div class="hero-visual reveal" style="--d:.1s">
-          <div class="float-chip c1">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-            Быстрый запуск
-          </div>
+        <div class="hero-visual reveal" style="--d:.08s">
+          <div class="float-chip c1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Быстрый запуск</div>
           <div class="hero-card">
-            <div class="app">
+            <div class="app" aria-label="Превью интерфейса CoreIDE">
               <div class="app-top">
                 <div class="d dr"></div><div class="d dy"></div><div class="d dg"></div>
                 <span class="title">CoreIDE — main.rs</span>
                 <span class="chip">Liquid Glass</span>
               </div>
               <div class="app-body">
-                <div class="side">
+                <div class="side" aria-hidden="true">
                   <div class="h">Проводник</div>
-                  <div class="item active">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-                    main.rs
-                  </div>
-                  <div class="item">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-                    theme.rs
-                  </div>
-                  <div class="item">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-                    Cargo.toml
-                  </div>
+                  <div class="item active"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>main.rs</div>
+                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>ui.rs</div>
+                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Cargo.toml</div>
                   <div class="h" style="margin-top:16px">Пространство</div>
-                  <div class="item">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1 1 0 0 0 .2 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.8.2 1 1 0 0 0-.2.6V21a2 2 0 0 1-4 0v-.1a1 1 0 0 0-1.8-.2 1 1 0 0 0-1.8-.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0-.2-1.8 1 1 0 0 0-.6-.2H3a2 2 0 0 1 0-4h.1a1 1 0 0 0 .2-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.8-.2 1 1 0 0 0 .2-.6V3a2 2 0 0 1 4 0v.1a1 1 0 0 0 1.8.2 1 1 0 0 0 1.8.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0 .2 1.8 1 1 0 0 0 .6.2H21a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.5.2z"/></svg>
-                    Настройки
-                  </div>
-                  <div class="item">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1L12 3z"/></svg>
-                    Material You
-                  </div>
+                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Поиск</div>
+                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1 1 0 0 0 .2 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.8.2 1 1 0 0 0-.2.6V21a2 2 0 0 1-4 0v-.1a1 1 0 0 0-1.8-.2 1 1 0 0 0-1.8-.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0-.2-1.8 1 1 0 0 0-.6-.2H3a2 2 0 0 1 0-4h.1a1 1 0 0 0 .2-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.8-.2 1 1 0 0 0 .2-.6V3a2 2 0 0 1 4 0v.1a1 1 0 0 0 1.8.2 1 1 0 0 0 1.8.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0 .2 1.8 1 1 0 0 0 .6.2H21a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.5.2z"/></svg>Настройки</div>
                 </div>
                 <div class="editor">
-                  <div class="tabs">
-                    <div class="tab active">main.rs</div>
-                    <div class="tab">theme.rs</div>
-                  </div>
+                  <div class="tabs" aria-hidden="true"><div class="tab active">main.rs</div><div class="tab">ui.rs</div></div>
                   <div class="code-line"><span class="ln"> 1</span><span class="kw">fn</span> <span class="fn">main</span>() {</div>
                   <div class="code-line"><span class="ln"> 2</span>    <span class="cm">// CoreIDE — фокус на коде</span></div>
                   <div class="code-line"><span class="ln"> 3</span>    <span class="kw">let</span> app = <span class="ty">CoreIdeApp</span>::<span class="fn">new</span>();</div>
@@ -697,19 +315,14 @@
               </div>
             </div>
             <div class="logo-badge">
-              <img src="./icon.svg" alt="Иконка CoreIDE" />
-              <div>
-                <strong>CoreIDE</strong>
-                <span>Нативная IDE на Rust с интерфейсом в стиле Liquid Glass</span>
-              </div>
+              <img src="./icon.svg" alt="" aria-hidden="true" />
+              <div><strong>CoreIDE</strong><span>Нативная IDE на Rust с интерфейсом в стиле Liquid Glass</span></div>
             </div>
           </div>
-          <div class="float-chip c2">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-10V7l-8-4-8 4v5c0 7 8 10 8 10z"/></svg>
-            Спокойный фокус
-          </div>
+          <div class="float-chip c2"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-10V7l-8-4-8 4v5c0 7 8 10 8 10z"/></svg>Спокойный фокус</div>
         </div>
       </section>
+
       <section class="section" id="features">
         <div class="section-head reveal">
           <div class="kicker">Возможности</div>
@@ -719,88 +332,87 @@
         <div class="grid">
           <article class="card feature reveal" style="--d:.02s">
             <div class="shine"></div>
-            <div class="icon">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".7" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".7" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C22 6.01 17.52 2 12 2z"/></svg>
-            </div>
+            <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".7" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".7" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C22 6.01 17.52 2 12 2z"/></svg></div>
             <h3>Material You</h3>
-            <p>Тональные поверхности, мягкие скругления и акцент, который настраивается под ваш вкус. Интерфейс выглядит живым, но не отвлекает.</p>
+            <p>Тональные поверхности, мягкие скругления и акцент под ваш вкус. Интерфейс выглядит живым, но не отвлекает от работы.</p>
             <span class="tag">Тема из seed-цвета</span>
           </article>
-          <article class="card feature reveal" style="--d:.08s">
+          <article class="card feature reveal" style="--d:.06s">
             <div class="shine"></div>
-            <div class="icon">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            </div>
+            <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
             <h3>Понятный редактор</h3>
             <p>Вкладки, номера строк, подсветка синтаксиса и аккуратная типографика помогают быстро ориентироваться в проекте.</p>
             <span class="tag">syntect + eframe/egui</span>
           </article>
-          <article class="card feature reveal" style="--d:.14s">
+          <article class="card feature reveal" style="--d:.1s">
             <div class="shine"></div>
-            <div class="icon">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-            </div>
+            <div class="icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
             <h3>Настройки рядом</h3>
             <p>Тема, шрифт, перенос строк, панели и поведение редактора — всё под рукой и без перегруженных меню.</p>
             <span class="tag">Спокойный UX</span>
           </article>
         </div>
-      </section>
-
-      <section class="section" id="download">
+      </section>      <section class="section" id="preview">
         <div class="section-head reveal">
-          <div class="kicker">Скачать</div>
-          <h2>Скачайте CoreIDE или соберите из исходников</h2>
-          <p class="sub">Выберите готовую сборку из GitHub Releases или запустите проект из исходного кода — оба варианта занимают минимум шагов.</p>
+          <div class="kicker">Превью CoreIDE</div>
+          <h2>Интерфейс, который не перегружает</h2>
+          <p class="sub">Редактор, проводник, вкладки и нижняя панель собраны в одном спокойном рабочем окне. Важное — на виду, второстепенное не мешает.</p>
         </div>
-        <div class="dl-grid">
-          <article class="card dl-card reveal" style="--d:.02s">
+        <div class="preview-layout">
+          <article class="card reveal" style="--d:.02s">
             <div class="shine"></div>
-            <div class="icon" style="width:52px;height:52px;border-radius:18px;display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(135deg,rgba(160,220,190,.28),rgba(160,210,255,.14));border:1px solid rgba(255,255,255,.28);color:#dcf6ea;box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px rgba(0,0,0,.12);">
-              <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-            </div>
-            <h3>Готовые сборки</h3>
-            <p>Самый простой путь: откройте страницу релизов на GitHub и скачайте сборку для вашей системы.</p>
-            <ul class="steps">
-              <li><span class="step-n">1</span><div>Откройте раздел Releases проекта.</div></li>
-              <li><span class="step-n">2</span><div>Выберите свежий релиз и нужную платформу.</div></li>
-              <li><span class="step-n">3</span><div>Скачайте файл, распакуйте и запустите CoreIDE.</div></li>
+            <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Рабочее пространство CoreIDE</h3>
+            <p style="margin:0;font-size:15px;line-height:1.75;color:var(--muted)">Макет показывает направление продукта: нативная скорость, читаемый код и мягкий Liquid Glass без визуального шума.</p>
+            <ul class="preview-points">
+              <li><span class="pt-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span><div><b>Проводник и вкладки</b>Быстрый переход по файлам и контекст проекта всегда рядом.</div></li>
+              <li><span class="pt-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="M8 6 2 12l6 6"/></svg></span><div><b>Редактор для кода</b>Подсветка синтаксиса, номера строк и аккуратная типографика.</div></li>
+              <li><span class="pt-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><div><b>Панель задач</b>Терминал, статус и действия — без перегрузки интерфейса.</div></li>
             </ul>
-            <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener">
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/></svg>
-                Открыть Releases
-              </a>
-              <a class="btn btn-secondary" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener">Репозиторий</a>
-            </div>
-            <div class="req-row">
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>Windows</span>
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/></svg>Linux</span>
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Android (в планах)</span>
-            </div>
+            <p style="margin:16px 0 0;font-size:13px;color:var(--muted-2)">Хотите посмотреть интерактивный концепт? <a href="./mockup.html" style="color:#d7e8ff;text-decoration:underline;text-underline-offset:3px">Открыть мокап</a>.</p>
           </article>
-
-          <article class="card dl-card reveal" style="--d:.1s">
-            <div class="shine"></div>
-            <div class="icon" style="width:52px;height:52px;border-radius:18px;display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(135deg,rgba(170,210,255,.32),rgba(215,185,255,.16));border:1px solid rgba(255,255,255,.28);color:#dcebff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px rgba(0,0,0,.12);">
-              <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="M8 6 2 12l6 6"/><path d="M13 4 11 20"/></svg>
+          <div class="preview-window reveal" style="--d:.08s">
+            <div class="pw" aria-label="Превью окна CoreIDE">
+              <div class="pw-top">
+                <div class="d dr"></div><div class="d dy"></div><div class="d dg"></div>
+                <span class="ttl">CoreIDE — coreide/src/main.rs</span>
+                <div class="right"><span class="pill-sm">Rust</span><span class="pill-sm">Cargo</span></div>
+              </div>
+              <div class="pw-main">
+                <div class="pw-side" aria-hidden="true">
+                  <div class="sh">Проводник</div>
+                  <div class="fi on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>main.rs</div>
+                  <div class="fi"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>app.rs</div>
+                  <div class="fi"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>theme.rs</div>
+                  <div class="fi"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Cargo.toml</div>
+                </div>
+                <div class="pw-editor">
+                  <div class="pw-tabs" aria-hidden="true"><div class="pw-tab on">main.rs</div><div class="pw-tab">theme.rs</div><div class="pw-tab">Cargo.toml</div></div>
+                  <div class="pw-code">
+                    <div class="row"><span class="ln"> 1</span><span class="kw">use</span> eframe::egui;</div>
+                    <div class="row"><span class="ln"> 2</span></div>
+                    <div class="row"><span class="ln"> 3</span><span class="kw">fn</span> <span class="fn">main</span>() -&gt; eframe::Result&lt;()&gt; {</div>
+                    <div class="row"><span class="ln"> 4</span>    <span class="kw">let</span> options = egui::ViewportBuilder::default()</div>
+                    <div class="row"><span class="ln"> 5</span>        .<span class="fn">with_inner_size</span>([1200.0, 780.0]);</div>
+                    <div class="row"><span class="ln"> 6</span>    eframe::<span class="fn">run_native</span>(</div>
+                    <div class="row"><span class="ln"> 7</span>        <span class="st">"CoreIDE"</span>,</div>
+                    <div class="row"><span class="ln"> 8</span>        options,</div>
+                    <div class="row"><span class="ln"> 9</span>        <span class="ty">Box</span>::<span class="fn">new</span>(|cc| <span class="ty">Box</span>::<span class="fn">new</span>(<span class="ty">CoreIdeApp</span>::<span class="fn">new</span>(cc))),</div>
+                    <div class="row"><span class="ln">10</span>    )</div>
+                    <div class="row"><span class="ln">11</span>}</div>
+                    <div class="row"><span class="ln">12</span></div>
+                    <div class="row"><span class="ln">13</span><span class="cm">// Быстро. Нативно. Без лишнего шума.</span></div>
+                  </div>
+                  <div class="pw-bottom" aria-hidden="true">
+                    <span class="bt"><span class="dot"></span>Готово</span>
+                    <span class="bt muted">Cargo: check</span>
+                    <span class="bt muted">UTF-8</span>
+                    <span class="bt muted">Rust</span>
+                  </div>
+                  <div class="pw-status" aria-hidden="true"><span>main.rs</span><span>Ln 13, Col 42</span><span>Spaces: 4</span></div>
+                </div>
+              </div>
             </div>
-            <h3>Собрать из исходников</h3>
-            <p>Подойдёт, если хотите запустить актуальную версию из репозитория или внести свои изменения.</p>
-            <div class="code">
-              <div class="code-bar"><span class="dots"><i style="background:#ff7f93"></i><i style="background:#ffd27f"></i><i style="background:#8ee8aa"></i></span>Терминал</div>
-<pre style="margin:0;font:inherit;white-space:pre-wrap;word-break:break-word"><span class="c"># 1. Клонировать репозиторий</span>
-<span class="p">git clone</span> https://github.com/nikitawcnu-bit/CoreIDE.git
-<span class="p">cd</span> CoreIDE
-
-<span class="c"># 2. Запустить прототип</span>
-<span class="p">cargo run</span></pre>
-            </div>
-            <div class="req-row">
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.8 7.8l-6.1 6.1a2.1 2.1 0 0 1-3-3l6.1-6.1a6 6 0 0 1 7.8-7.8z"/></svg>Rust toolchain (cargo)</span>
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Нативное окно</span>
-            </div>
-          </article>
+          </div>
         </div>
       </section>
 
@@ -808,7 +420,7 @@
         <div class="section-head reveal">
           <div class="kicker">CorePair и мобильный доступ</div>
           <h2>Код рядом, даже когда вы не за столом</h2>
-          <p class="sub">CorePair связывает desktop и мобильное устройство, чтобы вы могли подключаться к рабочей среде и агентам там, где это удобно.</p>
+          <p class="sub">CorePair связывает desktop и мобильное устройство, чтобы вы могли возвращаться к проекту, задачам и агентам там, где это удобно.</p>
         </div>
         <div class="pair-grid">
           <article class="card pair-visual reveal" style="--d:.02s">
@@ -842,24 +454,14 @@
               </div>
             </div>
           </article>
-
           <article class="card reveal" style="--d:.1s">
             <div class="shine"></div>
             <h3 style="margin:0 0 10px;font-size:26px;letter-spacing:-.01em">Мобильный доступ без лишних шагов</h3>
-            <p style="margin:0 0 20px;color:var(--muted);font-size:15px">Идея простая: компьютер остаётся вашей основной средой, а телефон — удобным пультом для задач, агентов и быстрого доступа.</p>
+            <p style="margin:0 0 20px;color:var(--muted);font-size:15px">Компьютер остаётся основной средой, а телефон — удобным пультом для задач, агентов и быстрого доступа.</p>
             <ul class="feature-list">
-              <li>
-                <span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
-                <div><b>Пара устройств через CorePair</b><span>Безопасная связка desktop-клиента и телефона для быстрого подключения.</span></div>
-              </li>
-              <li>
-                <span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10H12z"/><path d="M12 2a10 10 0 0 1 10 10"/><path d="M12 12 20 4"/></svg></span>
-                <div><b>Подключение к агентам</b><span>Сценарий для работы с OpenCode, Codex и Claude Code из единого мобильного клиента.</span></div>
-              </li>
-              <li>
-                <span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="12" rx="2"/><path d="M8 21h6"/><path d="M17 9h3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3"/></svg></span>
-                <div><b>Удалённый доступ к своей машине</b><span>Если компьютер включён и CoreIDE запущена, можно вернуться к работе удалённо.</span></div>
-              </li>
+              <li><span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><div><b>Пара устройств через CorePair</b><span>Безопасная связка desktop-клиента и телефона для быстрого подключения.</span></div></li>
+              <li><span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10H12z"/><path d="M12 2a10 10 0 0 1 10 10"/><path d="M12 12 20 4"/></svg></span><div><b>Подключение к агентам</b><span>Сценарий для работы с агентными инструментами из единого мобильного клиента.</span></div></li>
+              <li><span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="12" rx="2"/><path d="M8 21h6"/><path d="M17 9h3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3"/></svg></span><div><b>Удалённый доступ к своей машине</b><span>Если компьютер включён и CoreIDE запущена, можно вернуться к работе удалённо.</span></div></li>
             </ul>
           </article>
         </div>
@@ -895,44 +497,72 @@
               <span>Регистрация и вход будут доступны позже. Данные в этой форме никуда не отправляются.</span>
             </div>
           </article>
-
           <article class="card reveal" style="--d:.1s">
             <div class="shine"></div>
             <h3 style="margin:0 0 14px;font-size:24px;letter-spacing:-.01em">Что даст аккаунт</h3>
             <div class="account-perks">
-              <div class="perk">
-                <span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span>
-                <div><b>Синхронизация настроек</b><span>Тема, шрифт, раскладка и привычные параметры — на каждом устройстве.</span></div>
-              </div>
-              <div class="perk">
-                <span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
-                <div><b>Подключение через CorePair</b><span>Быстрая и понятная связка desktop и мобильного клиента.</span></div>
-              </div>
-              <div class="perk">
-                <span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
-                <div><b>Безопасный доступ</b><span>Контроль устройств и приватное подключение к вашей рабочей среде.</span></div>
-              </div>
-              <div class="perk">
-                <span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-                <div><b>Доступ к агентам</b><span>Единая точка входа для сценариев с OpenCode, Codex и Claude Code.</span></div>
-              </div>
+              <div class="perk"><span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span><div><b>Синхронизация настроек</b><span>Тема, шрифт, раскладка и привычные параметры — на каждом устройстве.</span></div></div>
+              <div class="perk"><span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><div><b>Подключение через CorePair</b><span>Быстрая и понятная связка desktop и мобильного клиента.</span></div></div>
+              <div class="perk"><span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><div><b>Безопасный доступ</b><span>Контроль устройств и приватное подключение к вашей рабочей среде.</span></div></div>
+              <div class="perk"><span class="li-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><div><b>Доступ к агентам</b><span>Единая точка входа для сценариев с агентными инструментами.</span></div></div>
             </div>
           </article>
         </div>
       </section>
 
-      <section class="section" id="mockup">
+      <section class="section" id="download">
         <div class="section-head reveal">
-          <div class="kicker">Интерфейс</div>
-          <h2>Мокап интерфейса</h2>
-          <p class="sub">Дизайн-концепт CoreIDE — тёмная тема, аккуратная геометрия и фокус на редакторе.</p>
+          <div class="kicker">Скачать</div>
+          <h2>Скачайте CoreIDE или соберите из исходников</h2>
+          <p class="sub">Выберите готовую сборку из GitHub Releases или запустите проект из исходного кода — оба варианта занимают минимум шагов.</p>
         </div>
-        <div class="preview reveal" style="--d:.06s">
-          <div class="preview-top">
-            <div class="d dr"></div><div class="d dy"></div><div class="d dg"></div>
-            <span>docs/mockup.html</span>
-          </div>
-          <iframe src="./mockup.html" title="Мокап CoreIDE" loading="lazy"></iframe>
+        <div class="dl-grid">
+          <article class="card dl-card reveal" style="--d:.02s">
+            <div class="shine"></div>
+            <div class="icon" style="width:52px;height:52px;border-radius:18px;display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(135deg,rgba(160,220,190,.28),rgba(160,210,255,.14));border:1px solid rgba(255,255,255,.28);color:#dcf6ea;box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px rgba(0,0,0,.12);">
+              <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            </div>
+            <h3>Готовые сборки</h3>
+            <p>Самый простой путь: откройте страницу релизов на GitHub и скачайте сборку для вашей системы.</p>
+            <ul class="steps">
+              <li><span class="step-n">1</span><div>Откройте раздел Releases проекта.</div></li>
+              <li><span class="step-n">2</span><div>Выберите подходящий релиз и платформу.</div></li>
+              <li><span class="step-n">3</span><div>Скачайте файл, распакуйте и запустите CoreIDE.</div></li>
+            </ul>
+            <div class="dl-actions">
+              <a class="btn btn-primary" href="https://github.com/Aenlly/CoreIDE/releases" target="_blank" rel="noopener noreferrer">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/></svg>
+                Открыть Releases
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/Aenlly/CoreIDE" target="_blank" rel="noopener noreferrer">Репозиторий</a>
+            </div>
+            <div class="req-row">
+              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>Windows</span>
+              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/></svg>Linux</span>
+              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Android (в планах)</span>
+            </div>
+          </article>
+          <article class="card dl-card reveal" style="--d:.1s">
+            <div class="shine"></div>
+            <div class="icon" style="width:52px;height:52px;border-radius:18px;display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(135deg,rgba(170,210,255,.32),rgba(215,185,255,.16));border:1px solid rgba(255,255,255,.28);color:#dcebff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px rgba(0,0,0,.12);">
+              <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="M8 6 2 12l6 6"/><path d="M13 4 11 20"/></svg>
+            </div>
+            <h3>Собрать из исходников</h3>
+            <p>Подойдёт, если хотите запустить актуальную версию из репозитория или внести свои изменения.</p>
+            <div class="code">
+              <div class="code-bar"><span class="dots"><i style="background:#ff7f93"></i><i style="background:#ffd27f"></i><i style="background:#8ee8aa"></i></span>Терминал</div>
+<pre style="margin:0;font:inherit;white-space:pre-wrap;word-break:break-word"><span class="c"># 1. Клонировать репозиторий</span>
+<span class="p">git clone</span> https://github.com/Aenlly/CoreIDE.git
+<span class="p">cd</span> CoreIDE
+
+<span class="c"># 2. Запустить прототип</span>
+<span class="p">cargo run</span></pre>
+            </div>
+            <div class="req-row">
+              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.8 7.8l-6.1 6.1a2.1 2.1 0 0 1-3-3l6.1-6.1a6 6 0 0 1 7.8-7.8z"/></svg>Rust toolchain (cargo)</span>
+              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Нативное окно</span>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -940,7 +570,7 @@
         <div class="section-head reveal">
           <div class="kicker">Документация</div>
           <h2>Документы проекта</h2>
-          <p class="sub">Дизайн и архитектура CoreIDE собраны в отдельных документах.</p>
+          <p class="sub">Дизайн, архитектура и продуктовые решения CoreIDE собраны в отдельных документах.</p>
         </div>
         <div class="docs-grid reveal" style="--d:.06s">
           <a class="doc-link" href="./BRAND.md">
@@ -973,10 +603,10 @@
     </main>
 
     <footer class="footer reveal" style="--d:.04s">
-      <div><strong>CoreIDE</strong> — быстрая, сфокусированная IDE на Rust.</div>
+      <div><strong>CoreIDE</strong> — быстрая, сфокусированная IDE на Rust. <span style="color:var(--muted-2)">Открытый проект.</span></div>
       <div class="footer-links">
-        <a href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Aenlly/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/Aenlly/CoreIDE/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="./mockup.html">Мокап</a>
       </div>
     </footer>

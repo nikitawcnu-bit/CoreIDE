@@ -3,777 +3,1965 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a1020" />
+  <meta name="theme-color" content="#091224" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>CorePair — Мобильная панель</title>
   <style>
     :root {
-      --bg-a: #08111f;
-      --bg-b: #12284a;
-      --bg-c: #1a3a5c;
-      --glass: rgba(255, 255, 255, 0.10);
-      --glass-strong: rgba(255, 255, 255, 0.16);
+      --bg-0: #070d1a;
+      --bg-1: #0d1a30;
+      --bg-2: #132a4a;
+      --glass: rgba(255, 255, 255, 0.08);
+      --glass-strong: rgba(255, 255, 255, 0.14);
       --glass-border: rgba(255, 255, 255, 0.22);
       --glass-border-soft: rgba(255, 255, 255, 0.10);
+      --glass-highlight: rgba(255, 255, 255, 0.38);
       --text: #eef6ff;
-      --muted: #b9c9dd;
+      --muted: #a9bdd6;
+      --muted-2: #86a0bf;
       --accent: #7dd3fc;
       --accent-2: #a78bfa;
+      --accent-3: #5eead4;
       --ok: #86efac;
       --warn: #fcd34d;
       --bad: #fca5a5;
-      --shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+      --shadow: 0 12px 40px rgba(0, 0, 0, 0.38);
+      --shadow-soft: 0 6px 20px rgba(0, 0, 0, 0.22);
       --radius: 22px;
+      --radius-sm: 14px;
+      --radius-xs: 10px;
+      --transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; padding: 0; min-height: 100%; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       color: var(--text);
-      background:
-        radial-gradient(1200px 700px at 10% -10%, #3b82f640, transparent 60%),
-        radial-gradient(900px 600px at 100% 10%, #a78bfa35, transparent 55%),
-        radial-gradient(700px 500px at 50% 120%, #22d3ee25, transparent 60%),
-        linear-gradient(180deg, var(--bg-b) 0%, var(--bg-a) 100%);
+      background: var(--bg-0);
       min-height: 100vh;
-      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom) 16px;
       overflow-x: hidden;
+      color-scheme: dark;
+    }
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(900px 600px at 8% -5%, rgba(96, 165, 250, 0.32), transparent 60%),
+        radial-gradient(700px 520px at 92% 8%, rgba(167, 139, 250, 0.28), transparent 58%),
+        radial-gradient(600px 500px at 50% 110%, rgba(45, 212, 191, 0.18), transparent 60%),
+        linear-gradient(180deg, #12284a 0%, #091224 45%, #070d1a 100%);
     }
     .orb {
       position: fixed;
       border-radius: 999px;
-      filter: blur(2px);
+      filter: blur(1px);
       pointer-events: none;
       z-index: 0;
-      opacity: 0.7;
+      opacity: 0.75;
+      mix-blend-mode: screen;
     }
-    .orb.a { width: 220px; height: 220px; top: 60px; right: -60px; background: radial-gradient(circle at 30% 30%, #93c5fd90, #6366f120 70%); }
-    .orb.b { width: 180px; height: 180px; bottom: 120px; left: -50px; background: radial-gradient(circle at 30% 30%, #67e8f980, #06b6d410 70%); }
+    .orb.a { width: 260px; height: 260px; top: 40px; right: -70px; background: radial-gradient(circle at 30% 30%, rgba(147,197,253,0.85), rgba(99,102,241,0.08) 68%); }
+    .orb.b { width: 200px; height: 200px; bottom: 140px; left: -60px; background: radial-gradient(circle at 30% 30%, rgba(103,232,249,0.75), rgba(6,182,212,0.06) 68%); }
+    .orb.c { width: 140px; height: 140px; top: 42%; left: 55%; background: radial-gradient(circle at 30% 30%, rgba(196,181,253,0.5), rgba(167,139,250,0.02) 70%); }
 
     .wrap {
       position: relative;
       z-index: 1;
-      max-width: 860px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 20px 0 40px;
+      padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px);
     }
-    .hero {
-      padding: 22px 20px;
-      margin-bottom: 16px;
-      border-radius: 28px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+
+    /* Glass primitives */
+    .glass {
+      background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.05));
       border: 1px solid var(--glass-border);
       box-shadow: var(--shadow);
-      backdrop-filter: blur(18px) saturate(140%);
-      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
+    }
+    .glass-soft {
+      background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(14px) saturate(130%);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+    }
+
+    /* Header */
+    .hero {
+      padding: 20px 18px 16px;
+      margin-bottom: 14px;
+      border-radius: 30px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+      pointer-events: none;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 14px;
-      margin-bottom: 10px;
     }
     .logo {
-      width: 52px; height: 52px;
-      border-radius: 16px;
-      background: linear-gradient(135deg, #60a5fa, #a78bfa 60%, #22d3ee);
-      box-shadow: 0 8px 24px rgba(96,165,250,0.35);
+      width: 54px; height: 54px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa 55%, #2dd4bf);
+      box-shadow: 0 10px 28px rgba(96,165,250,0.35), inset 0 1px 0 rgba(255,255,255,0.5);
       display: grid;
       place-items: center;
-      font-weight: 800;
-      color: #08111f;
-      font-size: 20px;
       flex: 0 0 auto;
+      position: relative;
+      overflow: hidden;
     }
+    .logo svg { width: 28px; height: 28px; display: block; }
+    .logo::after {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 17px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.28), transparent 45%);
+      pointer-events: none;
+    }
+    .brand-text { min-width: 0; flex: 1; }
     h1 {
       margin: 0;
       font-size: 28px;
-      line-height: 1.15;
+      line-height: 1.1;
       letter-spacing: 0.2px;
+      font-weight: 750;
     }
     .subtitle {
       margin: 6px 0 0;
       color: var(--muted);
-      font-size: 14px;
-      line-height: 1.5;
+      font-size: 13px;
+      line-height: 1.55;
     }
+    .hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .status-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+      padding-top: 4px;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: rgba(10, 20, 40, 0.35);
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 12px;
+      color: #dbeafe;
+      white-space: nowrap;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #94a3b8;
+      box-shadow: 0 0 0 4px rgba(148,163,184,0.12);
+      flex: 0 0 auto;
+      transition: background var(--transition), box-shadow var(--transition);
+    }
+    .dot.ok { background: #86efac; box-shadow: 0 0 0 4px rgba(134,239,172,0.14), 0 0 14px rgba(134,239,172,0.55); }
+    .dot.bad { background: #fca5a5; box-shadow: 0 0 0 4px rgba(252,165,165,0.14), 0 0 14px rgba(252,165,165,0.45); }
+    .dot.warn { background: #fcd34d; box-shadow: 0 0 0 4px rgba(252,211,77,0.14), 0 0 14px rgba(252,211,77,0.45); }
+
     .meta-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       margin-top: 16px;
     }
     .pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 7px 12px;
       border-radius: 999px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid var(--glass-border-soft);
-      color: #dbeafe;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.10);
+      color: #d7e7fb;
       font-size: 12px;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      min-width: 0;
     }
-    .dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: #94a3b8;
-      box-shadow: 0 0 0 4px rgba(148,163,184,0.12);
+    .pill .k { color: #9fb6d3; }
+    .pill .v { color: #eef6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+
+    /* Server bar */
+    .server-bar {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(5, 12, 26, 0.32);
+      border: 1px solid rgba(255,255,255,0.10);
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    .server-bar .field { margin: 0; flex: 1 1 220px; }
+    .server-bar .field label { margin-bottom: 5px; font-size: 11px; color: #aecaeb; }
+    .server-bar .field input { min-height: 42px; padding: 10px 12px; font-size: 13px; }
+    .server-bar .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .server-bar .actions button { min-height: 42px; padding: 10px 14px; font-size: 13px; }
+
+    /* Nav */
+    .nav {
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      margin: 14px 0;
+      border-radius: 18px;
+      background: rgba(10, 18, 36, 0.45);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(14px) saturate(130%);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #b9cce3;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 42px;
+      transition: all var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       flex: 0 0 auto;
     }
-    .dot.ok { background: var(--ok); box-shadow: 0 0 0 4px rgba(134,239,172,0.14); }
-    .dot.bad { background: var(--bad); box-shadow: 0 0 0 4px rgba(252,165,165,0.14); }
-    .dot.warn { background: var(--warn); box-shadow: 0 0 0 4px rgba(252,211,77,0.14); }
+    .nav-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .nav-btn.active {
+      color: #f0f8ff;
+      background: linear-gradient(180deg, rgba(125,211,252,0.24), rgba(167,139,250,0.14));
+      border-color: rgba(125,211,252,0.28);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+    .nav-icon { width: 16px; height: 16px; display: inline-block; flex: 0 0 auto; }
+    .nav-icon svg { width: 16px; height: 16px; display: block; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Panels */
+    .panel { display: none; }
+    .panel.active { display: block; animation: panelIn 220ms ease-out; }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
     .grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 14px;
     }
-    @media (min-width: 760px) {
-      .grid { grid-template-columns: 1fr 1fr; }
+    @media (min-width: 820px) {
+      .grid.two { grid-template-columns: 1fr 1fr; }
       .span-2 { grid-column: span 2; }
     }
 
     .card {
-      background: linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.06));
-      border: 1px solid var(--glass-border);
       border-radius: var(--radius);
       padding: 18px;
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(16px) saturate(140%);
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      position: relative;
+      overflow: hidden;
     }
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 14px; right: 14px; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+      pointer-events: none;
+    }
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-title-wrap { min-width: 0; }
     .card h2 {
-      margin: 0 0 6px;
+      margin: 0 0 5px;
       font-size: 18px;
-      line-height: 1.2;
+      line-height: 1.25;
+      font-weight: 700;
+      letter-spacing: 0.1px;
     }
-    .card p {
-      margin: 0 0 14px;
+    .card p.lead {
+      margin: 0;
       color: var(--muted);
       font-size: 13px;
-      line-height: 1.55;
+      line-height: 1.6;
     }
-    .row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+    .card-badge {
+      display: inline-flex;
       align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: #d7e7fb;
+      flex: 0 0 auto;
     }
-    button {
+    .card-badge.ok { background: rgba(134,239,172,0.12); color: #bbf7d0; border-color: rgba(134,239,172,0.22); }
+    .card-badge.warn { background: rgba(252,211,77,0.10); color: #fde68a; border-color: rgba(252,211,77,0.22); }
+    .card-badge.bad { background: rgba(252,165,165,0.10); color: #fecaca; border-color: rgba(252,165,165,0.22); }
+    .card-badge.info { background: rgba(125,211,252,0.10); color: #bae6fd; border-color: rgba(125,211,252,0.22); }
+
+    /* Form */
+    .field { width: 100%; margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: #d5e6fa;
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .field input, .field select {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(6, 14, 28, 0.42);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .field input::placeholder { color: #7f96b3; }
+    .field input:focus, .field select:focus {
+      border-color: rgba(125,211,252,0.72);
+      box-shadow: 0 0 0 3px rgba(125,211,252,0.14), 0 0 0 1px rgba(125,211,252,0.20);
+      background: rgba(8, 18, 36, 0.55);
+    }
+    .field-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 640px) { .field-row.two { grid-template-columns: 1fr 1fr; } }
+    .field-hint { margin-top: 6px; font-size: 11px; color: #8fa8c7; line-height: 1.5; }
+
+    /* Buttons */
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn {
       appearance: none;
-      border: 1px solid rgba(255,255,255,0.22);
-      background: linear-gradient(180deg, rgba(125,211,252,0.28), rgba(167,139,250,0.18));
+      border: 1px solid rgba(255,255,255,0.20);
+      background: linear-gradient(180deg, rgba(125,211,252,0.30), rgba(167,139,250,0.18));
       color: var(--text);
       padding: 12px 16px;
       border-radius: 14px;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 650;
       cursor: pointer;
-      transition: transform 0.08s ease, filter 0.15s ease, background 0.15s ease;
-      min-height: 44px;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
-    }
-    button:hover { filter: brightness(1.06); }
-    button:active { transform: translateY(1px) scale(0.995); }
-    button.secondary {
-      background: rgba(255,255,255,0.08);
-    }
-    button:disabled { opacity: 0.6; cursor: default; }
-
-    .field {
-      width: 100%;
-      margin-bottom: 10px;
-    }
-    .field label {
-      display: block;
-      font-size: 12px;
-      color: #d7e7fb;
-      margin-bottom: 6px;
-    }
-    .field input {
-      width: 100%;
+      transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
       min-height: 46px;
-      padding: 12px 14px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.18);
-      background: rgba(7, 16, 32, 0.35);
-      color: var(--text);
-      font-size: 15px;
-      outline: none;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.22);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      text-decoration: none;
     }
-    .field input:focus {
-      border-color: rgba(125,211,252,0.7);
-      box-shadow: 0 0 0 3px rgba(125,211,252,0.15);
+    .btn:hover { filter: brightness(1.07); }
+    .btn:active { transform: translateY(1px) scale(0.997); }
+    .btn:disabled { opacity: 0.55; cursor: default; filter: saturate(0.5); }
+    .btn.secondary {
+      background: rgba(255,255,255,0.07);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
     }
+    .btn.ghost {
+      background: transparent;
+      border-color: rgba(255,255,255,0.10);
+      box-shadow: none;
+      color: #cfe1f7;
+    }
+    .btn.small { min-height: 38px; padding: 8px 12px; font-size: 12px; border-radius: 11px; }
+    .btn.danger {
+      background: rgba(252,165,165,0.10);
+      border-color: rgba(252,165,165,0.22);
+      color: #fecaca;
+    }
+    .btn-icon { width: 16px; height: 16px; display: inline-block; flex: 0 0 auto; }
+    .btn-icon svg { width: 16px; height: 16px; display: block; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
+    /* Status / info boxes */
     .status-box {
       margin-top: 14px;
       padding: 14px;
       border-radius: 16px;
-      background: rgba(5, 12, 24, 0.35);
+      background: rgba(5, 12, 26, 0.38);
       border: 1px solid rgba(255,255,255,0.10);
-      min-height: 54px;
+      min-height: 52px;
     }
     .status-title {
-      font-size: 12px;
-      color: var(--muted);
+      font-size: 11px;
+      color: #93aaca;
       margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-weight: 600;
     }
     .status-value {
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 1.6;
       word-break: break-word;
       white-space: pre-wrap;
+      color: #eaf3ff;
     }
-    .big-code {
-      margin-top: 10px;
+    .status-value.muted { color: var(--muted); }
+
+    /* Pair code */
+    .code-hero {
+      margin-top: 14px;
       display: none;
-      padding: 16px;
-      border-radius: 18px;
+      padding: 20px 16px;
+      border-radius: 20px;
       text-align: center;
-      background: linear-gradient(180deg, rgba(125,211,252,0.18), rgba(167,139,250,0.10));
-      border: 1px solid rgba(125,211,252,0.35);
+      background: linear-gradient(180deg, rgba(125,211,252,0.16), rgba(167,139,250,0.10));
+      border: 1px solid rgba(125,211,252,0.30);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 10px 30px rgba(0,0,0,0.18);
+      position: relative;
+      overflow: hidden;
     }
-    .big-code .label {
+    .code-hero.show { display: block; }
+    .code-hero::after {
+      content: "";
+      position: absolute;
+      top: -40%; left: -10%; width: 60%; height: 120%;
+      background: radial-gradient(ellipse at center, rgba(255,255,255,0.12), transparent 70%);
+      pointer-events: none;
+    }
+    .code-label {
       font-size: 12px;
-      color: #dbeafe;
-      margin-bottom: 6px;
+      color: #cfe7ff;
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
     }
-    .big-code .code {
-      font-size: 34px;
+    .code-value {
+      font-size: clamp(30px, 8vw, 44px);
       line-height: 1.1;
       font-weight: 800;
-      letter-spacing: 2px;
-      color: #f0f9ff;
+      letter-spacing: 3px;
+      color: #f4fbff;
       word-break: break-word;
+      text-shadow: 0 4px 24px rgba(125,211,252,0.25);
     }
-    .big-code .hint {
-      margin-top: 8px;
+    .code-meta {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .code-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(5, 12, 26, 0.28);
+      border: 1px solid rgba(255,255,255,0.12);
+      font-size: 11px;
+      color: #d7eafc;
+    }
+    .code-hint {
+      margin-top: 12px;
       font-size: 12px;
       color: var(--muted);
-      line-height: 1.5;
+      line-height: 1.6;
     }
 
-    .agents-list {
-      margin-top: 12px;
-      display: grid;
-      gap: 10px;
-    }
+    /* Agents */
+    .agents-list { margin-top: 14px; display: grid; gap: 10px; }
     .agent {
-      padding: 12px 14px;
-      border-radius: 14px;
+      padding: 14px;
+      border-radius: 16px;
       background: rgba(255,255,255,0.06);
       border: 1px solid rgba(255,255,255,0.10);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.10);
     }
     .agent-top {
       display: flex;
       justify-content: space-between;
       gap: 10px;
       align-items: flex-start;
-      margin-bottom: 6px;
+      margin-bottom: 10px;
     }
     .agent-name {
       font-weight: 700;
-      font-size: 14px;
+      font-size: 15px;
       line-height: 1.3;
+      color: #f2f8ff;
     }
     .agent-badge {
       font-size: 11px;
-      padding: 4px 8px;
+      padding: 5px 9px;
       border-radius: 999px;
       background: rgba(134,239,172,0.14);
       color: #bbf7d0;
-      border: 1px solid rgba(134,239,172,0.25);
+      border: 1px solid rgba(134,239,172,0.24);
       white-space: nowrap;
+      font-weight: 600;
     }
+    .agent-badge.offline { background: rgba(148,163,184,0.14); color: #cbd5e1; border-color: rgba(148,163,184,0.24); }
     .agent-meta {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
       font-size: 12px;
       color: var(--muted);
       line-height: 1.5;
-      word-break: break-word;
     }
+    @media (min-width: 560px) { .agent-meta { grid-template-columns: 1fr 1fr; } }
+    .meta-item { min-width: 0; }
+    .meta-k { color: #8ea7c6; margin-right: 4px; }
+    .meta-v { color: #dceaf9; word-break: break-word; }
     .empty {
-      padding: 14px;
-      border-radius: 14px;
-      border: 1px dashed rgba(255,255,255,0.18);
+      padding: 18px 16px;
+      border-radius: 16px;
+      border: 1px dashed rgba(255,255,255,0.20);
       color: var(--muted);
       font-size: 13px;
-      line-height: 1.5;
+      line-height: 1.7;
       background: rgba(255,255,255,0.03);
-    }
-    .footer {
-      margin-top: 16px;
       text-align: center;
-      color: #9fb3cc;
+    }
+    .empty-title { color: #e3efff; font-weight: 600; margin-bottom: 4px; font-size: 14px; }
+
+    /* MCP tools */
+    .tools-grid { margin-top: 14px; display: grid; gap: 10px; }
+    .tool-card {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    .tool-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .tool-name { font-size: 14px; font-weight: 700; color: #f0f7ff; word-break: break-word; }
+    .tool-desc { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 10px; }
+    .tool-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tool-args { margin-top: 10px; display: none; }
+    .tool-args.show { display: block; }
+    .tool-args textarea {
+      width: 100%;
+      min-height: 88px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(6, 14, 28, 0.45);
+      color: var(--text);
       font-size: 12px;
-      line-height: 1.6;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .tool-args textarea:focus { border-color: rgba(125,211,252,0.6); box-shadow: 0 0 0 3px rgba(125,211,252,0.12); }
+
+    .output-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(3, 8, 18, 0.55);
+      border: 1px solid rgba(255,255,255,0.10);
+      max-height: 320px;
+      overflow: auto;
+    }
+    .output-box pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #dbeafe;
+    }
+
+    /* Divider */
+    .divider { height: 1px; background: rgba(255,255,255,0.10); margin: 16px 0; }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom) + 18px);
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      width: min(560px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(15, 26, 48, 0.88);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      backdrop-filter: blur(14px) saturate(130%);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      color: #eef6ff;
+      font-size: 13px;
+      line-height: 1.5;
+      animation: toastIn 180ms ease-out, toastOut 180ms ease-in 2.8s forwards;
+      max-width: 100%;
+    }
+    .toast.ok { border-color: rgba(134,239,172,0.28); }
+    .toast.bad { border-color: rgba(252,165,165,0.28); }
+    .toast.warn { border-color: rgba(252,211,77,0.28); }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes toastOut { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(10px) scale(0.96); } }
+
+    .footer {
+      margin-top: 18px;
+      text-align: center;
+      color: #8fa6c4;
+      font-size: 12px;
+      line-height: 1.7;
       padding: 10px 8px;
     }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    a { color: #bae6fd; }
+    .footer a { color: #bae6fd; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #eaf6ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hidden { display: none !important; }
+    .mt-8 { margin-top: 8px; }
+    .mt-12 { margin-top: 12px; }
+    .mt-16 { margin-top: 16px; }
+
+    @media (max-width: 420px) {
+      .hero { padding: 18px 14px 14px; }
+      .card { padding: 16px 14px; }
+      h1 { font-size: 26px; }
+      .status-badge { width: 100%; justify-content: center; margin-left: 0; }
+      .status-cluster { width: 100%; margin-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
   </style>
 </head>
 <body>
+  <div class="bg"></div>
   <div class="orb a"></div>
   <div class="orb b"></div>
+  <div class="orb c"></div>
+
   <div class="wrap">
-    <header class="hero">
-      <div class="brand">
-        <div class="logo">CP</div>
-        <div>
-          <h1>CorePair</h1>
-          <p class="subtitle">Мобильная панель подключения к серверу CoreIDE. Проверьте сервер, получите код пары и просмотрите подключённые устройства.</p>
+    <header class="hero glass">
+      <div class="hero-top">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M7 7.5L10.2 12L7 16.5" stroke="#07111f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M12.2 16.5H17" stroke="#07111f" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 3.5L19 7.5V16.5L12 20.5L5 16.5V7.5L12 3.5Z" stroke="rgba(7,17,31,0.55)" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>CorePair</h1>
+            <p class="subtitle">Мобильная панель для подключения к серверу, сопряжения устройств и проверки MCP.</p>
+          </div>
+        </div>
+        <div class="status-cluster">
+          <div class="status-badge" title="Состояние подключения к серверу">
+            <span class="dot warn" id="serverDot"></span>
+            <span id="serverPillText">Проверка...</span>
+          </div>
         </div>
       </div>
+
       <div class="meta-row">
-        <div class="pill"><span class="dot" id="serverDot"></span><span id="serverPill">Сервер: проверка...</span></div>
-        <div class="pill"><span class="dot ok"></span><span id="originPill" class="mono">/</span></div>
+        <div class="pill"><span class="k">Режим:</span><span class="v" id="metaMode">неизвестно</span></div>
+        <div class="pill"><span class="k">API:</span><span class="v mono" id="metaOrigin">-</span></div>
+        <div class="pill"><span class="k">Версия:</span><span class="v mono" id="metaVersion">-</span></div>
+      </div>
+
+      <div class="server-bar">
+        <div class="field">
+          <label for="serverUrl">Адрес сервера</label>
+          <input id="serverUrl" type="url" inputmode="url" placeholder="http://192.168.1.10:3000" autocomplete="off" spellcheck="false" />
+          <div class="field-hint">По умолчанию используется адрес текущей страницы. Можно указать другой сервер в той же сети.</div>
+        </div>
+        <div class="actions">
+          <button class="btn secondary" id="btnSaveServer" type="button">Сохранить</button>
+          <button class="btn" id="btnConnect" type="button">Подключиться</button>
+        </div>
       </div>
     </header>
 
-    <main class="grid">
-      <section class="card">
-        <h2>Состояние сервера</h2>
-        <p>Проверка доступности CorePair API. Используется endpoint <span class="mono">/health</span>.</p>
-        <div class="row">
-          <button id="btnHealth">Проверить здоровье</button>
-          <button id="btnVersion" class="secondary">Версия</button>
-        </div>
-        <div class="status-box">
-          <div class="status-title">Результат</div>
-          <div class="status-value" id="healthResult">Нажмите кнопку, чтобы выполнить проверку.</div>
-        </div>
-      </section>
+    <nav class="nav glass-soft" aria-label="Разделы панели">
+      <button class="nav-btn active" data-tab="overview" type="button">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 8-8"/><path d="M4 5v7h7"/><path d="M12 8v4l2.5 2.5"/></svg></span>
+        <span>Обзор</span>
+      </button>
+      <button class="nav-btn" data-tab="account" type="button">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Z"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
+        <span>Аккаунт</span>
+      </button>
+      <button class="nav-btn" data-tab="pair" type="button">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 7h.01M16 7h.01M8 17h.01M16 17h.01"/><path d="M7 3h4v4H7zM13 3h4v4h-4zM7 13h4v4H7zM14 14h1v1h-1zM16 13h1v1h-1zM15 15h2v2h-2zM13 17h1v1h-1z"/></svg></span>
+        <span>Пара</span>
+      </button>
+      <button class="nav-btn" data-tab="agents" type="button">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="8" y="13" width="8" height="7" rx="1.5"/></svg></span>
+        <span>Агенты</span>
+      </button>
+      <button class="nav-btn" data-tab="mcp" type="button">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 9 5 12l3 3"/><path d="m16 9 3 3-3 3"/><path d="M13 8 11 16"/></svg></span>
+        <span>MCP</span>
+      </button>
+    </nav>
 
-            <section class="card span-2" id="authCard">
-        <h2>Аккаунт</h2>
-        <p id="authModeText">Проверка режима авторизации...</p>
-        <div class="field">
-          <label for="authEmail">Email</label>
-          <input id="authEmail" type="email" maxlength="120" placeholder="you@example.com" autocomplete="username" />
-        </div>
-        <div class="field">
-          <label for="authPassword">Пароль</label>
-          <input id="authPassword" type="password" maxlength="120" placeholder="Минимум 6 символов" autocomplete="current-password" />
-        </div>
-        <div class="field">
-          <label for="authDisplayName">Имя (для регистрации, необязательно)</label>
-          <input id="authDisplayName" type="text" maxlength="60" placeholder="Alex" />
-        </div>
-        <div class="row">
-          <button id="btnRegister">Регистрация</button>
-          <button id="btnLogin" class="secondary">Войти</button>
-          <button id="btnMe" class="secondary">Профиль</button>
-          <button id="btnLogout" class="secondary">Выйти</button>
-        </div>
-        <div class="status-box">
-          <div class="status-title">Статус аккаунта</div>
-          <div class="status-value" id="authResult">Не выполнен вход.</div>
-        </div>
-      </section>
-
-<section class="card">
-        <h2>Код для сопряжения</h2>
-        <p>Создайте код пары для этого телефона или другого устройства. Код подтверждается через API сервера.</p>
-        <div class="field">
-          <label for="deviceName">Имя устройства</label>
-          <input id="deviceName" type="text" maxlength="60" placeholder="Например: Мой телефон" />
-        </div>
-        <div class="field">
-          <label for="platform">Платформа</label>
-          <input id="platform" type="text" maxlength="40" placeholder="android / ios / web" />
-        </div>
-        <div class="row">
-          <button id="btnPair">Получить код пары</button>
-          <button id="btnCopyCode" class="secondary">Скопировать код</button>
-        </div>
-        <div class="big-code" id="pairBox">
-          <div class="label">Код подтверждения</div>
-          <div class="code mono" id="pairCode">—</div>
-          <div class="hint" id="pairHint"></div>
-        </div>
-        <div class="status-box">
-          <div class="status-title">Статус сопряжения</div>
-          <div class="status-value" id="pairResult">Код ещё не запрошен.</div>
-        </div>
-      </section>
-
-      <section class="card span-2">
-        <h2>Подключённые агенты</h2>
-        <p>Список устройств/агентов, которые уже подтверждены в CorePair (in-memory состояние сервера).</p>
-        <div class="row">
-          <button id="btnAgents">Обновить список</button>
-          <button id="btnAutoRefresh" class="secondary">Автообновление: выкл.</button>
-        </div>
-        <div class="agents-list" id="agentsList">
-          <div class="empty">Список пока не загружен.</div>
-        </div>
-      </section>
-
-      <section class="card span-2">
-        <h2>MCP-статус</h2>
-        <p>Быстрая проверка MCP-слоя сервера через <span class="mono">POST /mcp</span> (метод <span class="mono">tools/list</span>).</p>
-        <div class="row">
-          <button id="btnMcp" class="secondary">Проверить MCP</button>
-        </div>
-        <div class="status-box">
-          <div class="status-title">Ответ MCP</div>
-          <div class="status-value mono" id="mcpResult">Проверка ещё не выполнялась.</div>
-        </div>
-      </section>
-    </main>
-
-    <div class="footer">
-      CorePair mobile web panel • работает по той же сети, что и сервер • API: <span class="mono">/health</span>, <span class="mono">/api/v1/*</span>, <span class="mono">/mcp</span>
-    </div>
-  </div>
-
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const serverDot = $('serverDot');
-    const serverPill = $('serverPill');
-    const originPill = $('originPill');
-    const healthResult = $('healthResult');
-    const pairResult = $('pairResult');
-    const pairBox = $('pairBox');
-    const pairCode = $('pairCode');
-    const pairHint = $('pairHint');
-    const agentsList = $('agentsList');
-    const mcpResult = $('mcpResult');
-    const deviceNameInput = $('deviceName');
-    const platformInput = $('platform');
-    const btnAutoRefresh = $('btnAutoRefresh');
-
-    let lastPairCode = '';
-    let autoRefreshTimer = null;
-
-    function setServerStatus(state, text) {
-      serverDot.className = 'dot ' + (state || '');
-      serverPill.textContent = text;
-    }
-
-    function fmtTime(iso) {
-      if (!iso) return '—';
-      try {
-        const d = new Date(iso);
-        if (Number.isNaN(d.getTime())) return iso;
-        return d.toLocaleString('ru-RU');
-      } catch { return iso; }
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
-    }
-
-    async function apiFetch(path, options) {
-      const res = await fetch(path, {
-        headers: { 'Accept': 'application/json', ...(options && options.headers ? options.headers : {}) },
-        ...options
-      });
-      const text = await res.text();
-      let data = null;
-      try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
-      if (!res.ok) {
-        const msg = (data && (data.message || data.error)) ? (data.message || data.error) : ('HTTP ' + res.status);
-        const err = new Error(msg);
-        err.status = res.status;
-        err.data = data;
-        throw err;
-      }
-      return data;
-    }
-
-    async function checkHealth() {
-      setServerStatus('warn', 'Сервер: проверка...');
-      healthResult.textContent = 'Запрос к /health...';
-      try {
-        const data = await apiFetch('/health');
-        setServerStatus('ok', 'Сервер: онлайн');
-        healthResult.textContent = 'OK • ' + (data.service || 'corepair-server') + '\nВремя сервера: ' + fmtTime(data.time);
-      } catch (e) {
-        setServerStatus('bad', 'Сервер: недоступен');
-        healthResult.textContent = 'Ошибка: ' + e.message;
-      }
-    }
-
-    async function checkVersion() {
-      healthResult.textContent = 'Запрос к /version...';
-      try {
-        const data = await apiFetch('/version');
-        healthResult.textContent = 'Сервис: ' + (data.name || 'corepair-server') + '\nВерсия: ' + (data.version || 'unknown');
-      } catch (e) {
-        healthResult.textContent = 'Ошибка: ' + e.message;
-      }
-    }
-
-    function defaultDeviceName() {
-      const ua = navigator.userAgent || '';
-      if (/Android/i.test(ua)) return 'Android телефон';
-      if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone/iPad';
-      return 'Мобильный браузер';
-    }
-
-    function defaultPlatform() {
-      const ua = navigator.userAgent || '';
-      if (/Android/i.test(ua)) return 'android';
-      if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
-      return 'web';
-    }
-
-    async function createPairCode() {
-      const deviceName = deviceNameInput.value.trim() || defaultDeviceName();
-      const platform = platformInput.value.trim() || defaultPlatform();
-      pairResult.textContent = 'Создаём код пары...';
-      $('btnPair').disabled = true;
-      try {
-        const data = await apiFetch('/api/v1/pair/device-code', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ device_name: deviceName, platform: platform })
-        });
-        lastPairCode = data.user_code || '';
-        pairCode.textContent = lastPairCode || '—';
-        pairHint.textContent = 'Действует ' + Math.round((data.expires_in_seconds || 600) / 60) + ' мин. • Интервал опроса: ' + (data.interval_seconds || 5) + ' c' +
-          (data.verification_uri ? '\nURI подтверждения: ' + data.verification_uri : '');
-        pairBox.style.display = 'block';
-        pairResult.textContent = 'Код создан для устройства "' + deviceName + '" (' + platform + ').\nПодтвердите его на стороне клиента/сервера (endpoint /api/v1/pair/confirm).';
-      } catch (e) {
-        pairResult.textContent = 'Ошибка при создании кода: ' + e.message;
-      } finally {
-        $('btnPair').disabled = false;
-      }
-    }
-
-    async function copyPairCode() {
-      const code = lastPairCode || pairCode.textContent || '';
-      if (!code || code === '—') {
-        pairResult.textContent = 'Сначала получите код пары.';
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(code);
-        pairResult.textContent = 'Код скопирован в буфер обмена: ' + code;
-      } catch {
-        pairResult.textContent = 'Не удалось скопировать автоматически. Код: ' + code;
-      }
-    }
-
-    function renderAgents(agents) {
-      if (!agents || agents.length === 0) {
-        agentsList.innerHTML = '<div class="empty">Пока нет подключённых агентов. Создайте код пары и подтвердите его, чтобы устройство появилось в списке.</div>';
-        return;
-      }
-      agentsList.innerHTML = agents.map((a) => {
-        const name = escapeHtml(a.name || 'Без имени');
-        const platform = escapeHtml(a.platform || 'unknown');
-        const status = escapeHtml(a.status || 'unknown');
-        const id = escapeHtml(a.id || '');
-        const paired = escapeHtml(fmtTime(a.paired_at));
-        const seen = escapeHtml(fmtTime(a.last_seen_at));
-        return `
-          <div class="agent">
-            <div class="agent-top">
-              <div class="agent-name">${name}</div>
-              <div class="agent-badge">${status}</div>
+    <!-- Overview -->
+    <section class="panel active" id="tab-overview">
+      <div class="grid two">
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Состояние сервера</h2>
+              <p class="lead">Проверка доступности API и базовой информации о сервере.</p>
             </div>
-            <div class="agent-meta">
-              Платформа: <span class="mono">${platform}</span><br/>
-              ID: <span class="mono">${id}</span><br/>
-              Подключён: ${paired}<br/>
-              Последняя активность: ${seen}
+            <span class="card-badge info" id="healthBadge">Ожидание</span>
+          </div>
+          <div class="row">
+            <button class="btn" id="btnHealth" type="button">Проверить здоровье</button>
+            <button class="btn secondary" id="btnVersion" type="button">Запросить версию</button>
+          </div>
+          <div class="status-box">
+            <div class="status-title">Результат</div>
+            <div class="status-value" id="healthResult">Нажмите «Проверить здоровье», чтобы выполнить запрос к /health.</div>
+          </div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Быстрый статус</h2>
+              <p class="lead">Короткая сводка по текущей сессии и подключению.</p>
             </div>
           </div>
-        `;
-      }).join('');
-    }
+          <div class="status-box" style="margin-top:0">
+            <div class="status-title">Сводка</div>
+            <div class="status-value" id="quickSummary">Собираем данные...</div>
+          </div>
+          <div class="row mt-12">
+            <button class="btn secondary small" id="btnRefreshAll" type="button">Обновить всё</button>
+            <button class="btn ghost small" id="btnOpenHealth" type="button">Открыть /health</button>
+          </div>
+        </div>
 
-    async function loadAgents() {
-      agentsList.innerHTML = '<div class="empty">Загрузка списка агентов...</div>';
-      try {
-        const data = await apiFetch('/api/v1/agents');
-        renderAgents(data.agents || []);
-        setServerStatus('ok', 'Сервер: онлайн');
-      } catch (e) {
-        agentsList.innerHTML = '<div class="empty">Ошибка загрузки: ' + escapeHtml(e.message) + '</div>';
-        setServerStatus('bad', 'Сервер: недоступен');
+        <div class="card glass span-2">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Как подключиться</h2>
+              <p class="lead">Короткая инструкция для телефона в той же сети.</p>
+            </div>
+          </div>
+          <div class="status-box" style="margin-top:0">
+            <div class="status-value muted" id="connectHint">1. Запустите CorePair Server на компьютере.
+2. Убедитесь, что телефон и компьютер находятся в одной сети.
+3. Укажите адрес сервера (например, http://192.168.1.10:3000) и нажмите «Подключиться».
+4. Войдите в аккаунт или зарегистрируйтесь, затем создайте код пары.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Account -->
+    <section class="panel" id="tab-account">
+      <div class="grid two">
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Аккаунт</h2>
+              <p class="lead" id="authModeText">Проверка режима авторизации...</p>
+            </div>
+            <span class="card-badge" id="authModeBadge">Auth</span>
+          </div>
+
+          <div class="field">
+            <label for="authEmail">Email</label>
+            <input id="authEmail" type="email" maxlength="120" placeholder="you@example.com" autocomplete="username" inputmode="email" />
+          </div>
+          <div class="field">
+            <label for="authPassword">Пароль</label>
+            <input id="authPassword" type="password" maxlength="120" placeholder="Минимум 6 символов" autocomplete="current-password" />
+          </div>
+          <div class="field">
+            <label for="authDisplayName">Имя (для регистрации, необязательно)</label>
+            <input id="authDisplayName" type="text" maxlength="60" placeholder="Например: Alex" autocomplete="name" />
+          </div>
+
+          <div class="row">
+            <button class="btn" id="btnLogin" type="button">Войти</button>
+            <button class="btn secondary" id="btnRegister" type="button">Регистрация</button>
+          </div>
+          <div class="row mt-8">
+            <button class="btn ghost small" id="btnMe" type="button">Обновить профиль</button>
+            <button class="btn danger small" id="btnLogout" type="button">Выйти</button>
+          </div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Сессия</h2>
+              <p class="lead">Текущий статус входа и данные профиля.</p>
+            </div>
+            <span class="card-badge" id="sessionBadge">Нет сессии</span>
+          </div>
+          <div class="status-box" style="margin-top:0">
+            <div class="status-title">Профиль</div>
+            <div class="status-value" id="authResult">Не выполнен вход.</div>
+          </div>
+          <div class="divider"></div>
+          <div class="status-box" style="margin-top:0">
+            <div class="status-title">Токен</div>
+            <div class="status-value mono muted" id="tokenPreview">Нет токена</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pairing -->
+    <section class="panel" id="tab-pair">
+      <div class="grid two">
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Код для сопряжения</h2>
+              <p class="lead">Создайте код пары для этого устройства. Код подтверждается через API сервера.</p>
+            </div>
+            <span class="card-badge info" id="pairBadge">Готово</span>
+          </div>
+
+          <div class="field-row two">
+            <div class="field">
+              <label for="deviceName">Имя устройства</label>
+              <input id="deviceName" type="text" maxlength="60" placeholder="Например: Мой телефон" />
+            </div>
+            <div class="field">
+              <label for="platform">Платформа</label>
+              <input id="platform" type="text" maxlength="40" placeholder="android / ios / web" />
+            </div>
+          </div>
+
+          <div class="row">
+            <button class="btn" id="btnPair" type="button">Получить код пары</button>
+            <button class="btn secondary" id="btnCopyCode" type="button">Скопировать код</button>
+          </div>
+
+          <div class="code-hero" id="pairBox">
+            <div class="code-label">Код подтверждения</div>
+            <div class="code-value mono" id="pairCode">------</div>
+            <div class="code-meta">
+              <span class="code-chip" id="pairExpiryChip">Срок: -</span>
+              <span class="code-chip" id="pairIntervalChip">Интервал: -</span>
+            </div>
+            <div class="code-hint" id="pairHint"></div>
+          </div>
+
+          <div class="status-box">
+            <div class="status-title">Статус сопряжения</div>
+            <div class="status-value" id="pairResult">Код ещё не запрошен.</div>
+          </div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Подтверждение кода</h2>
+              <p class="lead">Ручное подтверждение кода (для теста или если подтверждение выполняется с этого же устройства).</p>
+            </div>
+            <span class="card-badge">Опционально</span>
+          </div>
+
+          <div class="field">
+            <label for="confirmCodeInput">Код подтверждения</label>
+            <input id="confirmCodeInput" type="text" maxlength="32" placeholder="Вставьте код (например, 123456)" class="mono" autocomplete="one-time-code" />
+            <div class="field-hint">Использует endpoint <span class="mono">/api/v1/pair/confirm</span>.</div>
+          </div>
+          <div class="row">
+            <button class="btn secondary" id="btnConfirmCode" type="button">Подтвердить код</button>
+            <button class="btn ghost small" id="btnUseLastCode" type="button">Подставить последний</button>
+          </div>
+          <div class="status-box">
+            <div class="status-title">Результат подтверждения</div>
+            <div class="status-value" id="confirmResult">Подтверждение ещё не выполнялось.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Agents -->
+    <section class="panel" id="tab-agents">
+      <div class="card glass">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <h2>Подключённые агенты</h2>
+            <p class="lead">Список устройств, подтверждённых на сервере CorePair. На текущем этапе список хранится в памяти сервера.</p>
+          </div>
+          <span class="card-badge" id="agentsBadge">0 устройств</span>
+        </div>
+
+        <div class="row">
+          <button class="btn" id="btnAgents" type="button">Обновить список</button>
+          <button class="btn secondary" id="btnAutoRefresh" type="button">Автообновление: выкл.</button>
+        </div>
+
+        <div class="agents-list" id="agentsList">
+          <div class="empty">
+            <div class="empty-title">Список пока не загружен</div>
+            <div>Нажмите «Обновить список», чтобы получить данные с сервера.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MCP -->
+    <section class="panel" id="tab-mcp">
+      <div class="grid two">
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>MCP-инструменты</h2>
+              <p class="lead">Проверка MCP-слоя сервера через <span class="mono">POST /mcp</span> (JSON-RPC).</p>
+            </div>
+            <span class="card-badge" id="mcpBadge">Не проверено</span>
+          </div>
+          <div class="row">
+            <button class="btn" id="btnMcpRefresh" type="button">Обновить инструменты</button>
+            <button class="btn secondary" id="btnMcpPing" type="button">Ping</button>
+          </div>
+          <div class="tools-grid" id="toolsList">
+            <div class="empty">
+              <div class="empty-title">Инструменты не загружены</div>
+              <div>Нажмите «Обновить инструменты», чтобы запросить <span class="mono">tools/list</span>.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-header">
+            <div class="card-title-wrap">
+              <h2>Ответ MCP</h2>
+              <p class="lead">Последний ответ сервера MCP (для отладки и проверки).</p>
+            </div>
+            <button class="btn ghost small" id="btnClearMcpOut" type="button">Очистить</button>
+          </div>
+          <div class="output-box">
+            <pre id="mcpResult">Проверка ещё не выполнялась.</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      CorePair mobile web panel<br />
+      <span class="mono">/health</span> • <span class="mono">/version</span> • <span class="mono">/api/v1/*</span> • <span class="mono">/mcp</span>
+    </footer>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      const STORAGE_SERVER = 'corepair_server_url';
+      const STORAGE_SESSION = 'corepair_session';
+
+      const state = {
+        serverUrl: '',
+        session: null,
+        authConfig: null,
+        lastHealth: null,
+        lastVersion: null,
+        lastPairCode: '',
+        lastPairResponse: null,
+        agents: [],
+        autoRefreshTimer: null,
+        mcpTools: [],
+        busy: {}
+      };
+
+      const els = {
+        serverDot: $('serverDot'),
+        serverPillText: $('serverPillText'),
+        metaMode: $('metaMode'),
+        metaOrigin: $('metaOrigin'),
+        metaVersion: $('metaVersion'),
+        serverUrl: $('serverUrl'),
+        btnSaveServer: $('btnSaveServer'),
+        btnConnect: $('btnConnect'),
+        healthBadge: $('healthBadge'),
+        healthResult: $('healthResult'),
+        quickSummary: $('quickSummary'),
+        btnHealth: $('btnHealth'),
+        btnVersion: $('btnVersion'),
+        btnRefreshAll: $('btnRefreshAll'),
+        btnOpenHealth: $('btnOpenHealth'),
+        authModeText: $('authModeText'),
+        authModeBadge: $('authModeBadge'),
+        authEmail: $('authEmail'),
+        authPassword: $('authPassword'),
+        authDisplayName: $('authDisplayName'),
+        btnLogin: $('btnLogin'),
+        btnRegister: $('btnRegister'),
+        btnMe: $('btnMe'),
+        btnLogout: $('btnLogout'),
+        authResult: $('authResult'),
+        sessionBadge: $('sessionBadge'),
+        tokenPreview: $('tokenPreview'),
+        deviceName: $('deviceName'),
+        platform: $('platform'),
+        btnPair: $('btnPair'),
+        btnCopyCode: $('btnCopyCode'),
+        pairBox: $('pairBox'),
+        pairCode: $('pairCode'),
+        pairHint: $('pairHint'),
+        pairExpiryChip: $('pairExpiryChip'),
+        pairIntervalChip: $('pairIntervalChip'),
+        pairResult: $('pairResult'),
+        pairBadge: $('pairBadge'),
+        confirmCodeInput: $('confirmCodeInput'),
+        btnConfirmCode: $('btnConfirmCode'),
+        btnUseLastCode: $('btnUseLastCode'),
+        confirmResult: $('confirmResult'),
+        btnAgents: $('btnAgents'),
+        btnAutoRefresh: $('btnAutoRefresh'),
+        agentsList: $('agentsList'),
+        agentsBadge: $('agentsBadge'),
+        btnMcpRefresh: $('btnMcpRefresh'),
+        btnMcpPing: $('btnMcpPing'),
+        btnClearMcpOut: $('btnClearMcpOut'),
+        toolsList: $('toolsList'),
+        mcpResult: $('mcpResult'),
+        mcpBadge: $('mcpBadge'),
+        toastWrap: $('toastWrap')
+      };
+
+      function toast(message, tone) {
+        const t = document.createElement('div');
+        t.className = 'toast ' + (tone || '');
+        t.textContent = message;
+        els.toastWrap.appendChild(t);
+        setTimeout(() => { t.remove(); }, 3000);
       }
-    }
 
-    async function checkMcp() {
-      mcpResult.textContent = 'Запрос к /mcp (tools/list)...';
-      try {
-        const data = await apiFetch('/mcp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
-        });
-        const tools = (((data || {}).result || {}).tools || []).map(t => t.name);
-        mcpResult.textContent = 'OK • MCP отвечает.\nИнструменты: ' + (tools.length ? tools.join(', ') : '(пусто)');
-      } catch (e) {
-        mcpResult.textContent = 'Ошибка MCP: ' + e.message;
+      function setServerStatus(kind, text) {
+        els.serverDot.className = 'dot ' + (kind || '');
+        els.serverPillText.textContent = text;
       }
-    }
 
-    function toggleAutoRefresh() {
-      if (autoRefreshTimer) {
-        clearInterval(autoRefreshTimer);
-        autoRefreshTimer = null;
-        btnAutoRefresh.textContent = 'Автообновление: выкл.';
-        return;
+      function normalizeBaseUrl(raw) {
+        let v = (raw || '').trim();
+        if (!v) return window.location.origin;
+        if (!/^https?:\/\//i.test(v)) v = 'http://' + v;
+        v = v.replace(/\/+$/, '');
+        return v;
       }
-      autoRefreshTimer = setInterval(() => { loadAgents(); }, 5000);
-      btnAutoRefresh.textContent = 'Автообновление: вкл.';
-      loadAgents();
-    }
 
-
-    // --- Auth (Supabase/local) ---
-    const authResult = $('authResult');
-    const authModeText = $('authModeText');
-    const authEmail = $('authEmail');
-    const authPassword = $('authPassword');
-    const authDisplayName = $('authDisplayName');
-
-    function getSession() {
-      try { return JSON.parse(localStorage.getItem('corepair_session') || 'null'); } catch { return null; }
-    }
-    function setSession(s) {
-      if (!s) localStorage.removeItem('corepair_session');
-      else localStorage.setItem('corepair_session', JSON.stringify(s));
-    }
-    function authHeaders() {
-      const s = getSession();
-      if (s && s.token) return { 'Authorization': 'Bearer ' + s.token };
-      return {};
-    }
-    function showSession(s) {
-      if (!s || !s.token) {
-        authResult.textContent = 'Не выполнен вход.';
-        return;
+      function getBaseUrl() {
+        return state.serverUrl || window.location.origin;
       }
-      const u = s.user || {};
-      authResult.textContent = 'Вход выполнен.
-Email: ' + (u.email || '-') + '
-Имя: ' + (u.display_name || '-') + '
-ID: ' + (u.id || '-') + '
-Режим: ' + (s.mode || '-');
-    }
 
-    async function loadAuthConfig() {
-      try {
-        const cfg = await apiFetch('/api/v1/auth/config');
-        if (cfg.supabase_configured) {
-          authModeText.textContent = 'Режим: Supabase Auth (' + (cfg.supabase_url || 'configured') + '). Войдите или зарегистрируйтесь по email и паролю.';
-        } else {
-          authModeText.textContent = 'Режим: локальный (in-memory). Supabase не настроен (SUPABASE_URL / SUPABASE_ANON_KEY). Можно использовать локальный вход для теста.';
+      function saveServerUrl() {
+        state.serverUrl = normalizeBaseUrl(els.serverUrl.value);
+        localStorage.setItem(STORAGE_SERVER, state.serverUrl);
+        els.serverUrl.value = state.serverUrl;
+        els.metaOrigin.textContent = state.serverUrl;
+        toast('Адрес сервера сохранён', 'ok');
+        renderSummary();
+      }
+
+      function loadServerUrl() {
+        const saved = localStorage.getItem(STORAGE_SERVER);
+        state.serverUrl = normalizeBaseUrl(saved || window.location.origin);
+        els.serverUrl.value = state.serverUrl;
+        els.metaOrigin.textContent = state.serverUrl;
+      }
+
+      function loadSession() {
+        try {
+          const raw = localStorage.getItem(STORAGE_SESSION);
+          state.session = raw ? JSON.parse(raw) : null;
+        } catch {
+          state.session = null;
         }
-        return cfg;
-      } catch (e) {
-        authModeText.textContent = 'Не удалось получить конфиг авторизации: ' + e.message;
-        return null;
       }
-    }
 
-    async function doRegister() {
-      const email = authEmail.value.trim();
-      const password = authPassword.value;
-      const display_name = authDisplayName.value.trim() || undefined;
-      if (!email || !password) { authResult.textContent = 'Введите email и пароль.'; return; }
-      authResult.textContent = 'Регистрация...';
-      try {
-        const data = await apiFetch('/api/v1/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, display_name })
-        });
-        if (!data.token) {
-          setSession(null);
-          authResult.textContent = 'Регистрация создана, но сессия не выдана. Подтвердите email (если требуется) и войдите.';
+      function saveSession(session) {
+        state.session = session;
+        if (!session) localStorage.removeItem(STORAGE_SESSION);
+        else localStorage.setItem(STORAGE_SESSION, JSON.stringify(session));
+        renderSession();
+        renderSummary();
+      }
+
+      function authHeaders() {
+        if (state.session && state.session.token) {
+          return { 'Authorization': 'Bearer ' + state.session.token };
+        }
+        return {};
+      }
+
+      function fmtTime(iso) {
+        if (!iso) return '-';
+        try {
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return String(iso);
+          return d.toLocaleString('ru-RU');
+        } catch {
+          return String(iso);
+        }
+      }
+
+      function fmtDuration(seconds) {
+        const s = Math.max(0, Number(seconds) || 0);
+        if (s < 60) return s + ' сек.';
+        const m = Math.round(s / 60);
+        return m + ' мин.';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function shortToken(token) {
+        if (!token) return 'Нет токена';
+        if (token.length <= 18) return token;
+        return token.slice(0, 10) + '...' + token.slice(-8);
+      }
+
+      function apiUrl(path) {
+        const base = getBaseUrl();
+        const p = path.startsWith('/') ? path : '/' + path;
+        return base + p;
+      }
+
+      async function apiFetch(path, options) {
+        const opts = options || {};
+        const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+        const res = await fetch(apiUrl(path), Object.assign({}, opts, { headers }));
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = text ? { raw: text } : null; }
+        if (!res.ok) {
+          const msg = (data && (data.message || data.error || data.detail))
+            ? (data.message || data.error || data.detail)
+            : ('HTTP ' + res.status);
+          const err = new Error(msg);
+          err.status = res.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      }
+
+      function setBusy(key, value) {
+        state.busy[key] = !!value;
+      }
+
+      function withBusy(btn, key, fn) {
+        return async function () {
+          if (state.busy[key]) return;
+          setBusy(key, true);
+          const old = btn ? btn.textContent : '';
+          if (btn) { btn.disabled = true; btn.textContent = 'Подождите...'; }
+          try {
+            await fn();
+          } finally {
+            setBusy(key, false);
+            if (btn) { btn.disabled = false; btn.textContent = old; }
+          }
+        };
+      }
+
+      function renderSummary() {
+        const lines = [];
+        lines.push('Сервер: ' + getBaseUrl());
+        if (state.lastHealth) {
+          lines.push('Состояние: онлайн (' + (state.lastHealth.service || 'corepair-server') + ')');
+          lines.push('Время сервера: ' + fmtTime(state.lastHealth.time));
+          if (typeof state.lastHealth.latencyMs === 'number') {
+            lines.push('Задержка: ' + state.lastHealth.latencyMs + ' мс');
+          }
+        } else {
+          lines.push('Состояние: нет данных (выполните проверку)');
+        }
+        if (state.lastVersion) {
+          lines.push('Версия: ' + (state.lastVersion.name || 'corepair-server') + ' ' + (state.lastVersion.version || 'unknown'));
+        }
+        if (state.session && state.session.token) {
+          const u = state.session.user || {};
+          lines.push('Аккаунт: ' + (u.email || 'вход выполнен'));
+          lines.push('Режим auth: ' + (state.session.mode || '-'));
+        } else {
+          lines.push('Аккаунт: не выполнен вход');
+        }
+        lines.push('Агенты в списке: ' + (state.agents ? state.agents.length : 0));
+        els.quickSummary.textContent = lines.join('\n');
+      }
+
+      function renderSession() {
+        const s = state.session;
+        if (!s || !s.token) {
+          els.authResult.textContent = 'Не выполнен вход.';
+          els.sessionBadge.textContent = 'Нет сессии';
+          els.sessionBadge.className = 'card-badge warn';
+          els.tokenPreview.textContent = 'Нет токена';
           return;
         }
-        setSession(data);
-        showSession(data);
-      } catch (e) {
-        authResult.textContent = 'Ошибка регистрации: ' + e.message;
+        const u = s.user || {};
+        const lines = [];
+        lines.push('Вход выполнен.');
+        lines.push('Email: ' + (u.email || '-'));
+        lines.push('Имя: ' + (u.display_name || '-'));
+        lines.push('ID: ' + (u.id || '-'));
+        lines.push('Режим: ' + (s.mode || '-'));
+        if (typeof s.expires_in === 'number') {
+          lines.push('Срок токена: ' + fmtDuration(s.expires_in));
+        }
+        els.authResult.textContent = lines.join('\n');
+        els.sessionBadge.textContent = 'Сессия активна';
+        els.sessionBadge.className = 'card-badge ok';
+        els.tokenPreview.textContent = shortToken(s.token);
       }
-    }
 
-    async function doLogin() {
-      const email = authEmail.value.trim();
-      const password = authPassword.value;
-      if (!email || !password) { authResult.textContent = 'Введите email и пароль.'; return; }
-      authResult.textContent = 'Вход...';
-      try {
-        const data = await apiFetch('/api/v1/auth/login', {
+      async function checkHealth(silent) {
+        if (!silent) {
+          els.healthResult.textContent = 'Запрос к /health...';
+          els.healthBadge.textContent = 'Проверка';
+          els.healthBadge.className = 'card-badge warn';
+        }
+        setServerStatus('warn', 'Проверка...');
+        const t0 = performance.now();
+        try {
+          const data = await apiFetch('/health');
+          const latencyMs = Math.max(0, Math.round(performance.now() - t0));
+          state.lastHealth = Object.assign({}, data, { latencyMs: latencyMs });
+          setServerStatus('ok', 'Онлайн');
+          els.healthBadge.textContent = 'Онлайн';
+          els.healthBadge.className = 'card-badge ok';
+          els.healthResult.textContent =
+            'OK • ' + (data.service || 'corepair-server') +
+            '\nВремя сервера: ' + fmtTime(data.time) +
+            '\nЗадержка: ' + latencyMs + ' мс';
+          renderSummary();
+          return data;
+        } catch (e) {
+          state.lastHealth = null;
+          setServerStatus('bad', 'Недоступен');
+          els.healthBadge.textContent = 'Ошибка';
+          els.healthBadge.className = 'card-badge bad';
+          els.healthResult.textContent = 'Ошибка: ' + e.message + '\nПроверьте адрес сервера и доступность сети.';
+          renderSummary();
+          if (!silent) toast('Сервер недоступен', 'bad');
+          throw e;
+        }
+      }
+
+      async function checkVersion() {
+        els.healthResult.textContent = 'Запрос к /version...';
+        try {
+          const data = await apiFetch('/version');
+          state.lastVersion = data;
+          els.metaVersion.textContent = (data.version || 'unknown');
+          els.healthResult.textContent =
+            'Сервис: ' + (data.name || 'corepair-server') +
+            '\nВерсия: ' + (data.version || 'unknown');
+          renderSummary();
+          toast('Версия получена', 'ok');
+          return data;
+        } catch (e) {
+          els.healthResult.textContent = 'Ошибка: ' + e.message;
+          toast('Не удалось получить версию', 'bad');
+          throw e;
+        }
+      }
+
+      async function loadAuthConfig() {
+        try {
+          const cfg = await apiFetch('/api/v1/auth/config');
+          state.authConfig = cfg;
+          const mode = cfg.mode || (cfg.supabase_configured ? 'supabase' : 'local');
+          els.metaMode.textContent = mode;
+          if (cfg.supabase_configured) {
+            els.authModeText.textContent = 'Режим: Supabase Auth. Войдите или зарегистрируйтесь по email и паролю.';
+            els.authModeBadge.textContent = 'Supabase';
+            els.authModeBadge.className = 'card-badge ok';
+          } else {
+            els.authModeText.textContent = 'Режим: локальный (in-memory). Supabase не настроен на сервере. Подходит для теста.';
+            els.authModeBadge.textContent = 'Local';
+            els.authModeBadge.className = 'card-badge warn';
+          }
+          renderSummary();
+          return cfg;
+        } catch (e) {
+          state.authConfig = null;
+          els.metaMode.textContent = 'недоступно';
+          els.authModeText.textContent = 'Не удалось получить конфигурацию авторизации: ' + e.message;
+          els.authModeBadge.textContent = 'Ошибка';
+          els.authModeBadge.className = 'card-badge bad';
+          renderSummary();
+          return null;
+        }
+      }
+
+      async function doRegister() {
+        const email = els.authEmail.value.trim();
+        const password = els.authPassword.value;
+        const displayName = els.authDisplayName.value.trim();
+        if (!email || !password) {
+          els.authResult.textContent = 'Введите email и пароль.';
+          toast('Введите email и пароль', 'warn');
+          return;
+        }
+        els.authResult.textContent = 'Регистрация...';
+        try {
+          const data = await apiFetch('/api/v1/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, password: password, display_name: displayName || undefined })
+          });
+          if (!data.token) {
+            saveSession(null);
+            els.authResult.textContent = 'Регистрация создана, но сессия не выдана. Подтвердите email (если требуется) и затем войдите.';
+            toast('Подтвердите email и войдите', 'warn');
+            return;
+          }
+          saveSession(data);
+          toast('Регистрация выполнена', 'ok');
+        } catch (e) {
+          els.authResult.textContent = 'Ошибка регистрации: ' + e.message;
+          toast('Ошибка регистрации', 'bad');
+        }
+      }
+
+      async function doLogin() {
+        const email = els.authEmail.value.trim();
+        const password = els.authPassword.value;
+        if (!email || !password) {
+          els.authResult.textContent = 'Введите email и пароль.';
+          toast('Введите email и пароль', 'warn');
+          return;
+        }
+        els.authResult.textContent = 'Вход...';
+        try {
+          const data = await apiFetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, password: password })
+          });
+          saveSession(data);
+          toast('Вход выполнен', 'ok');
+        } catch (e) {
+          els.authResult.textContent = 'Ошибка входа: ' + e.message;
+          toast('Ошибка входа', 'bad');
+        }
+      }
+
+      async function doMe() {
+        if (!state.session || !state.session.token) {
+          els.authResult.textContent = 'Сначала войдите.';
+          toast('Сначала войдите', 'warn');
+          return;
+        }
+        els.authResult.textContent = 'Запрос профиля...';
+        try {
+          const data = await apiFetch('/api/v1/auth/me', { headers: Object.assign({}, authHeaders()) });
+          const next = Object.assign({}, state.session, { user: data });
+          saveSession(next);
+          toast('Профиль обновлён', 'ok');
+        } catch (e) {
+          els.authResult.textContent = 'Ошибка: ' + e.message;
+          if (e.status === 401) {
+            saveSession(null);
+            toast('Сессия истекла', 'warn');
+          } else {
+            toast('Не удалось обновить профиль', 'bad');
+          }
+        }
+      }
+
+      async function doLogout() {
+        const s = state.session;
+        if (!s || !s.token) {
+          saveSession(null);
+          toast('Сессия очищена', 'ok');
+          return;
+        }
+        els.authResult.textContent = 'Выход...';
+        try {
+          await apiFetch('/api/v1/auth/logout', {
+            method: 'POST',
+            headers: Object.assign({}, authHeaders())
+          });
+        } catch (e) {
+          // local clear anyway
+        }
+        saveSession(null);
+        toast('Выход выполнен', 'ok');
+      }
+
+      function defaultDeviceName() {
+        const ua = navigator.userAgent || '';
+        if (/Android/i.test(ua)) return 'Android телефон';
+        if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone/iPad';
+        if (/Windows/i.test(ua)) return 'Windows устройство';
+        if (/Macintosh/i.test(ua)) return 'Mac устройство';
+        return 'Мобильный браузер';
+      }
+
+      function defaultPlatform() {
+        const ua = navigator.userAgent || '';
+        if (/Android/i.test(ua)) return 'android';
+        if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+        if (/Windows/i.test(ua)) return 'windows';
+        if (/Macintosh/i.test(ua)) return 'macos';
+        if (/Linux/i.test(ua)) return 'linux';
+        return 'web';
+      }
+
+      async function createPairCode() {
+        const deviceName = els.deviceName.value.trim() || defaultDeviceName();
+        const platform = els.platform.value.trim() || defaultPlatform();
+        els.pairResult.textContent = 'Создаём код пары...';
+        els.pairBadge.textContent = 'Создание...';
+        els.pairBadge.className = 'card-badge warn';
+        try {
+          const data = await apiFetch('/api/v1/pair/device-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device_name: deviceName, platform: platform })
+          });
+          state.lastPairCode = data.user_code || '';
+          state.lastPairResponse = data;
+          els.pairCode.textContent = state.lastPairCode || '------';
+          els.pairExpiryChip.textContent = 'Срок: ' + fmtDuration(data.expires_in_seconds || 600);
+          els.pairIntervalChip.textContent = 'Интервал: ' + (data.interval_seconds || 5) + ' сек.';
+          const hintParts = [];
+          hintParts.push('Устройство: ' + deviceName + ' (' + platform + ')');
+          if (data.verification_uri) hintParts.push('URI подтверждения: ' + data.verification_uri);
+          if (data.device_code) hintParts.push('Device code получен сервером.');
+          els.pairHint.textContent = hintParts.join('\n');
+          els.pairBox.classList.add('show');
+          els.pairResult.textContent = 'Код создан. Подтвердите его на стороне клиента/сервера (endpoint /api/v1/pair/confirm).';
+          els.pairBadge.textContent = 'Код создан';
+          els.pairBadge.className = 'card-badge ok';
+          els.confirmCodeInput.value = state.lastPairCode;
+          toast('Код пары создан', 'ok');
+          renderSummary();
+        } catch (e) {
+          els.pairResult.textContent = 'Ошибка при создании кода: ' + e.message;
+          els.pairBadge.textContent = 'Ошибка';
+          els.pairBadge.className = 'card-badge bad';
+          toast('Не удалось создать код', 'bad');
+        }
+      }
+
+      async function copyPairCode() {
+        const code = state.lastPairCode || (els.pairCode.textContent || '').trim();
+        if (!code || code === '------') {
+          els.pairResult.textContent = 'Сначала получите код пары.';
+          toast('Сначала получите код пары', 'warn');
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(code);
+          els.pairResult.textContent = 'Код скопирован в буфер обмена: ' + code;
+          toast('Код скопирован', 'ok');
+        } catch (e) {
+          const ta = document.createElement('textarea');
+          ta.value = code;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          let ok = false;
+          try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+          document.body.removeChild(ta);
+          if (ok) {
+            els.pairResult.textContent = 'Код скопирован в буфер обмена: ' + code;
+            toast('Код скопирован', 'ok');
+          } else {
+            els.pairResult.textContent = 'Не удалось скопировать автоматически. Код: ' + code;
+            toast('Не удалось скопировать автоматически', 'warn');
+          }
+        }
+      }
+
+      async function confirmPairCode() {
+        const userCode = els.confirmCodeInput.value.trim() || state.lastPairCode;
+        if (!userCode) {
+          els.confirmResult.textContent = 'Введите код подтверждения.';
+          toast('Введите код подтверждения', 'warn');
+          return;
+        }
+        const deviceName = els.deviceName.value.trim() || defaultDeviceName();
+        const platform = els.platform.value.trim() || defaultPlatform();
+        els.confirmResult.textContent = 'Подтверждаем код...';
+        try {
+          const data = await apiFetch('/api/v1/pair/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_code: userCode, device_name: deviceName, platform: platform })
+          });
+          const agent = data.agent || {};
+          const lines = [];
+          lines.push('Сопряжение подтверждено.');
+          lines.push('Устройство: ' + (agent.name || deviceName));
+          lines.push('Платформа: ' + (agent.platform || platform));
+          lines.push('Статус: ' + (agent.status || '-'));
+          lines.push('ID: ' + (agent.id || '-'));
+          if (data.access_token) lines.push('Access token: ' + shortToken(data.access_token));
+          els.confirmResult.textContent = lines.join('\n');
+          toast('Сопряжение подтверждено', 'ok');
+          await loadAgents(true);
+        } catch (e) {
+          els.confirmResult.textContent = 'Ошибка подтверждения: ' + e.message;
+          toast('Ошибка подтверждения', 'bad');
+        }
+      }
+
+      function renderAgents(agents) {
+        state.agents = Array.isArray(agents) ? agents : [];
+        els.agentsBadge.textContent = state.agents.length + ' устройств';
+        els.agentsBadge.className = 'card-badge ' + (state.agents.length > 0 ? 'ok' : '');
+        if (!state.agents.length) {
+          els.agentsList.innerHTML =
+            '<div class="empty">' +
+              '<div class="empty-title">Нет подключённых агентов</div>' +
+              '<div>Создайте код пары и подтвердите его, чтобы устройство появилось в списке.</div>' +
+            '</div>';
+          renderSummary();
+          return;
+        }
+        els.agentsList.innerHTML = state.agents.map((a) => {
+          const name = escapeHtml(a.name || 'Без имени');
+          const platform = escapeHtml(a.platform || 'unknown');
+          const statusRaw = (a.status || 'unknown').toString();
+          const status = escapeHtml(statusRaw);
+          const id = escapeHtml(a.id || '-');
+          const paired = escapeHtml(fmtTime(a.paired_at));
+          const seen = escapeHtml(fmtTime(a.last_seen_at));
+          const badgeClass = statusRaw.toLowerCase() === 'paired' ? '' : 'offline';
+          return '' +
+            '<div class="agent">' +
+              '<div class="agent-top">' +
+                '<div class="agent-name">' + name + '</div>' +
+                '<div class="agent-badge ' + badgeClass + '">' + status + '</div>' +
+              '</div>' +
+              '<div class="agent-meta">' +
+                '<div class="meta-item"><span class="meta-k">Платформа:</span><span class="meta-v mono">' + platform + '</span></div>' +
+                '<div class="meta-item"><span class="meta-k">ID:</span><span class="meta-v mono">' + id + '</span></div>' +
+                '<div class="meta-item"><span class="meta-k">Подключён:</span><span class="meta-v">' + paired + '</span></div>' +
+                '<div class="meta-item"><span class="meta-k">Последняя активность:</span><span class="meta-v">' + seen + '</span></div>' +
+              '</div>' +
+            '</div>';
+        }).join('');
+        renderSummary();
+      }
+
+      async function loadAgents(silent) {
+        if (!silent) {
+          els.agentsList.innerHTML = '<div class="empty"><div class="empty-title">Загрузка...</div><div>Получаем список агентов с сервера.</div></div>';
+        }
+        try {
+          const data = await apiFetch('/api/v1/agents');
+          renderAgents((data && data.agents) || []);
+          if (!silent) toast('Список агентов обновлён', 'ok');
+        } catch (e) {
+          els.agentsBadge.textContent = 'Ошибка';
+          els.agentsBadge.className = 'card-badge bad';
+          els.agentsList.innerHTML =
+            '<div class="empty">' +
+              '<div class="empty-title">Ошибка загрузки</div>' +
+              '<div>' + escapeHtml(e.message) + '</div>' +
+            '</div>';
+          if (!silent) toast('Не удалось загрузить агентов', 'bad');
+        }
+      }
+
+      function setAutoRefresh(enabled) {
+        if (state.autoRefreshTimer) {
+          clearInterval(state.autoRefreshTimer);
+          state.autoRefreshTimer = null;
+        }
+        if (enabled) {
+          state.autoRefreshTimer = setInterval(() => { loadAgents(true); }, 5000);
+          els.btnAutoRefresh.textContent = 'Автообновление: вкл.';
+          els.btnAutoRefresh.className = 'btn';
+          toast('Автообновление включено', 'ok');
+          loadAgents(true);
+        } else {
+          els.btnAutoRefresh.textContent = 'Автообновление: выкл.';
+          els.btnAutoRefresh.className = 'btn secondary';
+        }
+      }
+
+      function toggleAutoRefresh() {
+        setAutoRefresh(!state.autoRefreshTimer);
+      }
+
+      function prettyJson(value) {
+        try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+      }
+
+      function showMcpOutput(label, payload) {
+        const header = '[' + new Date().toLocaleTimeString('ru-RU') + '] ' + label;
+        els.mcpResult.textContent = header + '\n' + prettyJson(payload);
+      }
+
+      async function mcpCall(method, params) {
+        const body = {
+          jsonrpc: '2.0',
+          id: Date.now(),
+          method: method,
+          params: params || {}
+        };
+        return await apiFetch('/mcp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify(body)
         });
-        setSession(data);
-        showSession(data);
-      } catch (e) {
-        authResult.textContent = 'Ошибка входа: ' + e.message;
       }
-    }
 
-    async function doMe() {
-      const s = getSession();
-      if (!s || !s.token) { authResult.textContent = 'Сначала войдите.'; return; }
-      authResult.textContent = 'Запрос профиля...';
-      try {
-        const data = await apiFetch('/api/v1/auth/me', { headers: { ...authHeaders() } });
-        s.user = data;
-        setSession(s);
-        showSession(s);
-      } catch (e) {
-        authResult.textContent = 'Ошибка: ' + e.message;
-        if (e.status === 401) { setSession(null); }
+      function renderTools(tools) {
+        state.mcpTools = Array.isArray(tools) ? tools : [];
+        if (!state.mcpTools.length) {
+          els.toolsList.innerHTML =
+            '<div class="empty">' +
+              '<div class="empty-title">Инструменты не найдены</div>' +
+              '<div>Сервер вернул пустой список инструментов.</div>' +
+            '</div>';
+          return;
+        }
+        els.toolsList.innerHTML = state.mcpTools.map((tool) => {
+          const name = String(tool.name || '');
+          const desc = String(tool.description || 'Без описания');
+          const schema = tool.inputSchema || {};
+          const props = (schema && schema.properties) ? Object.keys(schema.properties) : [];
+          const hasArgs = props.length > 0;
+          const argsId = 'args-' + name.replace(/[^a-zA-Z0-9_-]/g, '_');
+          const defaultArgs = {};
+          props.forEach((k) => { defaultArgs[k] = ''; });
+          return '' +
+            '<div class="tool-card">' +
+              '<div class="tool-top">' +
+                '<div class="tool-name mono">' + escapeHtml(name) + '</div>' +
+                '<span class="card-badge info">tool</span>' +
+              '</div>' +
+              '<div class="tool-desc">' + escapeHtml(desc) + '</div>' +
+              '<div class="tool-actions">' +
+                '<button class="btn small" data-tool-run="' + escapeHtml(name) + '" type="button">Вызвать</button>' +
+                (hasArgs ? '<button class="btn secondary small" data-tool-toggle="' + escapeHtml(argsId) + '" type="button">Аргументы</button>' : '') +
+              '</div>' +
+              (hasArgs
+                ? '<div class="tool-args" id="' + escapeHtml(argsId) + '">' +
+                    '<div class="field" style="margin:10px 0 0">' +
+                      '<label>Аргументы (JSON)</label>' +
+                      '<textarea data-tool-args="' + escapeHtml(name) + '">' + escapeHtml(JSON.stringify(defaultArgs, null, 2)) + '</textarea>' +
+                    '</div>' +
+                  '</div>'
+                : '') +
+            '</div>';
+        }).join('');
+
+        els.toolsList.querySelectorAll('[data-tool-toggle]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-tool-toggle');
+            const box = id ? document.getElementById(id) : null;
+            if (box) box.classList.toggle('show');
+          });
+        });
+
+        els.toolsList.querySelectorAll('[data-tool-run]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const name = btn.getAttribute('data-tool-run');
+            if (name) runTool(name);
+          });
+        });
       }
-    }
 
-    async function doLogout() {
-      const s = getSession();
-      if (!s || !s.token) { setSession(null); showSession(null); return; }
-      authResult.textContent = 'Выход...';
-      try {
-        await apiFetch('/api/v1/auth/logout', { method: 'POST', headers: { ...authHeaders() } });
-      } catch (e) {
-        // clear local session anyway
+      async function loadMcpTools() {
+        els.mcpBadge.textContent = 'Загрузка...';
+        els.mcpBadge.className = 'card-badge warn';
+        try {
+          const res = await mcpCall('tools/list', {});
+          showMcpOutput('tools/list', res);
+          if (res && res.error) {
+            els.mcpBadge.textContent = 'Ошибка';
+            els.mcpBadge.className = 'card-badge bad';
+            toast('Ошибка MCP: ' + (res.error.message || 'unknown'), 'bad');
+            return;
+          }
+          const tools = (((res || {}).result || {}).tools) || [];
+          renderTools(tools);
+          els.mcpBadge.textContent = 'OK (' + tools.length + ')';
+          els.mcpBadge.className = 'card-badge ok';
+          toast('MCP инструменты обновлены', 'ok');
+        } catch (e) {
+          els.mcpBadge.textContent = 'Недоступен';
+          els.mcpBadge.className = 'card-badge bad';
+          showMcpOutput('tools/list error', { message: e.message, status: e.status || null });
+          toast('MCP недоступен', 'bad');
+        }
       }
-      setSession(null);
-      showSession(null);
-    }
 
-    $('btnRegister').addEventListener('click', doRegister);
-    $('btnLogin').addEventListener('click', doLogin);
-    $('btnMe').addEventListener('click', doMe);
-    $('btnLogout').addEventListener('click', doLogout);
-    $('btnHealth').addEventListener('click', checkHealth);
-    $('btnVersion').addEventListener('click', checkVersion);
-    $('btnPair').addEventListener('click', createPairCode);
-    $('btnCopyCode').addEventListener('click', copyPairCode);
-    $('btnAgents').addEventListener('click', loadAgents);
-    $('btnMcp').addEventListener('click', checkMcp);
-    btnAutoRefresh.addEventListener('click', toggleAutoRefresh);
+      async function runTool(name) {
+        let args = {};
+        const ta = els.toolsList.querySelector('[data-tool-args="' + CSS.escape(name) + '"]');
+        if (ta) {
+          const raw = ta.value.trim();
+          if (raw) {
+            try {
+              args = JSON.parse(raw);
+            } catch (e) {
+              toast('Некорректный JSON аргументов', 'bad');
+              showMcpOutput('tools/call invalid args', { tool: name, error: String(e.message || e) });
+              return;
+            }
+          }
+        }
 
-    originPill.textContent = window.location.origin;
-    deviceNameInput.value = defaultDeviceName();
-    platformInput.value = defaultPlatform();
+        if (name === 'create_pair_code') {
+          if (!args.device_name) args.device_name = els.deviceName.value.trim() || defaultDeviceName();
+          if (!args.platform) args.platform = els.platform.value.trim() || defaultPlatform();
+          if (ta) ta.value = JSON.stringify(args, null, 2);
+        }
 
-    // Initial load
-    checkHealth();
-    loadAgents();
-    loadAuthConfig();
-    showSession(getSession());
+        els.mcpBadge.textContent = 'Выполнение...';
+        els.mcpBadge.className = 'card-badge warn';
+        try {
+          const res = await mcpCall('tools/call', { name: name, arguments: args });
+          showMcpOutput('tools/call ' + name, res);
+          if (res && res.error) {
+            els.mcpBadge.textContent = 'Ошибка';
+            els.mcpBadge.className = 'card-badge bad';
+            toast('Ошибка инструмента', 'bad');
+          } else {
+            els.mcpBadge.textContent = 'OK';
+            els.mcpBadge.className = 'card-badge ok';
+            toast('Инструмент выполнен: ' + name, 'ok');
+            // If create_pair_code was called via MCP, surface the code in pairing UI too.
+            if (name === 'create_pair_code') {
+              const payload = (((res || {}).result || {}).structuredContent) || null;
+              if (payload && payload.user_code) {
+                state.lastPairCode = payload.user_code;
+                state.lastPairResponse = payload;
+                els.pairCode.textContent = payload.user_code;
+                els.pairExpiryChip.textContent = 'Срок: ' + fmtDuration(payload.expires_in_seconds || 600);
+                els.pairIntervalChip.textContent = 'Интервал: ' + (payload.interval_seconds || 5) + ' сек.';
+                els.pairHint.textContent = 'Код создан через MCP инструмент create_pair_code.';
+                els.pairBox.classList.add('show');
+                els.confirmCodeInput.value = payload.user_code;
+                els.pairResult.textContent = 'Код создан через MCP и готов к подтверждению.';
+                els.pairBadge.textContent = 'Код создан';
+                els.pairBadge.className = 'card-badge ok';
+              }
+            }
+            if (name === 'list_agents') {
+              const payload = (((res || {}).result || {}).structuredContent) || null;
+              if (payload && Array.isArray(payload.agents)) {
+                renderAgents(payload.agents);
+              }
+            }
+          }
+        } catch (e) {
+          els.mcpBadge.textContent = 'Ошибка';
+          els.mcpBadge.className = 'card-badge bad';
+          showMcpOutput('tools/call error', { tool: name, message: e.message });
+          toast('Ошибка вызова MCP', 'bad');
+        }
+      }
+
+      async function pingMcp() {
+        els.mcpBadge.textContent = 'Ping...';
+        els.mcpBadge.className = 'card-badge warn';
+        try {
+          const res = await mcpCall('ping', {});
+          showMcpOutput('ping', res);
+          if (res && res.error) {
+            els.mcpBadge.textContent = 'Ошибка';
+            els.mcpBadge.className = 'card-badge bad';
+          } else {
+            els.mcpBadge.textContent = 'Ping OK';
+            els.mcpBadge.className = 'card-badge ok';
+            toast('MCP ping OK', 'ok');
+          }
+        } catch (e) {
+          els.mcpBadge.textContent = 'Недоступен';
+          els.mcpBadge.className = 'card-badge bad';
+          showMcpOutput('ping error', { message: e.message });
+          toast('MCP ping ошибка', 'bad');
+        }
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+          const active = btn.getAttribute('data-tab') === tabName;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('.panel[id^="tab-"]').forEach((panel) => {
+          panel.classList.toggle('active', panel.id === 'tab-' + tabName);
+        });
+        try { localStorage.setItem('corepair_active_tab', tabName); } catch (_) {}
+      }
+
+      function restoreTab() {
+        let tab = 'overview';
+        try { tab = localStorage.getItem('corepair_active_tab') || 'overview'; } catch (_) {}
+        const exists = document.querySelector('.nav-btn[data-tab="' + CSS.escape(tab) + '"]');
+        switchTab(exists ? tab : 'overview');
+      }
+
+      function openHealth() {
+        window.open(apiUrl('/health'), '_blank', 'noopener');
+      }
+
+      async function refreshAll() {
+        await checkHealth(true).catch(() => {});
+        await checkVersion().catch(() => {});
+        await loadAuthConfig();
+        await loadAgents(true);
+        renderSummary();
+        toast('Данные обновлены', 'ok');
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-tab');
+            if (tab) switchTab(tab);
+          });
+        });
+
+        els.btnSaveServer.addEventListener('click', saveServerUrl);
+        els.btnConnect.addEventListener('click', withBusy(els.btnConnect, 'connect', async () => {
+          saveServerUrl();
+          await checkHealth();
+          await checkVersion().catch(() => {});
+          await loadAuthConfig();
+          await loadAgents(true);
+        }));
+
+        els.btnHealth.addEventListener('click', withBusy(els.btnHealth, 'health', async () => { await checkHealth(); }));
+        els.btnVersion.addEventListener('click', withBusy(els.btnVersion, 'version', async () => { await checkVersion(); }));
+        els.btnRefreshAll.addEventListener('click', withBusy(els.btnRefreshAll, 'refreshAll', refreshAll));
+        els.btnOpenHealth.addEventListener('click', openHealth);
+
+        els.btnRegister.addEventListener('click', withBusy(els.btnRegister, 'register', doRegister));
+        els.btnLogin.addEventListener('click', withBusy(els.btnLogin, 'login', doLogin));
+        els.btnMe.addEventListener('click', withBusy(els.btnMe, 'me', doMe));
+        els.btnLogout.addEventListener('click', withBusy(els.btnLogout, 'logout', doLogout));
+
+        els.btnPair.addEventListener('click', withBusy(els.btnPair, 'pair', createPairCode));
+        els.btnCopyCode.addEventListener('click', copyPairCode);
+        els.btnConfirmCode.addEventListener('click', withBusy(els.btnConfirmCode, 'confirm', confirmPairCode));
+        els.btnUseLastCode.addEventListener('click', () => {
+          if (state.lastPairCode) {
+            els.confirmCodeInput.value = state.lastPairCode;
+            toast('Код подставлен', 'ok');
+          } else {
+            toast('Сначала создайте код', 'warn');
+          }
+        });
+
+        els.btnAgents.addEventListener('click', withBusy(els.btnAgents, 'agents', async () => { await loadAgents(false); }));
+        els.btnAutoRefresh.addEventListener('click', toggleAutoRefresh);
+
+        els.btnMcpRefresh.addEventListener('click', withBusy(els.btnMcpRefresh, 'mcpList', loadMcpTools));
+        els.btnMcpPing.addEventListener('click', withBusy(els.btnMcpPing, 'mcpPing', pingMcp));
+        els.btnClearMcpOut.addEventListener('click', () => { els.mcpResult.textContent = 'Вывод очищен.'; });
+
+        els.serverUrl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            els.btnConnect.click();
+          }
+        });
+      }
+
+      async function init() {
+        loadServerUrl();
+        loadSession();
+        restoreTab();
+        bindEvents();
+        renderSession();
+
+        els.deviceName.value = defaultDeviceName();
+        els.platform.value = defaultPlatform();
+        els.confirmCodeInput.value = '';
+
+        renderSummary();
+        // Initial data load
+        await checkHealth(true).catch(() => {});
+        await Promise.all([
+          checkVersion().catch(() => {}),
+          loadAuthConfig(),
+          loadAgents(true)
+        ]);
+        renderSummary();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
   </script>
 </body>
-</html>
+</html>

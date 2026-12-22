@@ -1,126 +1,101 @@
 # CorePair Server
 
-`corepair-server` — минимальный сервер (MVP/stub) для проекта **CorePair**: подключение и сопряжение устройств/агентов CoreIDE.
+`corepair-server` is the MVP backend for CorePair (device/agent pairing for CoreIDE).
+It provides:
 
-## Что это
+- Auth (Supabase GoTrue proxy) with local in-memory fallback
+- Device-code pairing flow (create / confirm / poll)
+- Agent registry (list / get / heartbeat / revoke)
+- MCP-style JSON-RPC endpoint for tool discovery and calls
+- Mobile web page (`/mobile`) for quick manual testing
+- WebSocket endpoint for lightweight realtime experiments
 
-CorePair нужен как безопасный слой между клиентами CoreIDE (desktop/mobile), локальными агентами и будущим MCP/agent bridge.
+Current storage is in-memory (no database yet). This is intentional for MVP iteration.
 
-Текущая версия — in-memory каркас без постоянной БД.
+## Run
 
-## Возможности
-
-- HTTP API на `axum` + `tokio`.
-- Health/version endpoints:
-  - `GET /health`
-  - `GET /version`
-- Auth stub (in-memory):
-  - `POST /api/v1/auth/register`
-  - `POST /api/v1/auth/login`
-  - `GET /api/v1/auth/me`
-- Pairing stub (device-code flow):
-  - `POST /api/v1/pair/device-code`
-  - `POST /api/v1/pair/confirm`
-  - `GET /api/v1/agents`
-- MCP-style JSON-RPC endpoint:
-  - `POST /mcp`
-  - методы: `initialize`, `ping`, `tools/list`, `tools/call`
-  - инструменты (`tools/call`): `ping`, `get_server_info`, `list_agents`, `create_pair_code`
-- Мобильная web-страница (Liquid Glass UI, русский интерфейс):
-  - `GET /` и `GET /mobile`
-  - проверка здоровья сервера
-  - создание кода сопряжения
-  - просмотр списка агентов
-  - быстрая проверка MCP (`tools/list`)
-- WebSocket stub: `GET /ws` (hello/ack).
-
-## Быстрый старт
-
-Требования: установленный Rust toolchain (stable).
+Requirements: Rust toolchain (stable).
 
 ```bash
 cd corepair-server
 cargo run
 ```
 
-По умолчанию сервер слушает `0.0.0.0:8787`.
+Default listen address: `0.0.0.0:8787`.
 
-Проверка:
+Quick check:
 
 ```bash
 curl http://127.0.0.1:8787/health
-curl http://127.0.0.1:8787/version
+curl http://127.0.0.1:8787/info
 ```
 
-Мобильная панель:
+Mobile test page:
 
-- локально: `http://127.0.0.1:8787/mobile`
-- с телефона в той же сети: `http://<IP_ПК>:8787/mobile`
+- Local: `http://127.0.0.1:8787/mobile`
+- From phone on same LAN: `http://<PC_IP>:8787/mobile`
 
-## Переменные окружения
+## Configuration
 
-- `COREPAIR_PORT` — порт HTTP-сервера (по умолчанию `8787`).
-- `RUST_LOG` — уровень логов (`info`, `debug`, `corepair_server=debug` и т.д.).
+Environment variables:
 
-Пример (PowerShell):
+- `COREPAIR_PORT` - HTTP port (default: `8787`)
+- `RUST_LOG` - tracing filter (default: `info,tower_http=info,axum::rejection=trace,corepair_server=debug`)
+- `COREPAIR_CORS_ORIGINS` - optional comma-separated allowed origins (default: permissive `*`)
+- `SUPABASE_URL` - Supabase project URL (enables Supabase auth mode)
+- `SUPABASE_ANON_KEY` - Supabase anon/publishable key
 
-```powershell
-$env:COREPAIR_PORT="8787"
-$env:RUST_LOG="info"
-cargo run
-```
+If both `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set, auth endpoints proxy to Supabase.
+Otherwise the server uses local in-memory auth (stub).
 
+## HTTP API
 
-## Supabase Auth (optional)
+### System
+- `GET /health` - health/status + uptime + auth mode
+- `GET /version` - service name/version
+- `GET /info` - server info, endpoints, MCP metadata, runtime stats
+- `GET /mobile` (and `/`) - mobile web test page
+- `GET /ws` - WebSocket endpoint (hello/ack/ping JSON messages)
 
-By default the server uses local in-memory auth (stub). To enable Supabase Auth, set env vars before start:
+### Auth
+- `GET /api/v1/auth/config` - auth mode/config (no secrets)
+- `POST /api/v1/auth/register` - register (Supabase or local fallback)
+- `POST /api/v1/auth/login` - login (Supabase or local fallback)
+- `GET /api/v1/auth/me` - current user (Bearer token)
+- `POST /api/v1/auth/logout` - logout (Supabase revoke / local session revoke)
+- `POST /api/v1/auth/refresh` - refresh token (Supabase mode only)
 
-- `SUPABASE_URL` - your Supabase project URL (example: `https://xxxx.supabase.co`)
-- `SUPABASE_ANON_KEY` - public anon key (safe for client-side use with RLS)
+### Pairing / Agents
+- `POST /api/v1/pair/device-code` - create device code for a client
+- `POST /api/v1/pair/confirm` - confirm user code and pair an agent
+- `POST /api/v1/pair/poll` - poll pairing status by `device_code`
+- `GET /api/v1/agents` - list paired agents
+- `GET /api/v1/agents/:id` - get one agent
+- `DELETE /api/v1/agents/:id` - revoke/delete agent
+- `POST /api/v1/agents/heartbeat` - agent heartbeat (Bearer agent token)
 
-Optional:
-- `COREPAIR_PORT` - server port (default `8787`)
-- `RUST_LOG` - log level
+## MCP (JSON-RPC over HTTP)
 
-PowerShell example:
+`POST /mcp` accepts JSON-RPC requests.
 
-```powershell
-$env:SUPABASE_URL="https://YOUR_PROJECT.supabase.co"
-$env:SUPABASE_ANON_KEY="YOUR_ANON_KEY"
-$env:COREPAIR_PORT="8787"
-cargo run
-```
+Supported methods:
+- `initialize`
+- `ping`
+- `tools/list`
+- `tools/call`
+- `notifications/initialized` (tolerated)
 
-When Supabase is configured, these endpoints proxy to Supabase GoTrue:
-- `POST /api/v1/auth/register` -> `/auth/v1/signup`
-- `POST /api/v1/auth/login` -> `/auth/v1/token?grant_type=password`
-- `GET /api/v1/auth/me` -> `/auth/v1/user`
-- `POST /api/v1/auth/logout` -> `/auth/v1/logout`
-- `POST /api/v1/auth/refresh` -> `/auth/v1/token?grant_type=refresh_token`
-- `GET /api/v1/auth/config` -> returns current auth mode (no secrets)
+Supported tools (`tools/call`):
+- `ping`
+- `get_server_info`
+- `server_status`
+- `list_agents`
+- `get_agent`
+- `create_pair_code`
+- `get_pair_status`
+- `revoke_agent`
 
-If `SUPABASE_URL` / `SUPABASE_ANON_KEY` are not set, the server falls back to local in-memory auth.
-
-### Supabase setup checklist (what to do in Supabase)
-
-1. Create a Supabase project.
-2. In Project Settings -> API copy:
-   - Project URL -> `SUPABASE_URL`
-   - `anon` public key -> `SUPABASE_ANON_KEY`
-3. In Authentication -> Providers enable Email provider.
-4. (Recommended for quick local testing) In Authentication -> Providers -> Email disable "Confirm email", or be ready to confirm email before login.
-5. Start `corepair-server` with env vars and open `/mobile`.
-6. Register/login from the mobile page. Session is stored in browser localStorage.
-
-Notes:
-- Do NOT use `service_role` key in CorePair server/mobile client.
-- This is a minimal auth shell/proxy for MVP; production needs RLS policies, proper session handling, and rate limiting.
-
-## MCP endpoint (пример)
-
-`POST /mcp` принимает JSON-RPC-подобный запрос.
-
-Пример `tools/list`:
+Example: list tools
 
 ```bash
 curl -X POST http://127.0.0.1:8787/mcp \
@@ -128,7 +103,7 @@ curl -X POST http://127.0.0.1:8787/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
-Пример `tools/call` (`create_pair_code`):
+Example: create pair code
 
 ```bash
 curl -X POST http://127.0.0.1:8787/mcp \
@@ -136,18 +111,34 @@ curl -X POST http://127.0.0.1:8787/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"create_pair_code","arguments":{"device_name":"My Phone","platform":"android"}}}'
 ```
 
-## Ограничения текущей версии
+Example: poll pair status
 
-- Нет постоянной БД (всё в памяти).
-- Нет реальной криптографии/безопасного хранения паролей и токенов.
-- Нет полноценной аутентификации и авторизации для MCP/агентов.
-- Pairing подтверждается упрощённо (stub).
-- WebSocket — только базовый echo/ack.
+```bash
+curl -X POST http://127.0.0.1:8787/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_pair_status","arguments":{"device_code":"dc_xxx"}}}'
+```
 
-## Следующие шаги
+## Mobile pairing flow (MVP)
 
-1. Добавить постоянное хранилище (SQLite/PostgreSQL).
-2. Реализовать нормальный auth и lifecycle токенов.
-3. Довести device-code flow до production-сценария.
-4. Расширить MCP-инструменты (статус агентов, команды, bridge).
-5. Добавить policy/audit/rate limiting.
+1. Client calls `POST /api/v1/pair/device-code` with `device_name` and `platform`.
+2. Server returns `device_code`, `user_code`, and polling interval.
+3. User confirms code via `POST /api/v1/pair/confirm` (or via UI flow later).
+4. Client polls `POST /api/v1/pair/poll` with `device_code` until status is `confirmed`.
+5. Client receives `access_token` (agent token) and uses it for heartbeat.
+
+## Notes / Limitations
+
+- In-memory storage only (restart clears users/sessions/agents/pair codes)
+- Local auth is a stub (no password hashing, no real account recovery)
+- No RBAC / multi-tenant separation yet
+- No persistent audit log yet
+- WebSocket is a minimal echo/ack transport, not a full agent protocol
+
+## Next steps
+
+1. Add persistent storage (SQLite/Postgres)
+2. Move local auth to secure password hashing + real session lifecycle
+3. Add user-bound agent ownership and authorization checks
+4. Expand MCP tool surface for real CoreIDE actions
+5. Add rate limiting, audit events, and production CORS/TLS deployment profile

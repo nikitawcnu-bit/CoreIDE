@@ -17,27 +17,24 @@ pub async fn register(
 ) -> Result<Json<AuthResponse>, ApiError> {
     validate_email(&payload.email)?;
     validate_password(&payload.password)?;
-    let display_name = payload
-        .display_name
-        .unwrap_or_else(|| default_display_name(&payload.email));
+    let display_name = normalize_display_name(payload.display_name, &payload.email);
 
     if let Some(sb) = &state.supabase {
         let session = sb
             .sign_up(&payload.email, &payload.password, &display_name)
             .await
             .map_err(map_supabase_err)?;
-        return Ok(Json(session_to_auth_response(session, "supabase", Some(display_name))?));
+        return Ok(Json(session_to_auth_response(
+            session,
+            "supabase",
+            Some(display_name),
+        )?));
     }
 
     let (user, token) = state
-        .register_user(payload.email, payload.password, display_name)
+        .register_user(payload.email.trim().to_string(), payload.password, display_name)
         .await
-        .map_err(|code| match code.as_str() {
-            "user_already_exists" => {
-                ApiError::conflict("user_already_exists", "User with this email already exists")
-            }
-            _ => ApiError::internal("Failed to register user"),
-        })?;
+        .map_err(|code| ApiError::from_code(&code))?;
 
     Ok(Json(AuthResponse {
         token,
@@ -64,7 +61,7 @@ pub async fn login(
     }
 
     let (user, token) = state
-        .login_user(&payload.email, &payload.password)
+        .login_user(payload.email.trim(), &payload.password)
         .await
         .map_err(|_| ApiError::unauthorized("invalid_credentials", "Invalid email or password"))?;
 
@@ -99,8 +96,12 @@ pub async fn logout(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<LogoutResponse>, ApiError> {
+    let token = bearer_token_optional(&headers);
+
     if let Some(sb) = &state.supabase {
-        let token = bearer_token(&headers)?;
+        let token = token.ok_or_else(|| {
+            ApiError::unauthorized("missing_authorization", "Missing Authorization header")
+        })?;
         // Best-effort: if Supabase says token is already invalid, treat as logged out.
         if let Err((status, err)) = sb.logout(&token).await {
             if status != 401 && status != 403 {
@@ -113,7 +114,11 @@ pub async fn logout(
         }));
     }
 
-    // Local mode: token is stateless in this stub; accept logout as no-op.
+    // Local mode: revoke in-memory session token when provided.
+    if let Some(token) = token {
+        let _ = state.revoke_local_session(&token).await;
+    }
+
     Ok(Json(LogoutResponse {
         ok: true,
         mode: "local".to_string(),
@@ -155,30 +160,29 @@ pub async fn config(State(state): State<AppState>) -> Json<AuthConfigResponse> {
 }
 
 fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
+    bearer_token_optional(headers).ok_or_else(|| {
+        ApiError::unauthorized("missing_authorization", "Missing Authorization header")
+    })
+}
+
+fn bearer_token_optional(headers: &HeaderMap) -> Option<String> {
     let value = headers
         .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .ok_or_else(|| {
-            ApiError::unauthorized("missing_authorization", "Missing Authorization header")
-        })?;
-
+        .and_then(|v| v.to_str().ok())?;
     let prefix = "Bearer ";
     if !value.starts_with(prefix) {
-        return Err(ApiError::unauthorized(
-            "invalid_authorization",
-            "Authorization header must use Bearer scheme",
-        ));
+        return None;
     }
-
     let token = value.trim_start_matches(prefix).trim().to_string();
     if token.is_empty() {
-        return Err(ApiError::unauthorized("invalid_token", "Token is empty"));
+        return None;
     }
-    Ok(token)
+    Some(token)
 }
 
 fn validate_email(email: &str) -> Result<(), ApiError> {
-    if email.trim().is_empty() || !email.contains('@') {
+    let email = email.trim();
+    if email.is_empty() || !email.contains('@') || email.len() > 254 {
         return Err(ApiError::bad_request(
             "invalid_email",
             "Email must be a valid email address",
@@ -194,13 +198,32 @@ fn validate_password(password: &str) -> Result<(), ApiError> {
             "Password must be at least 6 characters",
         ));
     }
+    if password.len() > 256 {
+        return Err(ApiError::bad_request(
+            "weak_password",
+            "Password is too long",
+        ));
+    }
     Ok(())
+}
+
+fn normalize_display_name(display_name: Option<String>, email: &str) -> String {
+    let name = display_name
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| default_display_name(email));
+    let mut out = name;
+    if out.chars().count() > 64 {
+        out = out.chars().take(64).collect();
+    }
+    out
 }
 
 fn default_display_name(email: &str) -> String {
     email
         .split('@')
         .next()
+        .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .unwrap_or("CorePair User")
         .to_string()
@@ -280,8 +303,8 @@ fn session_to_auth_response(
 fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) -> ApiError {
     let code = err.code();
     let message = err.message();
-    let status_code = axum::http::StatusCode::from_u16(status)
-        .unwrap_or(axum::http::StatusCode::BAD_GATEWAY);
+    let status_code =
+        axum::http::StatusCode::from_u16(status).unwrap_or(axum::http::StatusCode::BAD_GATEWAY);
     ApiError {
         status: status_code,
         code,

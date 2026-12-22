@@ -6,8 +6,9 @@ mod supabase;
 
 use std::net::SocketAddr;
 
+use axum::http::{header, HeaderValue, Method};
 use tokio::net::TcpListener;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
@@ -20,8 +21,10 @@ async fn main() {
 
     let state = AppState::new();
     let auth_mode = state.auth_mode().to_string();
+    let cors = build_cors_layer();
+
     let app = routes::router(state)
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .layer(TraceLayer::new_for_http());
 
     let port: u16 = std::env::var("COREPAIR_PORT")
@@ -37,6 +40,7 @@ async fn main() {
     info!("corepair-server listening on http://{addr}");
     info!("mobile:  http://{addr}/mobile");
     info!("health:  http://{addr}/health");
+    info!("info:    http://{addr}/info");
     info!("mcp:     http://{addr}/mcp");
     info!("ws:      ws://{addr}/ws");
     info!("auth mode: {}", auth_mode);
@@ -48,11 +52,78 @@ async fn main() {
 }
 
 fn init_tracing() {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt().with_env_filter(filter).init();
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+        EnvFilter::new("info,tower_http=info,axum::rejection=trace,corepair_server=debug")
+    });
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_target(false)
+        .compact()
+        .init();
+}
+
+fn build_cors_layer() -> CorsLayer {
+    // Default: permissive for local/mobile MVP.
+    // Optional: set COREPAIR_CORS_ORIGINS to a comma-separated list of origins.
+    let origins = std::env::var("COREPAIR_CORS_ORIGINS")
+        .ok()
+        .map(|v| {
+            v.split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+        })
+        .filter(|v| !v.is_empty());
+
+    let base = CorsLayer::new()
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::DELETE,
+            Method::OPTIONS,
+            Method::PUT,
+            Method::PATCH,
+        ])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT]);
+
+    match origins {
+        Some(list) => {
+            let parsed: Vec<HeaderValue> = list
+                .into_iter()
+                .filter_map(|o| o.parse::<HeaderValue>().ok())
+                .collect();
+            if parsed.is_empty() {
+                base.allow_origin(Any)
+            } else {
+                base.allow_origin(parsed)
+            }
+        }
+        None => base.allow_origin(Any),
+    }
 }
 
 async fn shutdown_signal() {
-    let _ = tokio::signal::ctrl_c().await;
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        use tokio::signal::unix::{signal, SignalKind};
+        if let Ok(mut sigterm) = signal(SignalKind::terminate()) {
+            sigterm.recv().await;
+        } else {
+            std::future::pending::<()>().await;
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+
     info!("shutdown signal received");
 }

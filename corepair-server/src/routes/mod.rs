@@ -5,8 +5,10 @@ pub mod mobile;
 pub mod pairing;
 pub mod ws;
 
+use axum::http::StatusCode;
 use axum::routing::{get, post};
-use axum::Router;
+use axum::{Json, Router};
+use serde_json::json;
 
 use crate::state::AppState;
 
@@ -16,6 +18,7 @@ pub fn router(state: AppState) -> Router {
         .route("/mobile", get(mobile::mobile_page))
         .route("/health", get(health::health))
         .route("/version", get(health::version))
+        .route("/info", get(health::info))
         .route("/mcp", post(mcp::handle_mcp))
         .route("/api/v1/auth/config", get(auth::config))
         .route("/api/v1/auth/register", post(auth::register))
@@ -25,7 +28,24 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/auth/refresh", post(auth::refresh))
         .route("/api/v1/pair/device-code", post(pairing::create_device_code))
         .route("/api/v1/pair/confirm", post(pairing::confirm_pairing))
+        .route("/api/v1/pair/poll", post(pairing::poll_pairing))
         .route("/api/v1/agents", get(pairing::list_agents))
+        .route(
+            "/api/v1/agents/:id",
+            get(pairing::get_agent).delete(pairing::revoke_agent),
+        )
+        .route("/api/v1/agents/heartbeat", post(pairing::heartbeat_agent))
         .route("/ws", get(ws::ws_handler))
+        .fallback(not_found)
         .with_state(state)
+}
+
+async fn not_found() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::NOT_FOUND,
+        Json(json!({
+            "error": "not_found",
+            "message": "Route not found"
+        })),
+    )
 }

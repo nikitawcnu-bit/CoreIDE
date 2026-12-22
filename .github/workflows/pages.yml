@@ -16,19 +16,32 @@ concurrency:
 
 jobs:
   deploy:
+    name: Build and deploy Pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Verify docs site content
+        shell: bash
+        run: |
+          test -d docs || { echo "docs/ directory is missing"; exit 1; }
+          test -f docs/index.html || { echo "docs/index.html is missing"; exit 1; }
+          echo "Docs files:"
+          find docs -maxdepth 2 -type f | sort
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

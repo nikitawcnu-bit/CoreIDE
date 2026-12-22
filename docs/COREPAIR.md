@@ -1,273 +1,312 @@
 # CorePair
 
-CorePair — серверный компонент и протокол связки устройств/агентов для экосистемы CoreIDE.
+CorePair — связующий сервисный слой экосистемы CoreIDE. Он отвечает за аккаунты, связку устройств, маршрутизацию действий и интеграцию с MCP/agents.
 
-Документ описывает целевую архитектуру, идею моста MCP/agents, меры безопасности и сценарии использования на Windows, Linux и Android. Текущая реализация в `corepair-server/` — минимальный скелет (in-memory, без реальной БД).
+Документ описывает текущее состояние `corepair-server/`, целевую роль CorePair и практические сценарии для Windows, Linux, mobile web и Android companion.
 
-## 1. Цель
+---
 
-CorePair решает задачу безопасного "спаривания" (pair/connect) между:
+## 1. Роль CorePair в экосистеме
 
-- пользовательским аккаунтом;
-- клиентом CoreIDE (desktop/mobile);
-- агентом выполнения задач (локальный или удалённый);
-- внешними инструментами (в будущем через MCP-мост).
+CoreIDE остаётся **local-first desktop** приложением. CorePair не заменяет редактор и не переносит основную работу в облако. Его задача — безопасно соединять компоненты экосистемы:
 
-Результат связки — доверенный канал, по которому можно:
+- **CoreIDE (desktop)** — основная среда разработки.
+- **CorePair server** — API, auth, pairing, реестр агентов, MCP endpoint, web companion.
+- **Mobile web** — быстрый доступ из браузера телефона (страница `/mobile`).
+- **Android companion** — нативное мобильное приложение для базовых действий.
+- **Supabase accounts** — опциональная аутентификация пользователей.
+- **MCP/agents** — инструменты и агенты, которые получают доступ только через контролируемый слой.
 
-- видеть список доступных агентов/устройств;
-- отправлять команды и получать статусы;
-- маршрутизировать запросы к инструментам (LSP, shell tasks, MCP tools и т.д.) с учётом прав доступа.
+---
 
-## 2. Роль в архитектуре CoreIDE
+## 2. Текущее состояние реализации (MVP-каркас)
 
-CoreIDE остаётся local-first приложением. CorePair не заменяет локальные подсистемы IDE, а дополняет их:
+В `corepair-server/` уже реализовано:
 
-- **CoreIDE (клиент)**: UI, редактор, проектные функции.
-- **Локальный агент CoreIDE** (план): выполняет действия на устройстве пользователя (файлы, процессы, локальные инструменты).
-- **CorePair Server**: координация аккаунтов, связки устройств, presence, маршрутизация сообщений.
-- **MCP/Tool bridge** (план): унификация доступа к инструментам и агентам через согласованный протокол.
+- HTTP сервер на `axum` + `tokio`.
+- Endpoints здоровья и версии: `GET /health`, `GET /version`.
+- Auth API (local stub или Supabase proxy):
+  - `POST /api/v1/auth/register`
+  - `POST /api/v1/auth/login`
+  - `POST /api/v1/auth/logout`
+  - `POST /api/v1/auth/refresh`
+  - `GET /api/v1/auth/me`
+  - `GET /api/v1/auth/config`
+- Pairing API (MVP-заглушка):
+  - `POST /api/v1/pair/device-code`
+  - `POST /api/v1/pair/confirm`
+  - `GET /api/v1/agents`
+- MCP JSON-RPC endpoint: `POST /mcp`
+  - методы: `initialize`, `ping`, `tools/list`, `tools/call`
+  - инструменты: `ping`, `get_server_info`, `list_agents`, `create_pair_code`
+- Mobile web UI: `GET /` и `GET /mobile`.
+- WebSocket stub: `GET /ws` (hello/ack).
 
-Такое разделение позволяет использовать один и тот же UX связки для Windows/Linux/Android.
+Важно: это рабочий каркас для проверки контуров и UX. Хранилище пока in-memory, а часть сценариев pairing/agents находится в режиме заглушки.
 
-## 3. Компоненты (целевой вид)
+---
+
+## 3. Архитектура (целевое направление)
 
 ```text
-+--------------------+        HTTPS / WSS         +----------------------+
-| CoreIDE Client     | <------------------------> | CorePair Server      |
-| (Windows/Linux/    |                            | - Auth/API           |
-|  Android)          |                            | - Pairing            |
-+---------+----------+                            | - Agent Registry     |
-          |                                       | - Message Router     |
-          | local IPC / localhost                 | - Audit/Policy       |
-          v                                       +----------+-----------+
-+--------------------+                                       |
-| Local Agent        |<---------------- WSS -----------------+
-| (device-side)      |          (agent channel)
-| - capabilities     |
-| - command executor  |
-| - MCP bridge (opt.) |
-+---------+----------+
-          |
-          v
-+--------------------+
-| Local tools / MCP  |
-| servers / services |
-+--------------------+
++----------------------+        HTTPS / WSS        +---------------------------+
+| CoreIDE Desktop      | <-----------------------> | CorePair Server           |
+| (Windows/Linux)      |                           | - Auth (local/supabase)   |
++----------------------+                           | - Pairing / Devices       |
+                                                   | - Agents Registry         |
++----------------------+        HTTPS              | - MCP JSON-RPC (/mcp)     |
+| Android Companion    | <-----------------------> | - Mobile Web (/mobile)    |
+| (Kotlin/Compose)     |                           | - WS channel              |
++----------------------+                           +-------------+-------------+
+                                                                 |
++----------------------+        HTTPS                            | tool routing / policy
+| Mobile Web (/mobile) | <---------------------------------------+
++----------------------+                                         |
+                                                                 v
+                                                    +---------------------------+
+                                                    | MCP tools / Agents        |
+                                                    | local or remote executors  |
+                                                    +---------------------------+
 ```
-
-## 4. Протокол (эволюция от скелета)
-
-### 4.1 Базовые HTTP endpoint'ы
-
-- `GET /health` — состояние сервиса.
-- `GET /version` — версия сервера.
-
-### 4.2 Аккаунты (MVP-заглушка)
-
-- `POST /api/v1/auth/register` — регистрация.
-- `POST /api/v1/auth/login` — вход.
-- `GET /api/v1/auth/me` — профиль по токену.
-
-В текущем скелете это in-memory заглушки для проверки контракта API.
-
-### 4.3 Связка устройства (device-code flow)
-
-Целевой поток:
-
-1. Устройство/агент запрашивает `POST /api/v1/pair/device-code`.
-2. Сервер возвращает `device_code`, `user_code`, `verification_uri`, TTL.
-3. Пользователь подтверждает код в авторизованном клиенте (или веб-странице).
-4. Устройство обменивает/получает агентный токен и открывает WSS-канал.
-5. Сервер регистрирует агента в списке устройств (`GET /api/v1/agents`).
-
-В скелете шаги упрощены: подтверждение моделируется `POST /api/v1/pair/confirm`.
-
-### 4.4 Канал агента (WebSocket)
-
-WebSocket (`/ws`) — базовый транспорт для двусторонней связи.
-
-Текущая заглушка:
-- отправляет `hello`;
-- принимает текстовые сообщения и отвечает `ack`.
-
-Целевой формат сообщений (пример):
-
-```json
-{
-  "type": "command.request",
-  "id": "msg_123",
-  "agent_id": "agent_123",
-  "payload": {
-    "action": "mcp.tool.call",
-    "tool": "workspace.search",
-    "args": { "query": "CorePair" }
-  }
-}
-```
-
-```json
-{
-  "type": "command.result",
-  "id": "msg_123",
-  "status": "ok",
-  "payload": { "items": [] }
-}
-```
-
-## 5. Идея MCP / Agents Bridge
-
-CorePair должен стать "диспетчером доверия и маршрутизации", а не монолитным исполнителем всего.
 
 ### Принцип
 
-- **MCP** используется как стандартный слой описания инструментов (tools/resources/prompts).
-- **Agent** — исполнитель с набором возможностей (capabilities), работающий на конкретном устройстве.
-- **CorePair** связывает клиента с нужным агентом и проксирует запросы/ответы.
+- **CorePair** — диспетчер доверия, связки и маршрутизации.
+- **Агенты/инструменты** — исполнители конкретных действий.
+- **Клиенты (desktop/web/android)** — поверхности управления и наблюдения.
 
-### Пример цепочки
+---
 
-1. CoreIDE на Android запрашивает действие "найти файл в проекте на домашнем ПК".
-2. CorePair находит paired-агент на Windows/Linux машине пользователя.
-3. Агент вызывает локальный MCP tool (например, поиск по workspace).
-4. Результат возвращается через CorePair в мобильный клиент.
+## 4. Компоненты
 
-### Преимущества
+### 4.1 CorePair server
+Центральный сервис, который:
+- принимает auth-запросы;
+- хранит состояние MVP (in-memory);
+- выдаёт/проверяет сессии (в local режиме);
+- проксирует auth в Supabase (в supabase режиме);
+- предоставляет MCP endpoint;
+- отдаёт mobile web страницу.
 
-- единый протокол связки для разных платформ;
-- изоляция прав на уровне агента/устройства;
-- возможность подключать несколько агентов с разными ролями (desktop, build, mobile companion).
+### 4.2 CoreIDE desktop
+Локальный клиент разработки. В целевой схеме подключается к CorePair для:
+- входа в аккаунт;
+- привязки устройства;
+- работы с агентами;
+- удалённых/мобильных сценариев.
 
-## 6. Безопасность (базовые требования)
+### 4.3 Mobile web
+Лёгкий клиент в браузере, доступный прямо с сервера (`/mobile`).
+Подходит для:
+- быстрой проверки соединения;
+- входа/регистрации;
+- создания pairing code;
+- просмотра агентов;
+- теста MCP.
 
-Текущий скелет не реализует безопасность полностью, но архитектура должна закладывать следующие меры.
+### 4.4 Android companion
+Нативный клиент (Jetpack Compose), который использует тот же API CorePair.
+Подходит для:
+- постоянного мобильного доступа;
+- сохранения настроек сервера и сессии;
+- дальнейшего развития (уведомления, подтверждения действий, deep links).
 
-### 6.1 Идентификация и аутентификация
+---
 
-- Хэширование паролей (Argon2/bcrypt/scrypt), никогда не plaintext.
-- Короткоживущие access-токены + refresh-токены.
-- Отдельные токены для пользователя и для агента/устройства.
-- Отзыв токенов (revoke) и ротация.
+## 5. Аккаунты и режимы аутентификации
 
-### 6.2 Связка устройств
+CorePair поддерживает два режима:
 
-- Device code с коротким TTL и ограничением попыток.
-- Подтверждение только авторизованным пользователем.
-- Явное отображение имени устройства, платформы и fingerprint.
-- Возможность "разорвать пару" (unpair) из UI.
+### 5.1 `local` (по умолчанию)
+- In-memory заглушка.
+- Используется для локальной разработки и проверки контракта API.
+- Данные не сохраняются между перезапусками.
 
-### 6.3 Канал связи
+### 5.2 `supabase` (опционально)
+- Включается автоматически, если заданы `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
+- CorePair проксирует запросы в Supabase GoTrue.
+- Единый API для mobile web и Android companion.
 
-- Только TLS (HTTPS/WSS) вне локальной разработки.
-- Подпись/идентификация агента (ключ устройства, mTLS или аналог).
-- Heartbeat/presence и защита от replay (nonce/sequence/timestamp).
-- Ограничение размера сообщений и rate limiting.
+### Переменные окружения
 
-### 6.4 Авторизация и аудит
+- `SUPABASE_URL` — URL проекта Supabase (например, `https://xxxx.supabase.co`)
+- `SUPABASE_ANON_KEY` — публичный `anon` ключ
+- `COREPAIR_PORT` — порт сервера (по умолчанию `8787`)
+- `RUST_LOG` — уровень логов
 
-- Модель прав по принципу least privilege (capabilities).
-- Политики доступа на уровне действий (например, чтение файлов отдельно от shell-команд).
-- Audit log для событий связки, входа, выполнения чувствительных команд.
+Пример запуска (PowerShell):
 
-### 6.5 Локальные данные
+```powershell
+$env:SUPABASE_URL="https://YOUR_PROJECT.supabase.co"
+$env:SUPABASE_ANON_KEY="YOUR_ANON_KEY"
+$env:COREPAIR_PORT="8787"
+$env:RUST_LOG="info"
+cargo run
+```
 
-- На клиенте секреты хранить в системном хранилище (Windows Credential Manager / Linux Secret Service / Android Keystore).
-- Логи не должны содержать токены и секреты.
+### Настройка Supabase (минимум)
 
-## 7. Сценарии использования
+1. Создать проект в Supabase.
+2. В Project Settings -> API взять Project URL и `anon` key.
+3. В Authentication -> Providers включить Email provider.
+4. Для быстрого локального теста отключить подтверждение email (или подтверждать вручную).
+5. Запустить `corepair-server` с env vars.
+6. Открыть `/mobile` и выполнить регистрацию/вход.
 
-### 7.1 Windows
+**Важно:** не использовать `service_role` ключ в CorePair server/mobile клиенте.
 
-**Сценарий:** CoreIDE на Windows работает как основной рабочий клиент и локальный агент.
+---
 
-- Пользователь входит в аккаунт.
-- Локальный агент регистрируется в CorePair и получает статус "paired".
-- С мобильного устройства можно запросить статус сборки или выполнить разрешённую MCP-команду на этом ПК.
+## 6. Pairing (связка устройств)
 
-### 7.2 Linux
+### Текущий MVP-поток
 
-**Сценарий:** Linux-машина как удалённая dev-машина/агент сборки.
+1. Клиент вызывает `POST /api/v1/pair/device-code` (имя устройства, платформа).
+2. Сервер возвращает `device_code`, `user_code`, `verification_uri`, срок действия.
+3. Подтверждение моделируется через `POST /api/v1/pair/confirm` (заглушка).
+4. Агент/устройство отображается в `GET /api/v1/agents`.
 
-- На Linux запущен headless-агент CorePair.
-- Пользователь связывает его с аккаунтом через device-code flow.
-- CoreIDE на Windows/Android отправляет команды сборки/поиска/анализа на Linux-агент.
-- CorePair маршрутизирует запросы и статусы, не раскрывая прямой сетевой доступ без политики.
+### Целевой поток
 
-### 7.3 Android
+1. Устройство запрашивает код сопряжения.
+2. Пользователь подтверждает код в авторизованном клиенте (desktop/mobile web/android).
+3. Сервер выдаёт доверенную сессию/токен устройству.
+4. Устройство открывает защищённый канал (WSS) и публикует presence/capabilities.
+5. Пользователь может отзывать доступ (unpair/revoke).
 
-**Сценарий:** Android-клиент как companion для просмотра и управления.
+---
 
-- Пользователь входит в тот же аккаунт.
-- Видит список связанных агентов (Windows/Linux).
-- Подтверждает pairing новых устройств.
-- Отправляет лёгкие команды (статус, запуск задачи, запрос контекста) и получает результаты.
+## 7. MCP и агенты
 
-Для Android особенно важно:
-- устойчивость к нестабильной сети;
-- фоновые ограничения ОС;
-- безопасное хранение токенов в Keystore.
+### 7.1 Зачем нужен MCP
 
-## 8. План развития после скелета
+MCP даёт единый способ описывать и вызывать инструменты. Для CorePair это означает:
+- единый контракт для агентов и клиентов;
+- проще добавлять новые инструменты;
+- легче контролировать разрешения и аудит.
 
-1. Перейти с in-memory на постоянное хранилище.
-2. Реализовать настоящий device-code flow и lifecycle токенов.
-3. Ввести модель `Device/Agent/Session` с presence и heartbeat.
-4. Определить версионированный протокол сообщений WS (envelope + типы событий).
-5. Добавить MCP bridge слой (реестр инструментов, маршрутизация, policy enforcement).
-6. Добавить тесты API/протокола и интеграционные сценарии Windows/Linux/Android.
+### 7.2 Что работает сейчас
 
-## 9. Текущее состояние MVP (corepair-server)
+`POST /mcp` поддерживает JSON-RPC методы:
+- `initialize`
+- `ping`
+- `tools/list`
+- `tools/call`
 
-В corepair-server/ реализован минимальный рабочий каркас:
+Доступные инструменты (MVP):
+- `ping` — проверка канала;
+- `get_server_info` — информация о сервере;
+- `list_agents` — список агентов;
+- `create_pair_code` — создание кода сопряжения.
 
-- HTTP API (здоровье, auth stub, pairing stub, список агентов).
-- MCP-style JSON-RPC endpoint POST /mcp с методами initialize, ping, 	ools/list, 	ools/call.
-- Базовые MCP-инструменты: ping, get_server_info, list_agents, create_pair_code (поверх in-memory state).
-- Мобильная web-страница GET /mobile (также /) на русском языке в стиле Liquid Glass:
-  - проверка /health;
-  - создание кода сопряжения;
-  - просмотр списка агентов;
-  - быстрая проверка MCP.
-- CORS включён (для локального MVP), WebSocket stub сохранён.
+### 7.3 Пример запроса
 
-Это основа для следующего шага: реальная авторизация, подтверждение pairing от авторизованного пользователя, персистентность и расширение MCP-инструментов.
+```bash
+curl -X POST http://127.0.0.1:8787/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
 
+### 7.4 Целевое развитие MCP/agents
 
-## 10. Supabase integration (MVP, configurable)
+- Реестр инструментов и capabilities агентов.
+- Привязка агента к аккаунту и доверенному устройству.
+- Маршрутизация команд на конкретный агент/устройство.
+- Политики разрешений (read/write/run/terminal/network).
+- Аудит вызовов инструментов и результатов.
 
-The server supports two auth modes:
+---
 
-- `local` (default): in-memory stub (no persistence)
-- `supabase`: proxies auth requests to Supabase GoTrue HTTP API
+## 8. Mobile web и Android companion
 
-### Environment variables
+### 8.1 Mobile web (`/mobile`)
 
-- `SUPABASE_URL` (required for supabase mode), e.g. `https://xxxx.supabase.co`
-- `SUPABASE_ANON_KEY` (required for supabase mode)
-- `COREPAIR_PORT` (optional, default `8787`)
+Mobile web — встроенная страница CorePair server для быстрого доступа с телефона.
 
-If both Supabase vars are set, server starts in `supabase` mode. Otherwise it falls back to `local`.
+Текущие возможности:
+- проверка состояния сервера;
+- отображение auth-конфигурации;
+- регистрация/вход/выход/обновление сессии (в рамках поддерживаемого API);
+- создание pairing code;
+- просмотр агентов;
+- проверка MCP (`tools/list`).
 
-### API endpoints (auth)
+Плюс: работает сразу, без установки.  
+Ограничение: зависит от сетевой доступности сервера и браузера.
 
-- `POST /api/v1/auth/register` - register (email/password)
-- `POST /api/v1/auth/login` - login (email/password)
-- `POST /api/v1/auth/logout` - logout (Bearer token)
-- `POST /api/v1/auth/refresh` - refresh session (refresh_token)
-- `GET /api/v1/auth/me` - current user (Bearer token)
-- `GET /api/v1/auth/config` - auth mode/config (no secrets)
+### 8.2 Android companion
 
-### What to configure in Supabase
+Android companion (`android/`) — нативное приложение (Kotlin, Jetpack Compose, Material 3).
 
-1. Create project.
-2. Copy Project URL and anon key from Project Settings -> API.
-3. Enable Email auth provider (Authentication -> Providers -> Email).
-4. For quick testing, disable email confirmation (or confirm emails manually).
-5. Run server with `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
-6. Use `/mobile` to register/login; session is stored in localStorage.
+Текущие возможности:
+- настройка URL сервера;
+- регистрация/вход;
+- получение текущего пользователя (`me`);
+- выход;
+- просмотр списка агентов;
+- создание pairing code.
 
-### Notes
+Плюс: нативный UX и локальное хранение сессии.  
+Ограничение: текущая версия — MVP-каркас, без полного device lifecycle и push-уведомлений.
 
-- Use only the `anon` key in this project. Do not use `service_role`.
-- Mobile/web client stores session tokens in localStorage (MVP only).
-- Next step: tie Supabase user identity to device pairing/agent ownership and add RLS-backed persistence.
+---
+
+## 9. Сценарии использования
+
+### 9.1 Windows (desktop + local server)
+- Запустить `corepair-server` на ПК.
+- Открыть `/mobile` с телефона для проверки связки.
+- Использовать CoreIDE desktop как основную рабочую среду.
+
+### 9.2 Linux (рабочая машина/агент)
+- Запустить CorePair server/agent host на Linux-машине.
+- Подключить устройство через pairing flow.
+- Управлять статусом и базовыми действиями через web или Android companion.
+
+### 9.3 Android (companion)
+- Указать адрес сервера.
+- Войти в аккаунт.
+- Создать pairing code и посмотреть агентов.
+- В дальнейшем получать уведомления и подтверждать опасные действия.
+
+---
+
+## 10. Безопасность (базовые требования и план)
+
+### Уже учтено в текущем контуре
+- Разделение режимов `local` / `supabase`.
+- Использование `anon` ключа (без `service_role`).
+- Bearer token для auth-операций.
+- CORS включён для локального MVP (нужно ужесточать для production).
+
+### Обязательно дальше
+- Персистентное хранение пользователей/устройств/сессий.
+- Реальный device trust lifecycle (подтверждение, отзыв, истечение срока).
+- Rate limiting для auth и pairing.
+- Аудит действий (вход, pairing, MCP tool calls).
+- Ограничение прав инструментов (least privilege).
+- TLS/WSS вне локальной сети.
+- Защита от утечки секретов (без токенов в логах).
+
+---
+
+## 11. Ограничения текущего MVP
+
+- Нет постоянной БД (in-memory state).
+- Pairing и агенты частично заглушены.
+- WebSocket только демонстрационный (hello/ack).
+- Нет полноценной policy-модели и audit log.
+- Нет production-настроек безопасности (rate limits, строгий CORS, TLS-терминация).
+- Mobile web и Android companion покрывают базовые сценарии, но не полный жизненный цикл устройств.
+
+---
+
+## 12. Следующие шаги
+
+1. Ввести персистентное хранилище (устройства, агенты, сессии, audit).
+2. Реализовать настоящий device-code flow с подтверждением авторизованным пользователем.
+3. Связать Supabase user identity с владением устройствами/агентами.
+4. Расширить MCP инструменты и добавить policy enforcement.
+5. Сделать WebSocket канал событийным (presence, статус задач, уведомления).
+6. Довести mobile web и Android companion до единого стабильного UX связки.
+7. Подготовить интеграцию CoreIDE desktop с CorePair (аккаунт, устройства, агенты).

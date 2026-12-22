@@ -3,6 +3,7 @@ use axum::Json;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use uuid::Uuid;
 
 use crate::state::AppState;
 
@@ -67,9 +68,11 @@ pub async fn handle_mcp(
     let id = req.id.clone().unwrap_or(Value::Null);
     let method = req.method.as_str();
 
+    // JSON-RPC notifications (no id) are acknowledged with a null-id success payload.
+    // This keeps the endpoint simple for curl/mobile clients while remaining tolerant.
+    let is_notification = req.id.is_none();
+
     let response = match method {
-        "tools/list" => RpcResponse::success(id, tools_list()),
-        "tools/call" => handle_tools_call(id.clone(), req.params.clone(), &state).await,
         "initialize" => RpcResponse::success(
             id,
             json!({
@@ -83,8 +86,20 @@ pub async fn handle_mcp(
                 }
             }),
         ),
-        "ping" => RpcResponse::success(id, json!({ "ok": true, "pong": true, "time": Utc::now() })),
-        _ => RpcResponse::failure(id, -32601, format!("Method not found: {}", method), None),
+        "notifications/initialized" => RpcResponse::success(id, json!({ "ok": true })),
+        "ping" => RpcResponse::success(
+            id,
+            json!({ "ok": true, "pong": true, "time": Utc::now() }),
+        ),
+        "tools/list" => RpcResponse::success(id, tools_list()),
+        "tools/call" => handle_tools_call(id.clone(), req.params.clone(), &state).await,
+        _ => {
+            if is_notification {
+                RpcResponse::success(Value::Null, json!({ "ok": true, "ignored": method }))
+            } else {
+                RpcResponse::failure(id, -32601, format!("Method not found: {}", method), None)
+            }
+        }
     };
 
     Json(response)
@@ -96,27 +111,32 @@ fn tools_list() -> Value {
             {
                 "name": "ping",
                 "description": "Health-check tool. Returns pong and server time.",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {},
-                    "additionalProperties": false
-                }
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
             },
             {
                 "name": "get_server_info",
-                "description": "Returns CorePair server information (name, version, time).",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {},
-                    "additionalProperties": false
-                }
+                "description": "Returns CorePair server information (name, version, time, endpoints).",
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+            },
+            {
+                "name": "server_status",
+                "description": "Returns server health, auth mode, uptime and in-memory stats.",
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
             },
             {
                 "name": "list_agents",
                 "description": "Returns the list of paired agents/devices from in-memory state.",
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+            },
+            {
+                "name": "get_agent",
+                "description": "Returns a single paired agent by id.",
                 "inputSchema": {
                     "type": "object",
-                    "properties": {},
+                    "properties": {
+                        "agent_id": { "type": "string", "description": "Agent UUID" }
+                    },
+                    "required": ["agent_id"],
                     "additionalProperties": false
                 }
             },
@@ -127,9 +147,39 @@ fn tools_list() -> Value {
                     "type": "object",
                     "properties": {
                         "device_name": { "type": "string", "description": "Human-readable device name" },
-                        "platform": { "type": "string", "description": "Platform name (windows/linux/android/ios/web)" }
+                        "platform": { "type": "string", "description": "Platform name (windows/linux/android/ios/web)" },
+                        "client_version": { "type": "string", "description": "Optional client version" },
+                        "capabilities": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "Optional client capabilities"
+                        }
                     },
-                    "required": [],
+                    "required": ["device_name", "platform"],
+                    "additionalProperties": false
+                }
+            },
+            {
+                "name": "get_pair_status",
+                "description": "Polls pairing status by device_code.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "device_code": { "type": "string", "description": "Device code returned by create_pair_code" }
+                    },
+                    "required": ["device_code"],
+                    "additionalProperties": false
+                }
+            },
+            {
+                "name": "revoke_agent",
+                "description": "Revokes/deletes a paired agent by id.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "agent_id": { "type": "string", "description": "Agent UUID" }
+                    },
+                    "required": ["agent_id"],
                     "additionalProperties": false
                 }
             }
@@ -158,12 +208,33 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
                 "name": "corepair-server",
                 "version": env!("CARGO_PKG_VERSION"),
                 "time": Utc::now(),
+                "auth_mode": state.auth_mode(),
                 "mcp": {
                     "endpoint": "/mcp",
                     "methods": ["initialize", "ping", "tools/list", "tools/call"]
+                },
+                "endpoints": {
+                    "health": "/health",
+                    "info": "/info",
+                    "ws": "/ws",
+                    "mobile": "/mobile"
                 }
             })),
         ),
+        "server_status" => {
+            let stats = state.stats().await;
+            RpcResponse::success(
+                id,
+                tool_result(json!({
+                    "status": "ok",
+                    "time": Utc::now(),
+                    "uptime_seconds": state.uptime_seconds(),
+                    "auth_mode": state.auth_mode(),
+                    "supabase_configured": state.supabase_configured(),
+                    "stats": stats
+                })),
+            )
+        }
         "list_agents" => {
             let agents = state.list_agents().await;
             RpcResponse::success(
@@ -174,31 +245,105 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
                 })),
             )
         }
+        "get_agent" => {
+            let Some(agent_id) = parse_uuid_arg(arguments, "agent_id") else {
+                return tool_error(id, "invalid_argument", "agent_id must be a valid UUID");
+            };
+            match state.get_agent(agent_id).await {
+                Some(agent) => RpcResponse::success(id, tool_result(json!({ "agent": agent }))),
+                None => tool_error(id, "agent_not_found", "Agent was not found"),
+            }
+        }
         "create_pair_code" => {
-            let device_name = arguments
-                .get("device_name")
-                .and_then(|v| v.as_str())
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| "Mobile Web Client".to_string());
-            let platform = arguments
-                .get("platform")
-                .and_then(|v| v.as_str())
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| "web".to_string());
-
-            let pair = state.create_device_code(device_name, platform).await;
+            let Some(device_name) = required_string_arg(arguments, "device_name") else {
+                return tool_error(id, "invalid_argument", "device_name is required");
+            };
+            let Some(platform) = required_string_arg(arguments, "platform") else {
+                return tool_error(id, "invalid_argument", "platform is required");
+            };
+            let client_version = optional_string_arg(arguments, "client_version");
+            let capabilities = optional_string_array_arg(arguments, "capabilities");
+            let pair = state
+                .create_device_code(device_name, platform, client_version, capabilities)
+                .await;
             RpcResponse::success(id, tool_result(json!(pair)))
+        }
+        "get_pair_status" => {
+            let Some(device_code) = required_string_arg(arguments, "device_code") else {
+                return tool_error(id, "invalid_argument", "device_code is required");
+            };
+            match state.poll_device_code(&device_code).await {
+                Ok(result) => RpcResponse::success(
+                    id,
+                    tool_result(json!({
+                        "status": result.status,
+                        "agent": result.agent,
+                        "access_token": result.access_token,
+                        "retry_in_seconds": result.retry_in_seconds
+                    })),
+                ),
+                Err(code) => tool_error(id, &code, "Failed to get pair status"),
+            }
+        }
+        "revoke_agent" => {
+            let Some(agent_id) = parse_uuid_arg(arguments, "agent_id") else {
+                return tool_error(id, "invalid_argument", "agent_id must be a valid UUID");
+            };
+            match state.revoke_agent(agent_id).await {
+                Ok(deleted_id) => RpcResponse::success(
+                    id,
+                    tool_result(json!({ "ok": true, "deleted_id": deleted_id })),
+                ),
+                Err(code) => tool_error(id, &code, "Failed to revoke agent"),
+            }
         }
         "" => RpcResponse::failure(id, -32602, "Missing tool name (params.name)", None),
         _ => RpcResponse::failure(
             id,
             -32602,
             format!("Unknown tool: {}", tool_name),
-            Some(json!({ "available": ["ping", "get_server_info", "list_agents", "create_pair_code"] })),
+            Some(json!({ "available": [
+                "ping",
+                "get_server_info",
+                "server_status",
+                "list_agents",
+                "get_agent",
+                "create_pair_code",
+                "get_pair_status",
+                "revoke_agent"
+            ] })),
         ),
     }
+}
+
+fn required_string_arg(args: &Value, key: &str) -> Option<String> {
+    args.get(key)
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn optional_string_arg(args: &Value, key: &str) -> Option<String> {
+    args.get(key)
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn optional_string_array_arg(args: &Value, key: &str) -> Option<Vec<String>> {
+    let arr = args.get(key)?.as_array()?;
+    let out: Vec<String> = arr
+        .iter()
+        .filter_map(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if out.is_empty() { None } else { Some(out) }
+}
+
+fn parse_uuid_arg(args: &Value, key: &str) -> Option<Uuid> {
+    let raw = required_string_arg(args, key)?;
+    Uuid::parse_str(&raw).ok()
 }
 
 fn tool_result(payload: Value) -> Value {
@@ -215,3 +360,21 @@ fn tool_result(payload: Value) -> Value {
     })
 }
 
+fn tool_error(id: Value, code: &str, message: &str) -> RpcResponse {
+    RpcResponse::success(
+        id,
+        json!({
+            "content": [
+                {
+                    "type": "text",
+                    "text": format!("{}: {}", code, message)
+                }
+            ],
+            "structuredContent": {
+                "error": code,
+                "message": message
+            },
+            "isError": true
+        }),
+    )
+}
