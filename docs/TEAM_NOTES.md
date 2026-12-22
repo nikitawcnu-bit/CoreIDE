@@ -78,3 +78,9 @@ Shared coordination file for subagents.
 - Minimal fix in `src/main.rs`: restored missing CentralPanel `.show(...)` closure before the command palette overlay / persist_settings section (removed structural desync from partial edit). No refactor.
 - Re-ran checks: root `cargo check -q` exit code 0; `corepair-server` `cargo check -q` exit code 0.
 - Note: main.rs was actively changing during QA; fix was kept minimal to restore compile.
+
+## Website (subagent)
+- Полностью пересобран docs/index.html в стиле Liquid Glass (hero, features, CoreIDE preview, CorePair/mobile, account, download/releases, docs links, footer).
+- Удалены внешние зависимости (шрифты Google), только системные шрифты; иконки — inline SVG, без эмодзи/иконочных шрифтов.
+- Улучшена мобильная адаптация, читаемость, focus-visible, skip-link; эффекты облегчены (blur умеренный, без тяжёлых анимаций), добавлен content-visibility для секций.
+- Проверено: UTF-8, нет литеральных \uXXXX, ссылки на GitHub/Releases приведены к origin (nikitawcnu-bit/CoreIDE).
