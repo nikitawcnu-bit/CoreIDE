@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+﻿use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::Json;
 use uuid::Uuid;
@@ -9,6 +9,7 @@ use crate::models::{
     DeviceCodeRequest, DeviceCodeResponse, PairConfirmRequest, PairConfirmResponse, PairPollRequest,
     PairPollResponse,
 };
+use crate::routes::util::{bearer_token, clean_opt_string, clean_string_list};
 use crate::state::AppState;
 
 pub async fn create_device_code(
@@ -17,8 +18,8 @@ pub async fn create_device_code(
 ) -> Result<Json<DeviceCodeResponse>, ApiError> {
     let device_name = normalize_name(&payload.device_name, "device_name")?;
     let platform = normalize_platform(&payload.platform)?;
-    let client_version = clean_opt(payload.client_version);
-    let capabilities = clean_caps(payload.capabilities);
+    let client_version = clean_opt_string(payload.client_version, 64);
+    let capabilities = clean_string_list(payload.capabilities, 32, 64);
 
     let response = state
         .create_device_code(device_name, platform, client_version, capabilities)
@@ -31,7 +32,8 @@ pub async fn confirm_pairing(
     State(state): State<AppState>,
     Json(payload): Json<PairConfirmRequest>,
 ) -> Result<Json<PairConfirmResponse>, ApiError> {
-    if payload.user_code.trim().is_empty() {
+    let user_code = payload.user_code.trim();
+    if user_code.is_empty() {
         return Err(ApiError::bad_request(
             "invalid_user_code",
             "user_code is required",
@@ -41,14 +43,15 @@ pub async fn confirm_pairing(
     let device_name = payload
         .device_name
         .map(|v| v.trim().to_string())
-        .filter(|v| !v.is_empty());
+        .filter(|v| !v.is_empty())
+        .map(|v| truncate_chars(&v, 80));
     let platform = match payload.platform {
         Some(p) => Some(normalize_platform(&p)?),
         None => None,
     };
 
     let (agent, access_token) = state
-        .confirm_device_code(&payload.user_code, device_name, platform)
+        .confirm_device_code(user_code, device_name, platform)
         .await
         .map_err(|code| ApiError::from_code(&code))?;
 
@@ -63,7 +66,8 @@ pub async fn poll_pairing(
     State(state): State<AppState>,
     Json(payload): Json<PairPollRequest>,
 ) -> Result<Json<PairPollResponse>, ApiError> {
-    if payload.device_code.trim().is_empty() {
+    let device_code = payload.device_code.trim();
+    if device_code.is_empty() {
         return Err(ApiError::bad_request(
             "invalid_device_code",
             "device_code is required",
@@ -71,14 +75,9 @@ pub async fn poll_pairing(
     }
 
     let result = state
-        .poll_device_code(&payload.device_code)
+        .poll_device_code(device_code)
         .await
-        .map_err(|code| match code.as_str() {
-            "invalid_device_code" => ApiError::bad_request(code, "device_code is required"),
-            "device_code_not_found" => ApiError::not_found(code, "Device code was not found"),
-            "device_code_expired" => ApiError::gone(code, "Device code has expired"),
-            _ => ApiError::internal("Failed to poll pairing status"),
-        })?;
+        .map_err(|code| ApiError::from_code(&code))?;
 
     Ok(Json(PairPollResponse {
         status: result.status,
@@ -124,45 +123,20 @@ pub async fn heartbeat_agent(
     Json(payload): Json<AgentHeartbeatRequest>,
 ) -> Result<Json<AgentHeartbeatResponse>, ApiError> {
     let token = bearer_token(&headers)?;
+    let status = clean_opt_string(payload.status, 32);
+    let client_version = clean_opt_string(payload.client_version, 64);
+    let capabilities = clean_string_list(payload.capabilities, 32, 64);
+
     let agent = state
-        .heartbeat_agent(&token, payload.status, payload.client_version, payload.capabilities)
+        .heartbeat_agent(&token, status, client_version, capabilities)
         .await
-        .map_err(|code| match code.as_str() {
-            "invalid_agent_token" => {
-                ApiError::unauthorized("invalid_agent_token", "Invalid agent token")
-            }
-            "agent_not_found" => ApiError::not_found("agent_not_found", "Agent was not found"),
-            _ => ApiError::internal("Failed to record heartbeat"),
-        })?;
+        .map_err(|code| ApiError::from_code(&code))?;
 
     Ok(Json(AgentHeartbeatResponse {
         ok: true,
         agent,
         server_time: chrono::Utc::now(),
     }))
-}
-
-fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
-    let value = headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .ok_or_else(|| {
-            ApiError::unauthorized("missing_authorization", "Missing Authorization header")
-        })?;
-
-    let prefix = "Bearer ";
-    if !value.starts_with(prefix) {
-        return Err(ApiError::unauthorized(
-            "invalid_authorization",
-            "Authorization header must use Bearer scheme",
-        ));
-    }
-
-    let token = value.trim_start_matches(prefix).trim().to_string();
-    if token.is_empty() {
-        return Err(ApiError::unauthorized("invalid_token", "Token is empty"));
-    }
-    Ok(token)
 }
 
 fn normalize_name(value: &str, field: &str) -> Result<String, ApiError> {
@@ -196,26 +170,22 @@ fn normalize_platform(value: &str) -> Result<String, ApiError> {
             "platform is too long (max 40 chars)",
         ));
     }
+    // Allow common simple identifiers (letters/digits/_/-/.)
+    if !platform
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    {
+        return Err(ApiError::bad_request(
+            "invalid_platform",
+            "platform contains invalid characters",
+        ));
+    }
     Ok(platform)
 }
 
-fn clean_opt(value: Option<String>) -> Option<String> {
-    value
-        .map(|v| v.trim().to_string())
-        .filter(|v| !v.is_empty())
-}
-
-fn clean_caps(value: Option<Vec<String>>) -> Option<Vec<String>> {
-    let caps = value?;
-    let cleaned: Vec<String> = caps
-        .into_iter()
-        .map(|v| v.trim().to_string())
-        .filter(|v| !v.is_empty())
-        .take(32)
-        .collect();
-    if cleaned.is_empty() {
-        None
-    } else {
-        Some(cleaned)
+fn truncate_chars(value: &str, max_chars: usize) -> String {
+    if value.chars().count() <= max_chars {
+        return value.to_string();
     }
+    value.chars().take(max_chars).collect()
 }

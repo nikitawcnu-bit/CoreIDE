@@ -1,4 +1,4 @@
-package com.coreide.corepair.ui
+﻿package com.coreide.corepair.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -164,8 +164,9 @@ private fun StatusPill(state: AppUiState) {
     val (label, color) = when {
         state.busy -> "Busy" to CpWarn
         state.lastError.isNotBlank() -> "Error" to CpDanger
+        state.pairStatus == "pending" && state.pairCode.isNotBlank() -> "Pairing" to CpAccent2
         state.token.isNotBlank() -> "Signed in" to CpSuccess
-        state.config != null -> "Connected" to CpAccent
+        state.config != null || state.health != null -> "Connected" to CpAccent
         else -> "Idle" to CpTextMuted
     }
     Surface(
@@ -182,3 +183,4 @@ private fun StatusPill(state: AppUiState) {
         }
     }
 }
+

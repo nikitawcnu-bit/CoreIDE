@@ -29,10 +29,15 @@ jobs:
       - name: Verify docs site content
         shell: bash
         run: |
+          set -euo pipefail
           test -d docs || { echo "docs/ directory is missing"; exit 1; }
           test -f docs/index.html || { echo "docs/index.html is missing"; exit 1; }
+          test -s docs/index.html || { echo "docs/index.html is empty"; exit 1; }
           echo "Docs files:"
-          find docs -maxdepth 2 -type f | sort
+          find docs -maxdepth 3 -type f | sort
+          echo
+          echo "Docs size:"
+          du -sh docs || true
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

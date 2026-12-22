@@ -1,4 +1,4 @@
-use axum::extract::State;
+﻿use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
 use serde_json::json;
@@ -8,6 +8,7 @@ use crate::models::{
     AuthConfigResponse, AuthResponse, LoginRequest, LogoutResponse, RefreshRequest, RegisterRequest,
     UserPublic,
 };
+use crate::routes::util::{bearer_token, optional_bearer_token};
 use crate::state::AppState;
 use crate::supabase::{SupabaseSession, SupabaseUser};
 
@@ -17,11 +18,12 @@ pub async fn register(
 ) -> Result<Json<AuthResponse>, ApiError> {
     validate_email(&payload.email)?;
     validate_password(&payload.password)?;
-    let display_name = normalize_display_name(payload.display_name, &payload.email);
+    let email = payload.email.trim().to_string();
+    let display_name = normalize_display_name(payload.display_name, &email);
 
     if let Some(sb) = &state.supabase {
         let session = sb
-            .sign_up(&payload.email, &payload.password, &display_name)
+            .sign_up(&email, &payload.password, &display_name)
             .await
             .map_err(map_supabase_err)?;
         return Ok(Json(session_to_auth_response(
@@ -32,7 +34,7 @@ pub async fn register(
     }
 
     let (user, token) = state
-        .register_user(payload.email.trim().to_string(), payload.password, display_name)
+        .register_user(email, payload.password, display_name)
         .await
         .map_err(|code| ApiError::from_code(&code))?;
 
@@ -51,17 +53,18 @@ pub async fn login(
 ) -> Result<Json<AuthResponse>, ApiError> {
     validate_email(&payload.email)?;
     validate_password(&payload.password)?;
+    let email = payload.email.trim();
 
     if let Some(sb) = &state.supabase {
         let session = sb
-            .password_login(&payload.email, &payload.password)
+            .password_login(email, &payload.password)
             .await
             .map_err(map_supabase_err)?;
         return Ok(Json(session_to_auth_response(session, "supabase", None)?));
     }
 
     let (user, token) = state
-        .login_user(payload.email.trim(), &payload.password)
+        .login_user(email, &payload.password)
         .await
         .map_err(|_| ApiError::unauthorized("invalid_credentials", "Invalid email or password"))?;
 
@@ -96,7 +99,7 @@ pub async fn logout(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<LogoutResponse>, ApiError> {
-    let token = bearer_token_optional(&headers);
+    let token = optional_bearer_token(&headers);
 
     if let Some(sb) = &state.supabase {
         let token = token.ok_or_else(|| {
@@ -129,7 +132,8 @@ pub async fn refresh(
     State(state): State<AppState>,
     Json(payload): Json<RefreshRequest>,
 ) -> Result<Json<AuthResponse>, ApiError> {
-    if payload.refresh_token.trim().is_empty() {
+    let refresh_token = payload.refresh_token.trim();
+    if refresh_token.is_empty() {
         return Err(ApiError::bad_request(
             "invalid_refresh_token",
             "refresh_token is required",
@@ -137,10 +141,7 @@ pub async fn refresh(
     }
 
     if let Some(sb) = &state.supabase {
-        let session = sb
-            .refresh(&payload.refresh_token)
-            .await
-            .map_err(map_supabase_err)?;
+        let session = sb.refresh(refresh_token).await.map_err(map_supabase_err)?;
         return Ok(Json(session_to_auth_response(session, "supabase", None)?));
     }
 
@@ -157,27 +158,6 @@ pub async fn config(State(state): State<AppState>) -> Json<AuthConfigResponse> {
         supabase_configured: state.supabase_configured(),
         supabase_url,
     })
-}
-
-fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
-    bearer_token_optional(headers).ok_or_else(|| {
-        ApiError::unauthorized("missing_authorization", "Missing Authorization header")
-    })
-}
-
-fn bearer_token_optional(headers: &HeaderMap) -> Option<String> {
-    let value = headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())?;
-    let prefix = "Bearer ";
-    if !value.starts_with(prefix) {
-        return None;
-    }
-    let token = value.trim_start_matches(prefix).trim().to_string();
-    if token.is_empty() {
-        return None;
-    }
-    Some(token)
 }
 
 fn validate_email(email: &str) -> Result<(), ApiError> {
@@ -262,8 +242,9 @@ fn session_to_auth_response(
         if let Some(user) = user {
             let mut public = supabase_user_to_public(&user);
             if let Some(name) = fallback_name {
-                if !name.trim().is_empty() {
-                    public.display_name = name;
+                let name = name.trim();
+                if !name.is_empty() {
+                    public.display_name = name.to_string();
                 }
             }
             return Ok(AuthResponse {
@@ -305,9 +286,5 @@ fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) ->
     let message = err.message();
     let status_code =
         axum::http::StatusCode::from_u16(status).unwrap_or(axum::http::StatusCode::BAD_GATEWAY);
-    ApiError {
-        status: status_code,
-        code,
-        message,
-    }
+    ApiError::new(status_code, code, message)
 }

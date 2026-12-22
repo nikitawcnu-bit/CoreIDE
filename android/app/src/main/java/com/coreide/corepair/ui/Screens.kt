@@ -1,4 +1,4 @@
-package com.coreide.corepair.ui
+﻿package com.coreide.corepair.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 @Composable
 fun ConnectScreen(state: AppUiState, vm: AppViewModel) {
@@ -73,13 +75,23 @@ fun ConnectScreen(state: AppUiState, vm: AppViewModel) {
         item {
             GlassPanel(title = "Server status") {
                 val cfg = state.config
-                if (cfg == null) {
+                val health = state.health
+                if (cfg == null && health == null) {
                     StatusLine("Config", "Not loaded yet")
                     StatusLine("Hint", "Tap Save / Check to detect auth mode")
                 } else {
-                    StatusLine("Auth mode", cfg.mode)
-                    StatusLine("Supabase configured", if (cfg.supabase_configured) "yes" else "no")
-                    StatusLine("Supabase URL", cfg.supabase_url ?: "(not set)")
+                    StatusLine("Auth mode", cfg?.mode ?: health?.auth_mode ?: "-")
+                    StatusLine("Supabase configured", when (cfg?.supabase_configured ?: health?.supabase_configured) {
+                        null -> "-"
+                        true -> "yes"
+                        false -> "no"
+                    })
+                    StatusLine("Supabase URL", cfg?.supabase_url ?: "(not set)")
+                    if (health != null) {
+                        StatusLine("Health", health.status.ifBlank { "-" })
+                        StatusLine("Service", "${health.service} ${health.version}".trim())
+                        StatusLine("Uptime", "${health.uptime_seconds}s")
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -164,6 +176,19 @@ fun AccountScreen(state: AppUiState, vm: AppViewModel) {
 @Composable
 fun PairingScreen(state: AppUiState, vm: AppViewModel) {
     val clipboard = LocalClipboardManager.current
+
+    // Lightweight auto-poll while pairing is pending and a device code exists.
+    LaunchedEffect(state.pairDeviceCode, state.pairStatus) {
+        if (state.pairDeviceCode.isNotBlank() && state.pairStatus == "pending") {
+            while (true) {
+                delay(5000)
+                val s = vm.ui.value
+                if (s.pairDeviceCode.isBlank() || s.pairStatus != "pending" || s.busy) continue
+                vm.pollPairStatus()
+            }
+        }
+    }
+
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             GlassPanel(title = "Pair this phone with a desktop agent") {
@@ -175,7 +200,12 @@ fun PairingScreen(state: AppUiState, vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = vm::createPairCode, enabled = !state.busy) { Text("Create pair code") }
+                    OutlinedButton(onClick = vm::pollPairStatus, enabled = !state.busy) { Text("Check status") }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = vm::refreshAgents, enabled = !state.busy) { Text("Refresh agents") }
+                    OutlinedButton(onClick = vm::clearPairingSession, enabled = !state.busy) { Text("Clear") }
                 }
                 if (state.busy) {
                     Spacer(Modifier.height(10.dp))
@@ -209,8 +239,17 @@ fun PairingScreen(state: AppUiState, vm: AppViewModel) {
                         Text("Expires in ~${state.pairExpiresIn} seconds", color = CpTextMuted)
                     }
                     Spacer(Modifier.height(8.dp))
+                    StatusLine("Pair status", state.pairStatus.ifBlank { "pending" })
+                    if (state.pairDeviceCode.isNotBlank()) {
+                        StatusLine("Device code", state.pairDeviceCode)
+                    }
+                    if (state.pairPollMessage.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(state.pairPollMessage, color = CpTextMuted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "Open CorePair agent on desktop and submit this code in the pairing flow.",
+                        "Open CorePair agent on desktop and submit this code in the pairing flow. This screen auto-checks status every few seconds while pending.",
                         color = CpTextMuted,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -254,11 +293,13 @@ fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
                 }
             }
         } else {
-            items(state.agents, key = { it.id.ifBlank { it.name + it.platform } }) { agent ->
+            items(state.agents, key = { it.id.ifBlank { it.name + it.platform + (it.paired_at ?: "") } }) { agent ->
                 GlassPanel(title = agent.name.ifBlank { "Agent" }) {
                     StatusLine("Platform", agent.platform.ifBlank { "-" })
                     StatusLine("Status", agent.status.ifBlank { "unknown" })
                     StatusLine("Agent ID", agent.id.ifBlank { "-" })
+                    if (!agent.client_version.isNullOrBlank()) StatusLine("Client version", agent.client_version)
+                    if (agent.capabilities.isNotEmpty()) StatusLine("Capabilities", agent.capabilities.joinToString(", "))
                     if (!agent.paired_at.isNullOrBlank()) StatusLine("Paired at", agent.paired_at)
                     if (!agent.last_seen_at.isNullOrBlank()) StatusLine("Last seen", agent.last_seen_at)
                 }
@@ -285,13 +326,19 @@ fun StatusScreen(state: AppUiState, vm: AppViewModel) {
             GlassPanel(title = "Connection") {
                 StatusLine("Server URL", state.serverUrl)
                 val cfg = state.config
-                StatusLine("Server mode", cfg?.mode ?: "(unknown)")
-                StatusLine("Supabase configured", when (cfg?.supabase_configured) {
+                val health = state.health
+                StatusLine("Server mode", cfg?.mode ?: health?.auth_mode ?: "(unknown)")
+                StatusLine("Supabase configured", when (cfg?.supabase_configured ?: health?.supabase_configured) {
                     null -> "(unknown)"
                     true -> "yes"
                     false -> "no"
                 })
                 StatusLine("Supabase URL", cfg?.supabase_url ?: "(not set / unknown)")
+                if (health != null) {
+                    StatusLine("Health", health.status)
+                    StatusLine("Version", health.version)
+                    StatusLine("Uptime (s)", health.uptime_seconds.toString())
+                }
             }
         }
         item {
@@ -302,12 +349,14 @@ fun StatusScreen(state: AppUiState, vm: AppViewModel) {
                 StatusLine("Session mode", state.savedMode.ifBlank { "-" })
                 StatusLine("Agents cached", state.agents.size.toString())
                 StatusLine("Last pair code", state.pairCode.ifBlank { "-" })
+                StatusLine("Pair status", state.pairStatus.ifBlank { "-" })
             }
         }
         item {
             GlassPanel(title = "Notes") {
                 Text(
-                    "This is a companion skeleton. For production hardening: refresh-token flow, secure token storage, deep links, push updates, and better error mapping.",
+                    "This companion app uses CorePair REST endpoints (/health, /api/v1/auth/*, /api/v1/pair/*, /api/v1/agents). " +
+                        "Supabase auth is handled by CorePair server when configured. Next steps: refresh-token flow, secure storage, deep links, and push updates.",
                     color = CpTextMuted,
                     style = MaterialTheme.typography.bodySmall
                 )

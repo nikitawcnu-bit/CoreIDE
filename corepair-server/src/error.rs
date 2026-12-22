@@ -68,19 +68,27 @@ impl ApiError {
         Self::new(StatusCode::BAD_GATEWAY, code, message)
     }
 
+    #[allow(dead_code)]
+    pub fn service_unavailable(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(StatusCode::SERVICE_UNAVAILABLE, code, message)
+    }
+
     pub fn from_code(code: &str) -> Self {
         match code {
             "invalid_credentials" => Self::unauthorized(code, "Invalid email or password"),
             "invalid_token" => Self::unauthorized(code, "Invalid or expired token"),
-            "missing_authorization" => {
-                Self::unauthorized(code, "Missing Authorization header")
+            "invalid_agent_token" => Self::unauthorized(code, "Invalid agent token"),
+            "invalid_authorization" => {
+                Self::unauthorized(code, "Authorization header must use Bearer scheme")
             }
-            "user_already_exists" => {
-                Self::conflict(code, "User with this email already exists")
-            }
+            "missing_authorization" => Self::unauthorized(code, "Missing Authorization header"),
+            "user_already_exists" => Self::conflict(code, "User with this email already exists"),
             "device_code_not_found" => Self::not_found(code, "Device code was not found"),
             "device_code_expired" => Self::gone(code, "Device code has expired"),
             "agent_not_found" => Self::not_found(code, "Agent was not found"),
+            "invalid_device_code" => Self::bad_request(code, "device_code is required"),
+            "invalid_user_code" => Self::bad_request(code, "user_code is required"),
+            "invalid_refresh_token" => Self::bad_request(code, "refresh_token is required"),
             "refresh_not_supported" => Self::bad_request(
                 code,
                 "Refresh is only available when Supabase auth is configured",

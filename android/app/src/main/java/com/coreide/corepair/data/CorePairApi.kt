@@ -1,4 +1,4 @@
-package com.coreide.corepair.data
+﻿package com.coreide.corepair.data
 
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -8,13 +8,30 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
 
 class CorePairApi {
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .build()
+
     private val moshi: Moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     private fun base(url: String) = url.trim().trimEnd('/')
+
+    suspend fun getHealth(serverUrl: String): Result<HealthResponse> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder().url(base(serverUrl) + "/health").get().build()
+            client.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) error(parseError(body, resp.code))
+                moshi.adapter(HealthResponse::class.java).fromJson(body) ?: error("Empty health response")
+            }
+        }
+    }
 
     suspend fun getConfig(serverUrl: String): Result<AuthConfigResponse> = withContext(Dispatchers.IO) {
         runCatching {
@@ -22,17 +39,24 @@ class CorePairApi {
             client.newCall(req).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) error(parseError(body, resp.code))
-                moshi.adapter(AuthConfigResponse::class.java).fromJson(body) ?: error("Empty response")
+                moshi.adapter(AuthConfigResponse::class.java).fromJson(body) ?: error("Empty config response")
             }
         }
     }
 
-    suspend fun register(serverUrl: String, email: String, password: String, displayName: String?): Result<AuthResponse> =
-        postAuth(base(serverUrl) + "/api/v1/auth/register", mapOf(
-            "email" to email,
-            "password" to password,
-            "display_name" to (displayName ?: "")
-        ).filterValues { it.isNotEmpty() })
+    suspend fun register(
+        serverUrl: String,
+        email: String,
+        password: String,
+        displayName: String?
+    ): Result<AuthResponse> = postAuth(
+        base(serverUrl) + "/api/v1/auth/register",
+        buildMap {
+            put("email", email)
+            put("password", password)
+            if (!displayName.isNullOrBlank()) put("display_name", displayName)
+        }
+    )
 
     suspend fun login(serverUrl: String, email: String, password: String): Result<AuthResponse> =
         postAuth(base(serverUrl) + "/api/v1/auth/login", mapOf("email" to email, "password" to password))
@@ -47,7 +71,7 @@ class CorePairApi {
             client.newCall(req).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) error(parseError(body, resp.code))
-                moshi.adapter(UserPublic::class.java).fromJson(body) ?: error("Empty response")
+                moshi.adapter(UserPublic::class.java).fromJson(body) ?: error("Empty profile response")
             }
         }
     }
@@ -80,7 +104,7 @@ class CorePairApi {
     suspend fun createPairCode(serverUrl: String, deviceName: String, platform: String): Result<DeviceCodeResponse> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val payload = moshi.adapter(Map::class.java).toJson(mapOf("device_name" to deviceName, "platform" to platform))
+                val payload = mapAdapter().toJson(mapOf("device_name" to deviceName, "platform" to platform))
                 val req = Request.Builder()
                     .url(base(serverUrl) + "/api/v1/pair/device-code")
                     .post(payload.toRequestBody(jsonMedia))
@@ -93,9 +117,25 @@ class CorePairApi {
             }
         }
 
+    suspend fun pollPairStatus(serverUrl: String, deviceCode: String): Result<PairPollResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val payload = mapAdapter().toJson(mapOf("device_code" to deviceCode))
+                val req = Request.Builder()
+                    .url(base(serverUrl) + "/api/v1/pair/poll")
+                    .post(payload.toRequestBody(jsonMedia))
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) error(parseError(body, resp.code))
+                    moshi.adapter(PairPollResponse::class.java).fromJson(body) ?: error("Empty response")
+                }
+            }
+        }
+
     private suspend fun postAuth(url: String, payload: Map<String, String>): Result<AuthResponse> = withContext(Dispatchers.IO) {
         runCatching {
-            val json = moshi.adapter(Map::class.java).toJson(payload)
+            val json = mapAdapter().toJson(payload)
             val req = Request.Builder().url(url).post(json.toRequestBody(jsonMedia)).build()
             client.newCall(req).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()
@@ -105,12 +145,17 @@ class CorePairApi {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun mapAdapter(): com.squareup.moshi.JsonAdapter<Map<String, String>> =
+        moshi.adapter(Map::class.java) as com.squareup.moshi.JsonAdapter<Map<String, String>>
+
     private fun parseError(body: String, code: Int): String {
-        return try {
+        val parsed = try {
             val err = moshi.adapter(ApiErrorResponse::class.java).fromJson(body)
-            (err?.message ?: err?.error ?: body).ifBlank { "HTTP $code" }
+            (err?.message ?: err?.error)?.takeIf { it.isNotBlank() }
         } catch (_: Throwable) {
-            if (body.isBlank()) "HTTP $code" else body
+            null
         }
+        return parsed ?: body.takeIf { it.isNotBlank() } ?: "HTTP $code"
     }
 }

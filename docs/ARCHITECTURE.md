@@ -1,10 +1,10 @@
-# CoreIDE — техническая архитектура
+# CoreIDE — Архитектура
 
-> **Статус:** дизайн-предложение (v0.3, синхронизировано с текущим прототипом)  
+> **Статус:** рабочий архитектурный документ (синхронизирован с текущим кодом и product vision)  
 > **Последнее обновление:** 2026-12-22  
-> **Область:** desktop CoreIDE, CorePair server, mobile web, Android companion, Supabase accounts, MCP/agents.
+> **Область:** desktop CoreIDE, CorePair server, mobile web, Android companion, Supabase accounts, MCP/agents
 
-Этот документ описывает архитектуру экосистемы CoreIDE: local-first desktop-ядро на Rust, отдельный сервис CorePair, лёгкие companion-поверхности (mobile web и Android) и слой интеграции с агентами через MCP.
+Этот документ фиксирует реальную структуру системы и целевые границы модулей. Он описывает не только желаемое устройство, но и то, что уже есть в репозитории на момент обновления.
 
 ---
 
@@ -12,63 +12,67 @@
 
 ### Цели
 
-- **Нативная производительность:** быстрый старт, низкая задержка ввода, предсказуемое потребление ресурсов.
-- **Local-first ядро:** редактор, поиск, задачи и настройки работают локально без обязательного аккаунта.
-- **Понятные границы модулей:** editor core, workspace, UI, tasks, LSP, network/agents разделены.
-- **Безопасная экосистема:** аккаунты, устройства, агенты и удалённые действия подключаются через явные разрешения.
-- **Единый контур связки:** CorePair server обслуживает desktop, mobile web и Android companion.
-- **Расширяемость через MCP:** инструменты и агенты подключаются через стандартный интерфейс вызова.
+- **Local-first workflow:** редактирование, навигация, настройки и локальное состояние работают без обязательного облака.
+- **Быстрый desktop-клиент:** нативное приложение на Rust с минимальными накладными расходами UI.
+- **Понятные границы системы:** desktop-редактор, сервер связки (pairing/agents/auth), мобильные клиенты и MCP-контур разделены по ответственности.
+- **Единый контур подключения устройств:** CorePair server связывает desktop, mobile web и Android companion.
+- **Интеграция с агентами через MCP:** есть стабильная HTTP JSON-RPC точка входа (`/mcp`) для инструментов и автоматизации.
+- **Эволюция без переписывания:** текущий монолитный desktop-код можно постепенно раскладывать по модулям/крейтов, сохраняя поведение.
 
 ### Non-goals (на текущем этапе)
 
-- **Не cloud-first IDE:** облако не является обязательной частью редактора.
-- **Не remote desktop:** цель — управляемые действия и статус, а не стриминг экрана.
-- **Не монолитный backend:** CorePair не должен выполнять всю бизнес-логику IDE.
-- **Не AI-first редактор:** агенты усиливают workflow, но не заменяют базовый цикл редактирования.
-- **Не полноценная мобильная IDE:** mobile web и Android companion — компаньоны.
+- **Не cloud-first IDE:** облако не является обязательной зависимостью для локальной разработки.
+- **Не remote desktop:** mobile web/Android — компаньоны для статуса, pairing и агентных действий, а не потоковое управление рабочим столом.
+- **Не полноценный backend вместо IDE:** CorePair не хранит проект и не заменяет локальный рабочий контур.
+- **Не AI-first редактор:** агенты и MCP усиливают workflow, но не подменяют базовую детерминированную работу IDE.
+- **Не финальная безопасность production-уровня:** local auth/pairing в MVP упрощены (in-memory), Supabase-режим проксирует auth, но полноценные policy/audit/RBAC ещё впереди.
 
 ---
 
 ## 2. Текущее состояние репозитория (снимок)
 
-| Компонент | Путь | Текущее состояние |
+| Компонент | Путь | Факт в коде |
 |---|---|---|
-| **CoreIDE desktop** | `src/`, `crates/coreide-gui/` | Rust-прототип на `eframe/egui`: редактор, панели, настройки, файловые операции, тема. |
-| **CorePair server** | `corepair-server/` | Rust-сервис на `axum`: `/health`, `/version`, auth (local/supabase proxy), pairing stub, agents list, WebSocket stub, MCP JSON-RPC (`/mcp`), mobile web (`/mobile`). |
-| **Mobile web** | `corepair-server/static/mobile.html` (раздаётся сервером) | Лёгкий web-компаньон: статус сервера, auth, pairing code, список агентов, проверка MCP. |
-| **Android companion** | `android/` | Нативное приложение (Kotlin + Jetpack Compose): настройка server URL, auth, список агентов, создание pairing code, локальное хранение сессии. |
-| **Документация/сайт** | `docs/` | Спецификация, архитектура, бренд, UI/UX, мокапы, статический сайт. |
-
-Это позволяет развивать продукт итеративно: desktop-ядро и связочный слой уже существуют как отдельные контуры.
+| **CoreIDE desktop** | `src/main.rs`, `src/theme.rs` | Rust-бинарник `coreide` на `eframe/egui`. Один основной файл приложения + модуль темы `MaterialTheme`. Есть редактор с табами, подсветка (`syntect`), дерево файлов, поиск, command palette, нижняя панель, сохранение настроек (`settings.json` в config dir), локальное состояние аккаунта (stub в настройках). |
+| **UI-модули** | `src/ui/` | Директория присутствует, но сейчас пустая (резерв под декомпозицию UI из `main.rs`). |
+| **Crates workspace** | `crates/` | Директория присутствует, но сейчас пустая; отдельных crate-модулей в workspace нет. |
+| **CorePair server** | `corepair-server/` | Отдельный Rust-crate `corepair-server` (`axum`, `tokio`): HTTP API, auth (local/supabase proxy), pairing, agents registry, WebSocket stub, MCP JSON-RPC, отдача mobile web (`/mobile`). Состояние in-memory. |
+| **Mobile web** | `corepair-server/static/mobile.html` | Статическая страница, отдаётся сервером (`/`, `/mobile`). Лёгкий companion для входа, pairing code и базовых действий. |
+| **Android companion** | `android/` | Отдельное Android-приложение (Kotlin + Jetpack Compose, Gradle). Слои `data` (`CorePairApi`, `Models`, `SessionStore`) и `ui` (`AppViewModel`, `CorePairApp`, `Screens`, `Theme`). Не IDE, а компаньон. |
+| **Docs/сайт** | `docs/` | Product spec, архитектура, brand, UI/layout, mockup, статический сайт (`index.html`). |
 
 ---
 
-## 3. Высокоуровневая архитектура
+## 3. Высокоуровневая схема
 
 ```text
 +--------------------------------------------------------------------------------------+
 |                                   CoreIDE Desktop                                    |
-|  eframe/egui shell | editor UI | explorer | terminal/tasks | settings | command UX   |
+|  eframe/egui app shell (src/main.rs)                                                |
+|  tabs/editor | file explorer | search/palette | bottom panel | settings/account stub  |
+|  theme.rs (MaterialTheme)                                                            |
 +-------------------------------------------+------------------------------------------+
                                             |
-                                            | local APIs / future IPC / MCP client
+                                            | (план) локальные команды / IPC / MCP client
                                             v
 +--------------------------------------------------------------------------------------+
 |                                   CorePair Server                                     |
-|  axum HTTP API | auth (local/supabase) | pairing | agents registry | MCP JSON-RPC    |
-|  WebSocket channel (stub) | static mobile web (/mobile) | policy/audit (planned)      |
+|  axum router + tokio                                                               |
+|  /health /version /info /mcp /ws /mobile                                           |
+|  auth (local in-memory | Supabase GoTrue proxy)                                    |
+|  pairing (device code -> confirm/poll) + agents registry + heartbeat               |
 +--------------------------+------------------------------+-----------------------------+
                            |                              |
                            | HTTPS/WSS                    | HTTPS
                            v                              v
                  +---------------------+        +---------------------------+
                  |   Android Companion |        |        Mobile Web         |
-                 | Kotlin + Compose    |        | Browser UI from /mobile   |
-                 | auth/pair/agents    |        | auth/pair/agents/MCP ping |
+                 | Kotlin + Compose    |        | static /mobile (server)   |
+                 | auth/pair/agents    |        | auth/pair/status/MCP ping |
                  +---------------------+        +---------------------------+
 
                            ^
-                           | MCP / agent bridge (planned/expanding)
+                           | MCP / agent bridge (расширяется)
                            v
                  +---------------------+
                  | Agents / Tools      |
@@ -77,274 +81,257 @@
                  +---------------------+
 ```
 
-### Ключевая идея
+### Ключевой поток данных
 
-- **CoreIDE desktop** отвечает за локальный опыт разработки.
-- **CorePair server** отвечает за связку, аккаунты, trust boundary и маршрутизацию.
-- **Mobile web / Android** — клиентские поверхности для быстрого доступа.
-- **MCP/agents** — внешний слой инструментов и автоматизации, подключаемый контролируемо.
+- **Desktop** — основной локальный инструмент работы с кодом и проектом.
+- **CorePair server** — контрольная плоскость для auth/pairing/agents и точка интеграции MCP.
+- **Mobile web / Android** — клиенты компаньона: вход, подтверждение pairing, просмотр агентов/статуса.
+- **MCP/agents** — внешний или встроенный слой инструментов, вызываемый через согласованный интерфейс.
 
 ---
 
 ## 4. Границы ответственности
 
 ### CoreIDE desktop
-- Текстовый буфер, вкладки, undo/redo, выделения.
-- Workspace: файлы, дерево, watcher (по мере развития), поиск.
-- Терминал и запуск задач.
-- Настройки, темы, keybindings.
-- UI-состояние и command-driven взаимодействия.
+- Редактирование текста (буфер, вкладки, dirty state, курсор, undo/redo на уровне виджета).
+- Работа с файлами/папками: открыть файл/папку, дерево проводника, сохранение.
+- UX рабочего цикла: command palette, поиск по файлу, нижняя панель (problems/output), настройки.
+- Локальные настройки и сессия UI (persist в config dir).
+- Локальный account-state пока как UI/stub (без реального сетевого auth в desktop-коде).
 
 ### CorePair server
-- HTTP API и конфигурация режима auth.
-- Прокси аутентификации в Supabase (или local stub).
-- Device pairing и список агентов/устройств.
-- MCP JSON-RPC endpoint для инструментов.
-- Раздача mobile web.
-- WebSocket канал для realtime-событий (эволюционно).
+- HTTP API и маршрутирование (`axum`).
+- Auth: local (in-memory) или Supabase proxy (GoTrue) — выбирается конфигурацией env.
+- Pairing устройств по device code (`create` / `confirm` / `poll`) и учёт агентов.
+- Heartbeat/online-статус агентов и базовая валидация.
+- MCP JSON-RPC endpoint (`/mcp`) и каталог инструментов.
+- Раздача mobile web и WebSocket endpoint (stub для realtime).
 
 ### Mobile web
 - Быстрый доступ без установки.
-- Диагностика соединения и auth.
-- Pairing и просмотр агентов.
-- Ручная проверка MCP.
+- Работа через те же HTTP endpoint'ы CorePair.
+- Минимальные сценарии: health/config, auth, pairing, список агентов, MCP ping.
 
 ### Android companion
-- Нативный мобильный доступ к тем же базовым функциям.
-- Удобное хранение сессии на устройстве.
-- Точка для push/уведомлений и более глубоких mobile-сценариев в будущем.
+- Нативный мобильный клиент для того же CorePair API.
+- Хранение локальной сессии на устройстве (DataStore через `SessionStore`).
+- Pairing/agents UX; push/глубокая интеграция с ОС — следующий этап.
 
 ### MCP/agents
-- Выполнение инструментальных действий (tools/call).
-- Получение контекста через согласованный интерфейс.
-- Работа в рамках разрешений, выданных пользователем/системой.
+- Единый контракт вызова инструментов (`tools/list`, `tools/call`).
+- Нормализация ошибок и предсказуемые ответы.
+- Расширение возможностей без жёсткой связки с UI desktop.
 
 ---
 
-## 5. Архитектура CoreIDE desktop
+## 5. Архитектура CoreIDE desktop (как есть и как развивать)
 
-### 5.1 Текущее направление
+### 5.1 Текущее устройство
 
-Прототип строится на `eframe/egui`, что даёт быстрый цикл разработки UI и кроссплатформенный desktop shell. При этом бизнес-логика должна постепенно отделяться от конкретного UI-слоя.
+- **Точка входа:** `src/main.rs` (`eframe::run_native`, `CoreIdeApp`).
+- **Тема/визуальные токены:** `src/theme.rs` (`MaterialTheme::from_seed`, роли/стеклянные поверхности/состояния).
+- **Зависимости:** `eframe/egui`, `rfd`, `serde/serde_json`, `syntect`.
 
-### 5.2 Логические модули
+Фактически desktop сейчас собран как монолитное приложение с внутренними структурами:
+- `Settings` / `AccountState` (persist через `serde_json`, путь в `%APPDATA%/CoreIDE/settings.json` на Windows или `$HOME/.coreide/settings.json`).
+- `EditorTab` + кэши (`HighlightCache`, `LineNumberCache`) для снижения стоимости перерисовки.
+- `CoreIdeApp` — состояние UI, команды, работа с FS, layout, обработка хоткеев.
 
-- **App shell:** запуск, окно, lifecycle, глобальное состояние.
-- **Editor core:** операции с текстом, курсор/selection, undo/redo, dirty state.
-- **Workspace:** открытая папка, дерево файлов, операции FS, поиск.
-- **Tasks/terminal:** запуск команд, вывод, статусы выполнения.
-- **Config:** defaults/global/workspace/runtime слои.
-- **Command layer:** единая точка для действий UI/горячих клавиш/палитры.
+### 5.2 Реализованные возможности (по коду)
 
-### 5.3 Правило зависимостей
+- Открытие/сохранение файлов, вкладки, dirty-индикатор.
+- Проводник папки (ленивое чтение/обновление), открытие файла из дерева.
+- Подсветка синтаксиса через `syntect` с лимитами по размеру/строкам для производительности.
+- Автоопределение языка + ручной выбор языка.
+- Command palette (`Ctrl+P`), поиск (`Ctrl+F`), переключение/закрытие вкладок, quick actions.
+- Нижняя панель (проблемы/вывод/лог действий), статус-бар.
+- Настройки темы/шрифта/редактора и список recent files.
+
+### 5.3 Целевая декомпозиция (эволюционно)
+
+Текущий код можно раскладывать без смены стека:
 
 ```text
-UI -> commands/state -> domain services -> OS/FS/process integrations
+UI (egui) -> commands/app state -> domain services -> OS/FS/process integrations
 ```
 
-UI не должен напрямую содержать сетевую или файловую бизнес-логику; он вызывает команды и отображает состояние.
+Рекомендуемые границы (когда начнётся декомпозиция):
+- **app shell:** lifecycle, окно, настройки, маршрутизация команд.
+- **editor core:** буфер, курсор/selection, undo/redo, модель вкладок.
+- **workspace/fs:** дерево, watcher, чтение/запись, recent files.
+- **tasks/terminal:** запуск процессов и вывод.
+- **integrations:** CorePair/MCP client, account sync.
+
+`src/ui/` и `crates/` уже зарезервированы в дереве проекта и подходят для этого шага; до фактического переноса важно не ломать поведение.
 
 ---
 
 ## 6. Архитектура CorePair server
 
-### 6.1 Технологический стек
+### 6.1 Стек и запуск
 
-- Rust, `axum`, `tokio`
-- `tower-http` (CORS, trace)
-- `serde` / JSON
-- in-memory state (текущий MVP-каркас)
-- опциональный Supabase GoTrue proxy (через HTTP)
+- Rust, `axum`, `tokio`, `tower-http` (CORS, trace), `serde/serde_json`.
+- In-memory состояние (`AppState` + `RwLock<InnerState>`).
+- Опциональный Supabase auth proxy (`reqwest` к GoTrue).
+- Порт по умолчанию: `8787` (`COREPAIR_PORT`).
+- CORS: permissive по умолчанию; можно ограничить `COREPAIR_CORS_ORIGINS`.
 
 ### 6.2 Модули
 
-- `main.rs` — bootstrap, конфигурация порта, режим auth, запуск сервера.
-- `routes/` — HTTP/WS маршруты.
-- `state.rs` — состояние приложения (in-memory) и выбор auth-mode.
-- `supabase.rs` — прокси-вызовы к Supabase Auth.
-- `models.rs` — DTO/контракты API.
-- `static/mobile.html` — mobile web UI.
+- `main.rs` — bootstrap, tracing, CORS, graceful shutdown, запуск `axum::serve`.
+- `routes/mod.rs` — сборка router и fallback 404.
+- `routes/auth.rs` — register/login/logout/refresh/me/config.
+- `routes/pairing.rs` — device code, confirm, poll, список/статус/heartbeat/revoke агентов.
+- `routes/mcp.rs` — JSON-RPC обработка MCP.
+- `routes/health.rs` — `/health`, `/version`, `/info`.
+- `routes/mobile.rs` — отдача встроенной mobile web страницы.
+- `routes/ws.rs` — WebSocket stub.
+- `state.rs` — in-memory пользователи/сессии/pairing/agents + выбор auth-mode.
+- `supabase.rs` — клиент Supabase GoTrue.
+- `models.rs` — DTO запросов/ответов.
 
 ### 6.3 HTTP поверхность (фактическая)
 
+- `GET /`, `GET /mobile` — mobile web.
 - `GET /health` — здоровье сервиса.
 - `GET /version` — версия.
-- `GET /mobile`, `GET /` — mobile web.
-- `GET /api/v1/auth/config` — текущий auth mode.
-- `POST /api/v1/auth/register` — регистрация.
-- `POST /api/v1/auth/login` — вход.
-- `POST /api/v1/auth/logout` — выход.
-- `POST /api/v1/auth/refresh` — обновление сессии.
-- `GET /api/v1/auth/me` — текущий пользователь.
-- `POST /api/v1/pair/device-code` — создание pairing code (stub).
-- `POST /api/v1/pair/confirm` — подтверждение pairing (stub).
-- `GET /api/v1/agents` — список агентов.
-- `POST /mcp` — MCP JSON-RPC (`initialize`, `ping`, `tools/list`, `tools/call`).
-- `GET /ws` — WebSocket stub.
+- `GET /info` — сводка о режиме, endpoints, MCP и статистике.
+- `GET /api/v1/auth/config`
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/logout`
+- `POST /api/v1/auth/refresh`
+- `GET /api/v1/auth/me`
+- `POST /api/v1/pair/device-code`
+- `POST /api/v1/pair/confirm`
+- `POST /api/v1/pair/poll`
+- `GET /api/v1/agents`
+- `GET /api/v1/agents/:id`
+- `DELETE /api/v1/agents/:id`
+- `POST /api/v1/agents/heartbeat`
+- `POST /mcp` — MCP JSON-RPC.
+- `GET /ws` — WebSocket (stub).
 
-### 6.4 Auth modes
+### 6.4 Модель состояния
+
+In-memory (текущее):
+- пользователи, пароли (local mode), сессии;
+- pending device codes (TTL/interval);
+- зарегистрированные агенты и agent tokens;
+- heartbeat/online-окно для статуса агентов.
+
+Это осознанный MVP-компромисс: быстро для локальной разработки и проверки UX, но без долговременной персистентности.
+
+### 6.5 Auth modes
 
 #### Local (по умолчанию)
-- In-memory пользователи/токены.
-- Быстрый режим для разработки и демонстрации.
-- Нет персистентности.
+- Включается, если Supabase env не заданы.
+- Пользователи/сессии/токены живут в памяти процесса.
+- Подходит для локальной разработки и демонстрации.
 
 #### Supabase
-- Активируется при наличии `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
+- Включается при наличии `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
 - CorePair проксирует auth-запросы в Supabase GoTrue.
-- Клиенты (mobile web/Android) работают с единым API CorePair.
+- Клиенты (mobile web/Android) работают через тот же API CorePair, не зная детали провайдера.
 
-**Правило безопасности:** используется только `anon` key. `service_role` в клиентских/серверных публичных сценариях не применяется.
+**Безопасность:** использовать только `anon` key. `service_role` запрещён для клиентского/компаньонного контура.
 
 ---
 
-## 7. Модель MCP/agents
+## 7. MCP/agents
 
-### 7.1 Роль MCP в архитектуре
+### 7.1 Роль MCP
 
-MCP используется как унифицированный интерфейс инструментов (tools). Это позволяет подключать агентов и внешние клиенты без жёсткой привязки к внутренней реализации CorePair.
+MCP — единый интерфейс инструментов для внешних агентов/клиентов. Сервер даёт детерминированный каталог инструментов и нормализованные ответы, чтобы не плодить ad-hoc API под каждого агента.
 
-### 7.2 Текущий MCP-контур
+### 7.2 Текущее состояние
 
-`POST /mcp` принимает JSON-RPC сообщения и обслуживает базовые методы:
+Реализовано в `corepair-server/src/routes/mcp.rs`:
+- JSON-RPC методы: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`.
+- `protocolVersion`: `2024-11-05`.
+- Инструменты (`tools/list` / `tools/call`):
+  - `ping`
+  - `get_server_info`
+  - `server_status`
+  - `list_agents`
+  - `get_agent`
+  - `create_pair_code`
+  - `get_pair_status`
+  - `revoke_agent`
 
-- `initialize`
-- `ping`
-- `tools/list`
-- `tools/call`
+Это уже покрывает базовый сценарий "проверить сервер → создать pairing code → опросить статус → увидеть/отозвать агента".
 
-Текущие инструменты (MVP):
-- `ping`
-- `get_server_info`
-- `list_agents`
-- `create_pair_code`
+### 7.3 Планируемое расширение
 
-### 7.3 Целевой контур агентов
-
-```text
-Client / Agent -> CorePair (/mcp or WS) -> policy check -> tool execution -> audit -> result
-```
-
-Планируемые направления:
-- реестр агентов и их возможностей (capabilities);
-- привязка агента к пользователю и устройству;
-- scoped-доступ к workspace/задачам/терминалу;
-- аудит вызовов инструментов и опасных действий.
+- Инструменты, работающие с контекстом проекта/задач (через согласованный слой, без прямого unsafe-доступа).
+- Политики доступа (какой агент какие tools может вызывать).
+- Аудит вызовов инструментов и корреляция с user/session/device.
+- Связка MCP-вызовов с desktop-командами (когда появится IPC/bridge со стороны CoreIDE).
 
 ---
 
 ## 8. Mobile web и Android companion
 
-### 8.1 Mobile web (`/mobile`)
+### 8.1 Общая роль
 
-Назначение: самый быстрый способ проверить и использовать CorePair с телефона.
+Оба клиента решают одну задачу: дать быстрый контроль и pairing без тяжёлого desktop-доступа.
+- **Mobile web** — нулевой порог входа (URL в браузере).
+- **Android** — нативная оболочка с локальным хранением сессии и удобным мобильным UX.
 
-Функции MVP:
-- проверка `/health`;
-- чтение `/api/v1/auth/config`;
-- register/login/logout/refresh/me;
-- создание pairing code;
-- просмотр агентов;
-- проверка MCP `tools/list`.
+### 8.2 Mobile web (факт)
 
-Особенность: работает без установки, зависит от доступности сервера по сети.
+- Отдаётся самим CorePair server (`/mobile`).
+- Использует HTTP API того же сервера (включая auth/pairing/MCP проверку).
+- Подходит для LAN/tunnel сценария (например, телефон в той же сети).
 
-### 8.2 Android companion
+### 8.3 Android (факт)
 
-Назначение: нативный компаньон для повседневных быстрых действий.
-
-Функции MVP:
-- сохранение server URL;
-- auth через API CorePair;
-- отображение текущего пользователя;
-- список агентов;
-- создание pairing code.
-
-Архитектурно Android не обращается к Supabase напрямую в обход CorePair; он использует серверный API, что упрощает единые правила auth и дальнейшую политику.
+- Gradle-проект в `android/`, namespace/app id `com.coreide.corepair`.
+- Стек: Kotlin, Jetpack Compose (Material 3), Navigation Compose, DataStore, Retrofit/OkHttp.
+- Основные классы: `CorePairApi` (Retrofit интерфейс), `SessionStore` (DataStore), `AppViewModel`, `CorePairApp`/экраны UI.
+- Роль: подключение к серверу, auth, pairing, просмотр агентов/действия компаньона.
 
 ---
 
-## 9. Данные и состояние
+## 9. Конфигурация и безопасность (практика)
 
-### Текущее состояние (MVP)
-- In-memory хранение (пользователи/сессии/агенты/pairing коды в локальном режиме).
-- Сессионные данные на mobile web — в `localStorage`.
-- Сессионные данные на Android — в локальном хранилище приложения (DataStore).
+### CorePair env
 
-### Целевое состояние
-- Персистентная БД для устройств, агентов, сессий, audit log.
-- Привязка сущностей к аккаунту Supabase user.
-- Политики доступа (RLS/серверные проверки) и отзыв токенов/устройств.
+- `COREPAIR_PORT` — порт (по умолчанию `8787`).
+- `COREPAIR_CORS_ORIGINS` — список разрешённых origin через запятую (опционально).
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY` — включают Supabase auth mode.
 
----
+### Границы доверия
 
-## 10. Безопасность
+- Desktop доверяет локальной FS и локальному пользовательскому окружению.
+- CorePair — отдельный процесс/сервис: для него важны CORS, auth mode, валидация входа, срок жизни кодов/сессий.
+- Мобильные клиенты должны использовать только публичный API и `anon`-ключ (в Supabase-сценарии через CorePair).
 
-### Уже заложено
+### Известные ограничения текущего MVP
 
-- Разделение auth modes (`local` / `supabase`).
-- Использование Bearer token для защищённых auth-операций.
-- CORS и базовая трассировка запросов.
-- Явная конфигурация через env vars.
-
-### Обязательно для следующих этапов
-
-- Персистентная модель устройств/сессий с отзывом.
-- Rate limiting и защита от brute-force на auth/pairing.
-- Ограничение и аудит MCP tool calls.
-- Политика least privilege для агентов.
-- Безопасное хранение секретов и исключение токенов из логов.
-- TLS/WSS в не-локальной среде.
+- In-memory state теряется при перезапуске сервера.
+- Local passwords/tokens — упрощённая реализация для разработки.
+- WebSocket — stub (без полноценной event-модели).
+- Desktop пока не имеет сетевого клиента CorePair/MCP (account-state локальный).
 
 ---
 
-## 11. Наблюдаемость и эксплуатация
+## 10. Наблюдаемость и эксплуатация
 
-- Логи сервера через `tracing` (`RUST_LOG`).
-- Health endpoint для быстрой диагностики.
-- Конфигурация порта через `COREPAIR_PORT`.
-- Mobile web как встроенная диагностическая поверхность.
-
-Планируется: структурированный audit log, метрики, трассировка запросов агентов и MCP-вызовов.
+- Логи сервера: `tracing` + `tower-http` trace layer (`RUST_LOG` поддерживается).
+- Health/info endpoints: `/health`, `/version`, `/info` (включая uptime, auth mode, stats).
+- Graceful shutdown по Ctrl+C / SIGTERM.
+- Desktop: локальный лог действий в UI (нижняя панель) + сохранение настроек.
 
 ---
 
-## 12. Эволюция архитектуры (практический план)
+## 11. Эволюция архитектуры (практичный план)
 
-### Этап A — Стабилизация текущего каркаса
-- Привести контракты API к согласованному виду.
-- Улучшить ошибки/валидацию/состояния UI.
-- Документировать фактические endpoints и режимы.
+1. **Декомпозиция desktop:** вынести из `src/main.rs` editor/workspace/settings/commands в модули (`src/ui/*`) без смены поведения.
+2. **CorePair persistence:** заменить in-memory на SQLite/Postgres для users/sessions/agents/audit (или чётко разделить local-dev и persistent режимы).
+3. **Реальный realtime:** заменить WS stub на события pairing/agent status/task updates.
+4. **Desktop ↔ CorePair bridge:** добавить клиент в desktop (auth/pairing/agent status/MCP tools).
+5. **Security hardening:** роли/разрешения агентов, audit log, rate limits, безопасное хранение секретов.
+6. **CI/quality:** единый pipeline для Rust (desktop/server), Android lint/build, проверка docs/links.
 
-### Этап B — Реальная связка устройств
-- Персистентность устройств/агентов/сессий.
-- Подтверждение pairing от авторизованного пользователя.
-- Presence/heartbeat для агентов.
-
-### Этап C — MCP и агенты
-- Расширить набор MCP tools.
-- Добавить policy enforcement и audit.
-- Подключить реальные agent adapters.
-
-### Этап D — Desktop интеграция
-- Связать CoreIDE desktop с CorePair (аккаунт, устройства, агенты).
-- Добавить UX для разрешений и удалённых действий.
-
-### Этап E — Mobile maturity
-- Довести Android companion до стабильного MVP.
-- Синхронизировать сценарии mobile web и Android.
-- Добавить уведомления и подтверждение опасных действий.
-
----
-
-## 13. Открытые технические вопросы
-
-- Единый формат идентификаторов и событий между desktop/mobile/server.
-- Где хранить источник истины для agent presence (in-memory + heartbeat vs DB).
-- Нужен ли отдельный gateway-процесс для remote access в tray mode.
-- Какой минимальный набор MCP tools безопасно открыть по умолчанию.
-- Как формализовать policy-модель для agent actions (capabilities + user confirmation).
-
----
-
-*Документ следует обновлять при каждом изменении границ между CoreIDE desktop, CorePair server, mobile web, Android companion и MCP/agents.*
+Этот план намеренно инкрементальный: сначала стабилизация границ и контрактов, потом расширение возможностей.

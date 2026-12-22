@@ -88,13 +88,18 @@ fn build_cors_layer() -> CorsLayer {
 
     match origins {
         Some(list) => {
-            let parsed: Vec<HeaderValue> = list
-                .into_iter()
-                .filter_map(|o| o.parse::<HeaderValue>().ok())
-                .collect();
+            let mut parsed: Vec<HeaderValue> = Vec::new();
+            for origin in list {
+                match origin.parse::<HeaderValue>() {
+                    Ok(value) => parsed.push(value),
+                    Err(_) => tracing::warn!("Ignoring invalid COREPAIR_CORS_ORIGINS entry: {}", origin),
+                }
+            }
             if parsed.is_empty() {
+                tracing::warn!("COREPAIR_CORS_ORIGINS was set but no valid origins parsed; falling back to permissive CORS");
                 base.allow_origin(Any)
             } else {
+                info!("CORS allowlist enabled ({} origin(s))", parsed.len());
                 base.allow_origin(parsed)
             }
         }

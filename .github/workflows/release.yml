@@ -1,4 +1,4 @@
-name: Release
+﻿name: Release
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -15,6 +15,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
   RUST_BACKTRACE: 1
 
 jobs:
@@ -48,12 +49,17 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
+          workspaces: |
+            . -> target
           key: release-${{ matrix.target }}
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Install Linux deps
         if: matrix.os == 'linux'
+        shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             pkg-config \
@@ -71,28 +77,37 @@ jobs:
         if: matrix.os == 'windows'
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $src = "target/${{ matrix.target }}/release/${{ matrix.binary }}"
           if (!(Test-Path $src)) { throw "Binary not found: $src" }
           Copy-Item $src "${{ matrix.artifact }}"
-          Get-Item "${{ matrix.artifact }}" | Select-Object Name,Length
+          $hash = (Get-FileHash "${{ matrix.artifact }}" -Algorithm SHA256).Hash.ToLower()
+          "$hash  ${{ matrix.artifact }}" | Out-File -Encoding ascii "${{ matrix.artifact }}.sha256"
+          Get-Item "${{ matrix.artifact }}","${{ matrix.artifact }}.sha256" | Select-Object Name,Length
 
       - name: Prepare artifact (Linux)
         if: matrix.os == 'linux'
         shell: bash
         run: |
+          set -euo pipefail
           src="target/${{ matrix.target }}/release/${{ matrix.binary }}"
           test -f "$src" || { echo "Binary not found: $src"; exit 1; }
           cp "$src" "${{ matrix.artifact }}"
           chmod +x "${{ matrix.artifact }}"
-          ls -lh "${{ matrix.artifact }}"
+          sha256sum "${{ matrix.artifact }}" > "${{ matrix.artifact }}.sha256"
+          ls -lh "${{ matrix.artifact }}" "${{ matrix.artifact }}.sha256"
+          cat "${{ matrix.artifact }}.sha256"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.artifact }}
+            ${{ matrix.artifact }}.sha256
           if-no-files-found: error
           retention-days: 14
+          compression-level: 6
 
   build-android:
     name: Build Android APK
@@ -115,10 +130,16 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
+            android/gradle.properties
+            android/settings.gradle*
 
       - name: Set up Android SDK packages
         shell: bash
         run: |
+          set -euo pipefail
           export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
@@ -127,23 +148,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+          add-job-summary: on-failure
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace --console=plain
 
       - name: Prepare artifact
         shell: bash
         run: |
+          set -euo pipefail
           apk="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$apk" || { echo "APK not found: $apk"; exit 1; }
           cp "$apk" ../CoreIDE-android-debug.apk
-          ls -lh ../CoreIDE-android-debug.apk
+          sha256sum ../CoreIDE-android-debug.apk | sed 's|../||' > ../CoreIDE-android-debug.apk.sha256
+          ls -lh ../CoreIDE-android-debug.apk ../CoreIDE-android-debug.apk.sha256
+          cat ../CoreIDE-android-debug.apk.sha256
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: CoreIDE-android-debug.apk
-          path: CoreIDE-android-debug.apk
+          path: |
+            CoreIDE-android-debug.apk
+            CoreIDE-android-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -153,10 +180,9 @@ jobs:
     if: always() && needs.build-desktop.result == 'success' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
@@ -164,7 +190,36 @@ jobs:
 
       - name: List artifacts
         shell: bash
-        run: find dist -type f -maxdepth 4 | sort
+        run: |
+          set -euo pipefail
+          echo "Downloaded files:"
+          find dist -type f -maxdepth 4 | sort
+
+      - name: Prepare release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          # Collect known artifacts (desktop required, android optional)
+          for f in \
+            dist/CoreIDE-windows-x64.exe/CoreIDE-windows-x64.exe \
+            dist/CoreIDE-windows-x64.exe/CoreIDE-windows-x64.exe.sha256 \
+            dist/CoreIDE-linux-x64/CoreIDE-linux-x64 \
+            dist/CoreIDE-linux-x64/CoreIDE-linux-x64.sha256 \
+            dist/CoreIDE-android-debug.apk/CoreIDE-android-debug.apk \
+            dist/CoreIDE-android-debug.apk/CoreIDE-android-debug.apk.sha256; do
+            if [ -f "$f" ]; then
+              cp "$f" release/
+            else
+              echo "Optional/missing artifact: $f"
+            fi
+          done
+          # Combined checksums (for convenience)
+          if ls release/*.sha256 >/dev/null 2>&1; then
+            cat release/*.sha256 > release/SHA256SUMS.txt
+          fi
+          echo "Release bundle:"
+          ls -lh release/
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -176,8 +231,10 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: false
           files: |
-            dist/**/CoreIDE-windows-x64.exe
-            dist/**/CoreIDE-linux-x64
-            dist/**/CoreIDE-android-debug.apk
+            release/CoreIDE-windows-x64.exe
+            release/CoreIDE-linux-x64
+            release/CoreIDE-android-debug.apk
+            release/SHA256SUMS.txt
+            release/*.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

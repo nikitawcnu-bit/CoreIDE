@@ -14,6 +14,9 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  JAVA_TOOL_OPTIONS: "-Xmx2g -Dfile.encoding=UTF-8"
+
 jobs:
   build-debug-apk:
     name: Build debug APK
@@ -35,10 +38,16 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
+            android/gradle.properties
+            android/settings.gradle*
 
       - name: Set up Android SDK packages
         shell: bash
         run: |
+          set -euo pipefail
           export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
@@ -47,19 +56,28 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+          add-job-summary: on-failure
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace --console=plain
 
       - name: Verify APK output
         shell: bash
         run: |
-          ls -lh app/build/outputs/apk/debug/*.apk
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$apk" || { echo "APK not found: $apk"; exit 1; }
+          cp "$apk" ./CoreIDE-android-debug.apk
+          sha256sum ./CoreIDE-android-debug.apk > ./CoreIDE-android-debug.apk.sha256
+          ls -lh ./CoreIDE-android-debug.apk ./CoreIDE-android-debug.apk.sha256
+          cat ./CoreIDE-android-debug.apk.sha256
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: corepair-android-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: CoreIDE-android-debug-apk
+          path: |
+            android/CoreIDE-android-debug.apk
+            android/CoreIDE-android-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14

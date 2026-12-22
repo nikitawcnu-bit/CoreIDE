@@ -261,8 +261,14 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
             let Some(platform) = required_string_arg(arguments, "platform") else {
                 return tool_error(id, "invalid_argument", "platform is required");
             };
-            let client_version = optional_string_arg(arguments, "client_version");
-            let capabilities = optional_string_array_arg(arguments, "capabilities");
+            if let Err(msg) = validate_name(&device_name, "device_name", 80) {
+                return tool_error(id, "invalid_argument", &msg);
+            }
+            if let Err(msg) = validate_platform(&platform) {
+                return tool_error(id, "invalid_argument", &msg);
+            }
+            let client_version = optional_string_arg(arguments, "client_version").map(|v| truncate_chars(&v, 64));
+            let capabilities = optional_string_array_arg(arguments, "capabilities", 32, 64);
             let pair = state
                 .create_device_code(device_name, platform, client_version, capabilities)
                 .await;
@@ -282,7 +288,7 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
                         "retry_in_seconds": result.retry_in_seconds
                     })),
                 ),
-                Err(code) => tool_error(id, &code, "Failed to get pair status"),
+                Err(code) => tool_error(id, &code, pair_status_error_message(&code)),
             }
         }
         "revoke_agent" => {
@@ -330,20 +336,66 @@ fn optional_string_arg(args: &Value, key: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-fn optional_string_array_arg(args: &Value, key: &str) -> Option<Vec<String>> {
+fn optional_string_array_arg(args: &Value, key: &str, max_items: usize, max_chars: usize) -> Option<Vec<String>> {
     let arr = args.get(key)?.as_array()?;
-    let out: Vec<String> = arr
-        .iter()
-        .filter_map(|v| v.as_str())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
+    let mut out: Vec<String> = Vec::new();
+    for item in arr {
+        let Some(s) = item.as_str() else { continue; };
+        let trimmed = s.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        out.push(truncate_chars(trimmed, max_chars));
+        if out.len() >= max_items {
+            break;
+        }
+    }
     if out.is_empty() { None } else { Some(out) }
 }
 
 fn parse_uuid_arg(args: &Value, key: &str) -> Option<Uuid> {
     let raw = required_string_arg(args, key)?;
     Uuid::parse_str(&raw).ok()
+}
+
+fn validate_name(value: &str, field: &str, max_chars: usize) -> Result<(), String> {
+    if value.trim().is_empty() {
+        return Err(format!("{} is required", field));
+    }
+    if value.chars().count() > max_chars {
+        return Err(format!("{} is too long (max {} chars)", field, max_chars));
+    }
+    Ok(())
+}
+
+fn validate_platform(value: &str) -> Result<(), String> {
+    let p = value.trim();
+    if p.is_empty() {
+        return Err("platform is required".to_string());
+    }
+    if p.chars().count() > 40 {
+        return Err("platform is too long (max 40 chars)".to_string());
+    }
+    if !p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
+        return Err("platform contains invalid characters".to_string());
+    }
+    Ok(())
+}
+
+fn truncate_chars(value: &str, max_chars: usize) -> String {
+    if value.chars().count() <= max_chars {
+        return value.to_string();
+    }
+    value.chars().take(max_chars).collect()
+}
+
+fn pair_status_error_message(code: &str) -> &'static str {
+    match code {
+        "device_code_not_found" => "Device code was not found",
+        "device_code_expired" => "Device code has expired",
+        "invalid_device_code" => "device_code is required",
+        _ => "Failed to get pair status",
+    }
 }
 
 fn tool_result(payload: Value) -> Value {

@@ -1,105 +1,117 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="assets/icon.svg" width="120" alt="CoreIDE logo" />
 
 # CoreIDE
 
-**Быстрая нативная IDE на Rust с экосистемой CorePair**
+**Локальная IDE нового поколения на Rust с экосистемой CorePair**
 
 [![Rust](https://img.shields.io/badge/Rust-1.76%2B-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![UI](https://img.shields.io/badge/UI-eframe%20%2F%20egui-7AA2F7)](docs/DESIGN_SYSTEM.md)
+[![Desktop](https://img.shields.io/badge/Desktop-eframe%20%2F%20egui-7AA2F7)](docs/DESIGN_SYSTEM.md)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20Android-8BD5A0)](#платформы)
 [![License](https://img.shields.io/badge/License-Apache--2.0-BB9AF7)](LICENSE)
 
-[Мокап интерфейса](docs/mockup.html) · [Спецификация продукта](docs/PRODUCT_SPEC.md) · [Архитектура](docs/ARCHITECTURE.md) · [CorePair](docs/COREPAIR.md)
+[Сайт / Mockup](docs/index.html) · [Спецификация](docs/PRODUCT_SPEC.md) · [Архитектура](docs/ARCHITECTURE.md) · [CorePair](docs/COREPAIR.md) · [Team Notes](docs/TEAM_NOTES.md)
 
 </div>
 
 ---
 
-## Что такое CoreIDE
+## Продукт
 
-**CoreIDE** — это локальная (local-first) desktop IDE на Rust, которая делает ставку на скорость, понятный интерфейс и нативную работу без тяжёлого веб-стека. Проект развивается как рабочая среда для повседневной разработки: редактор, файловое дерево, терминал и единая дизайн-система.
+**CoreIDE** — это local-first среда разработки, которая строится вокруг скорости, понятного UX и контроля пользователя. Проект объединяет нативный desktop-клиент на Rust, серверный контур **CorePair** для аккаунтов, pairing и инструментов, а также companion-поверхности для мобильного доступа.
 
-Вокруг IDE строится экосистема **CorePair** — слой для связки устройств, удалённого доступа и сценариев «работаю на ПК, управляю с телефона». Это не замена IDE, а отдельный контур для pairing, агентов и мобильного companion-приложения.
+Идея простая: основной кодинг остаётся на мощной машине, а телефоны, веб-панель и агенты подключаются к этому процессу безопасно и по делу — без тяжёлой облачной IDE и без потери локального контроля.
+
+### Что входит в экосистему
+
+| Компонент | Роль | Состояние |
+|---|---|---|
+| **CoreIDE Desktop** | Основное рабочее место: редактор, файлы, терминальный/рабочий UX | Активный прототип (Rust, `eframe/egui`) |
+| **CorePair Server** | API для auth, pairing, агентов, MCP и mobile web | Рабочий MVP/скелет (Rust, `axum`) |
+| **Mobile Web** | Лёгкая панель `/mobile` для доступа с телефона/браузера | В составе CorePair server |
+| **Android Companion** | Нативное companion-приложение для подключения и управления | Skeleton / активная разработка (Kotlin, Compose) |
+| **Supabase Accounts** | Опциональная облачная аутентификация через GoTrue | Поддерживается в режиме `supabase` |
+
+---
 
 ## Статус
 
-> **Ранний этап разработки (активный прототип).**  
-> Интерфейс и архитектура уже собираются, но часть функций из спецификации находится в процессе реализации. Репозиторий подходит для экспериментов, сборки из исходников и развития MVP.
+> **Проект в активной разработке.** Репозиторий уже содержит рабочие основы desktop IDE, CorePair server, mobile web и Android companion, но это ещё не финальный релизный продукт.
 
-## Возможности
+**Что уже есть сейчас:**
 
-### Уже в репозитории
+- Desktop-приложение CoreIDE на Rust с редактором, вкладками, деревом файлов, настройками и темой.
+- CorePair server с HTTP API, WebSocket-каналом, MCP JSON-RPC endpoint и встроенной mobile web-страницей.
+- Режимы авторизации `local` (in-memory, для разработки) и `supabase` (через Supabase GoTrue).
+- Базовый device-pairing flow и реестр агентов.
+- Android companion-скелет с экранами подключения, аккаунта, pairing, агентов и статуса.
+- Документация по продукту, архитектуре, UI/UX и CorePair.
 
-- **Нативный desktop-клиент на Rust** — приложение на `eframe/egui`.
-- **Редактор кода** — базовая работа с файлами и подсветка синтаксиса через `syntect`.
-- **Файловое дерево проекта** — навигация по рабочей папке.
-- **Встроенный терминал** — панель для команд внутри рабочего процесса.
-- **Тема в стиле Material You** — тёмная/светлая палитра и собственные UI-токены.
-- **Скелет CorePair-сервера** — HTTP API, WebSocket stub, MCP-style endpoint, мобильная web-страница.
-- **Android skeleton** — companion-приложение на Kotlin + Jetpack Compose.
+**Что ещё дозревает:** стабильный LSP-контур, полноценные workspace-сценарии, production-hardening CorePair (персистентность, политика доступа, аудит), глубокая интеграция агентов и release-качество UX.
 
-### Направление продукта
+---
 
-- Быстрый local-first workflow без обязательной облачной зависимости.
-- Удобное управление проектом с клавиатуры и через командные сценарии.
-- Подключение агентов и инструментов через CorePair/MCP.
-- Мобильный доступ к статусу, задачам и быстрым действиям.
+## Ключевые возможности
 
-## Скриншот / мокап
+### Desktop IDE
 
-Интерактивный мокап интерфейса: [`docs/mockup.html`](docs/mockup.html)  
-Лендинг проекта: [`docs/index.html`](docs/index.html)
+- **Нативная производительность на Rust** — быстрый запуск и отзывчивый интерфейс на `eframe/egui`.
+- **Редактор кода** — вкладки, номера строк, подсветка синтаксиса (`syntect`), базовые editing-сценарии.
+- **Работа с файлами** — открытие файлов/папок, дерево проекта, сохранение, недавние файлы.
+- **Командный UX** — быстрые действия и клавиатурные сценарии (command palette / поиск / переключение вкладок в текущем проходе разработки).
+- **Тема и визуальная система** — Material You-подход, тёмная/светлая база, аккуратные UI-токены.
 
-> В репозитории пока нет растровых скриншотов приложения; актуальный визуальный ориентир — мокап и дизайн-документы.
+### CorePair и связка устройств
 
-## Быстрый запуск (CoreIDE)
+- **Единая точка подключения** — CorePair связывает desktop, web и mobile-компаньона.
+- **Auth-контур** — локальный режим для разработки и Supabase-режим для реальных аккаунтов.
+- **Pairing устройств** — выдача pair-code и подтверждение привязки агента/устройства.
+- **MCP-интерфейс** — JSON-RPC endpoint для инструментов и интеграций (`/mcp`).
+- **Mobile web из коробки** — страница `/mobile` для быстрого доступа без установки приложения.
+
+### Mobile / Android
+
+- **Mobile web panel** — проверка состояния сервера, вход, pairing, список агентов, вызов MCP tools.
+- **Android companion** — нативная оболочка для тех же сценариев с сохранением настроек локально на устройстве.
+- **LAN-friendly подход** — можно поднять CorePair локально и подключаться из браузера или эмулятора.
+
+---
+
+## Быстрый старт
 
 ### Требования
 
-- Установленный [Rust toolchain](https://rustup.rs/) (stable).
+- [Rust toolchain](https://rustup.rs/) (stable)
+- Для Android: Android Studio / Android SDK + JDK 17 (или совместимая среда Gradle)
+- Для Supabase-режима: проект Supabase и `anon` key
 
-### Запуск
+### Запуск CoreIDE (desktop)
 
 ```bash
-# Клонировать репозиторий
+# Клонирование репозитория
 git clone https://github.com/Arescoreadmin/CoreIDE.git
 cd CoreIDE
 
-# Запустить desktop-приложение
+# Запуск desktop-приложения
 cargo run
 ```
 
-### Сборка release
+Сборка release-версии:
 
 ```bash
 cargo build --release
 ```
 
+> Примечание: проект активно развивается. Если после больших параллельных изменений сборка ведёт себя нестабильно, сначала проверьте последние записи в [`docs/TEAM_NOTES.md`](docs/TEAM_NOTES.md).
+
+---
+
 ## CorePair
 
-**CorePair** — серверный слой для подключения устройств и агентов. Текущая реализация в `corepair-server/` — минимальный MVP/stub (in-memory, без постоянного хранилища).
+**CorePair** — серверный компаньон CoreIDE. Он отвечает за подключение клиентов, auth, pairing, список агентов и MCP-интерфейс.
 
-### Что уже есть
-
-- `GET /health` и `GET /version` — проверка состояния сервера.
-- Auth stub / Supabase proxy:
-  - `POST /api/v1/auth/register`
-  - `POST /api/v1/auth/login`
-  - `POST /api/v1/auth/logout`
-  - `POST /api/v1/auth/refresh`
-  - `GET /api/v1/auth/me`
-  - `GET /api/v1/auth/config`
-- Pairing stub (device-code flow):
-  - `POST /api/v1/pair/device-code`
-  - `POST /api/v1/pair/confirm`
-  - `GET /api/v1/agents`
-- MCP-style JSON-RPC: `POST /mcp` (`initialize`, `ping`, `tools/list`, `tools/call`).
-- WebSocket stub: `GET /ws`.
-- Встроенная мобильная web-страница: `GET /mobile`.
-
-### Запуск CorePair server
+### Запуск сервера
 
 ```bash
 cd corepair-server
@@ -108,130 +120,228 @@ cargo run
 
 По умолчанию сервер слушает `0.0.0.0:8787`.
 
-Полезные адреса:
+Полезные адреса после запуска:
 
-- Локально: `http://127.0.0.1:8787/mobile`
-- Проверка: `http://127.0.0.1:8787/health`
+- Health: `http://127.0.0.1:8787/health`
+- Version: `http://127.0.0.1:8787/version`
+- Info: `http://127.0.0.1:8787/info`
+- Mobile web: `http://127.0.0.1:8787/mobile`
 - MCP: `http://127.0.0.1:8787/mcp`
-- С телефона в одной сети: `http://<IP_ПК>:8787/mobile`
+- WebSocket: `ws://127.0.0.1:8787/ws`
 
-## Mobile / Android
+### Основные endpoints
 
-### Мобильная web-страница
+**Системные**
+- `GET /health` — состояние сервера
+- `GET /version` — версия
+- `GET /info` — сводная информация о конфигурации/режиме
 
-CorePair отдаёт встроенную mobile-страницу (`/mobile`) с простым Liquid Glass UI. Она позволяет:
+**Auth** (`/api/v1/auth/*`)
+- `POST /register` — регистрация
+- `POST /login` — вход
+- `POST /logout` — выход
+- `POST /refresh` — обновление токена
+- `GET /me` — текущий пользователь
+- `GET /config` — auth-конфигурация для клиентов
 
-- проверить здоровье сервера;
-- зарегистрироваться / войти;
-- создать pair-code;
-- посмотреть список агентов;
-- вызвать базовые MCP-инструменты.
+**Pairing / Agents** (`/api/v1/*`)
+- `POST /pair/device-code` — создать код привязки
+- `POST /pair/confirm` — подтвердить код
+- `GET /pair/poll` — проверить статус pairing (где поддерживается текущей сборкой)
+- `GET /agents` — список агентов
+- `GET /agents/:id` / `DELETE /agents/:id` — получить/отозвать агента (если маршрут подключён в текущей сборке)
+- `POST /agents/:id/heartbeat` — heartbeat агента
 
-### Android companion (skeleton)
+**MCP / Realtime**
+- `POST /mcp` — JSON-RPC (`initialize`, `ping`, `tools/list`, `tools/call`)
+- `GET /ws` — WebSocket stub/канал событий
 
-В каталоге `android/` лежит отдельный Android-проект (Kotlin + Jetpack Compose, Material 3).
+> Точный набор доступных маршрутов и поведение смотрите в исходниках `corepair-server/src/routes/` и в [`docs/COREPAIR.md`](docs/COREPAIR.md).
 
-Возможности skeleton:
+### Переменные окружения CorePair
 
-- настройка URL CorePair server;
-- проверка auth-конфига;
-- вход / регистрация;
-- просмотр агентов;
+| Переменная | Назначение | По умолчанию |
+|---|---|---|
+| `COREPAIR_PORT` | Порт HTTP-сервера | `8787` |
+| `RUST_LOG` | Уровень логов (`info`, `debug`, `corepair_server=debug`) | `info` |
+| `SUPABASE_URL` | URL проекта Supabase (`https://xxxx.supabase.co`) | пусто |
+| `SUPABASE_ANON_KEY` | Публичный `anon` key проекта | пусто |
+| `COREPAIR_CORS_ORIGINS` | Разрешённые CORS origins (через запятую) | зависит от конфигурации сервера |
+
+Если `SUPABASE_URL` и `SUPABASE_ANON_KEY` заданы, CorePair работает в режиме `supabase`. Иначе используется локальный in-memory режим.
+
+---
+
+## Supabase
+
+Supabase используется как опциональный слой аккаунтов для CorePair (через GoTrue). Это позволяет подключать реальную регистрацию/вход без превращения CoreIDE в облачную IDE.
+
+### Быстрая настройка
+
+1. Создайте проект в Supabase.
+2. Откройте **Project Settings → API** и скопируйте **Project URL** и **anon public key**.
+3. В **Authentication → Providers** включите Email provider.
+4. Для быстрого локального теста можно отключить обязательное подтверждение email (или настроить почту корректно).
+5. Запустите CorePair с переменными окружения.
+
+PowerShell:
+
+```powershell
+$env:SUPABASE_URL="https://YOUR_PROJECT.supabase.co"
+$env:SUPABASE_ANON_KEY="YOUR_ANON_KEY"
+$env:COREPAIR_PORT="8787"
+$env:RUST_LOG="info"
+cd corepair-server
+cargo run
+```
+
+Bash:
+
+```bash
+export SUPABASE_URL="https://YOUR_PROJECT.supabase.co"
+export SUPABASE_ANON_KEY="YOUR_ANON_KEY"
+export COREPAIR_PORT="8787"
+export RUST_LOG="info"
+cd corepair-server
+cargo run
+```
+
+После запуска откройте `http://127.0.0.1:8787/mobile` и проверьте регистрацию/вход.
+
+**Важно по безопасности:**
+- в клиентских приложениях и CorePair используется только `anon` key;
+- **не** используйте `service_role` key в mobile/web/desktop-клиентах;
+- для production-сценариев закладывайте политику доступа, отзыв устройств и аудит.
+
+---
+
+## Android и Mobile Web
+
+### Mobile Web (`/mobile`)
+
+CorePair отдаёт встроенную мобильную панель, которая работает прямо из браузера.
+
+Что умеет текущая панель:
+- проверять `/health` и `/version`;
+- настраивать URL сервера (для доступных CORS-сценариев);
+- выполнять register/login/logout;
+- создавать pair-code и подтверждать pairing;
+- показывать список агентов;
+- вызывать MCP tools (`tools/list`, `tools/call`).
+
+Открыть локально: `http://127.0.0.1:8787/mobile`  
+Открыть с телефона в той же сети: `http://<IP_ВАШЕГО_ПК>:8787/mobile`
+
+### Android Companion (`android/`)
+
+В репозитории есть нативный Android-companion (Kotlin + Jetpack Compose, Material 3).
+
+Текущие возможности skeleton/companion:
+- сохранение адреса CorePair server;
+- проверка конфигурации/auth;
+- регистрация и вход;
+- просмотр профиля и logout;
 - создание pair-code;
-- локальное сохранение настроек (DataStore).
+- список агентов и базовая диагностика статуса.
 
-Запуск в Android Studio:
+Запуск:
 
-1. Откройте папку `android/`.
+1. Откройте папку `android/` в Android Studio.
 2. Выполните Gradle Sync.
 3. Запустите конфигурацию `app` на эмуляторе или устройстве.
 
-Для эмулятора обычно используется адрес `http://10.0.2.2:8787` (если CorePair server запущен на хост-машине).
+Для эмулятора Android обычно используйте адрес `http://10.0.2.2:8787`, если CorePair запущен на том же ПК.
 
-Сборка debug APK (если установлен Gradle):
+Сборка debug APK (если Gradle установлен в системе):
 
 ```bash
 cd android
 gradle assembleDebug
 ```
 
-## Переменные окружения (Supabase / CorePair)
+---
 
-CorePair server поддерживает два режима авторизации:
+## Релизы
 
-- `local` (по умолчанию) — in-memory заглушка без постоянного хранилища;
-- `supabase` — проксирование auth-запросов в Supabase GoTrue.
+Релизный контур уже настроен в GitHub Actions:
 
-| Переменная | Назначение | Обязательно |
-|---|---|---|
-| `SUPABASE_URL` | URL проекта Supabase, например `https://xxxx.supabase.co` | Для режима `supabase` |
-| `SUPABASE_ANON_KEY` | Публичный `anon` key проекта | Для режима `supabase` |
-| `COREPAIR_PORT` | Порт HTTP-сервера (по умолчанию `8787`) | Нет |
-| `RUST_LOG` | Уровень логов (`info`, `debug`, `corepair_server=debug`) | Нет |
+- **`release.yml`** — сборка релизных артефактов (Windows/Linux) и публикация GitHub Release при push тега `v*`.
+- **`android.yml`** — сборка Android debug APK (CI артефакт).
+- **`pages.yml`** — публикация содержимого `docs/` в GitHub Pages.
 
-Если заданы `SUPABASE_URL` и `SUPABASE_ANON_KEY`, сервер запускается в режиме `supabase`. Иначе используется `local`.
+### Как собрать релизные бинарники локально
 
-Пример (PowerShell):
+```bash
+# Desktop (текущая платформа)
+cargo build --release
 
-```powershell
-$env:SUPABASE_URL="https://YOUR_PROJECT.supabase.co"
-$env:SUPABASE_ANON_KEY="YOUR_ANON_KEY"
-$env:COREPAIR_PORT="8787"
+# CorePair server
 cd corepair-server
-cargo run
+cargo build --release
 ```
 
-### Что настроить в Supabase
+### Как публиковать релиз через GitHub
 
-1. Создайте проект Supabase.
-2. Скопируйте Project URL и `anon` key из Project Settings -> API.
-3. Включите Email provider (Authentication -> Providers -> Email).
-4. Для быстрого локального теста отключите подтверждение email (или подтверждайте вручную).
-5. Запустите `corepair-server` с переменными окружения и откройте `/mobile`.
+1. Обновите версию и изменения.
+2. Создайте тег вида `v0.1.0`.
+3. Запушьте тег в репозиторий — workflow соберёт артефакты и создаст release.
 
-> Используйте только `anon` key. Не используйте `service_role` key в клиенте или в этом сервере.
+Готовые сборки (когда опубликованы) смотрите в разделе **Releases** репозитория GitHub.
+
+---
+
+## Roadmap
+
+- [ ] **Desktop MVP до стабильного ежедневного использования** — надёжный цикл «открыть проект → редактировать → сохранить → запустить задачу».
+- [ ] **Workspace и навигация** — быстрый поиск по файлам/символам, устойчивое дерево проекта, quality-of-life для больших папок.
+- [ ] **Языковой контур (LSP)** — диагностика, hover, completion, rename, go-to-definition.
+- [ ] **CorePair v1** — персистентность, реальные сессии/устройства, аудит, политика доступа.
+- [ ] **Надёжный pairing** — подтверждение устройств, сроки действия кодов, отзыв доступа, статусы онлайн/офлайн.
+- [ ] **Интеграция агентов/MCP** — прозрачный запуск инструментов, логи, ограничения и безопасное исполнение.
+- [ ] **Android companion v1** — доведение UX до production-уровня, push/уведомления, глубокие сценарии управления.
+- [ ] **Релизная дисциплина** — подписанные сборки, автотесты, стабильные каналы поставки.
+
+Детальный план и продуктовые решения: [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) и [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## Документация
+
+- [Product Spec](docs/PRODUCT_SPEC.md) — видение, аудитория, MVP и границы продукта
+- [Architecture](docs/ARCHITECTURE.md) — техническая архитектура и контуры системы
+- [CorePair](docs/COREPAIR.md) — сервер, auth, pairing, MCP, mobile web
+- [Brand](docs/BRAND.md) — позиционирование и тон
+- [UI Layout](docs/UI_LAYOUT.md) — структура интерфейса
+- [Editor UX](docs/EDITOR_UX.md) — поведение редактора
+- [Design System](docs/DESIGN_SYSTEM.md) — визуальные токены и принципы
+- [Team Notes](docs/TEAM_NOTES.md) — оперативные заметки команды/агентов
+
+---
 
 ## Структура репозитория
 
 ```text
 .
 ├── assets/              # Иконки и статические ресурсы
-├── src/                 # Код desktop-приложения CoreIDE (Rust)
-├── corepair-server/     # Сервер CorePair (Rust, axum)
-├── android/             # Android companion-приложение (Kotlin, Compose)
-├── docs/                # Спецификация, архитектура, дизайн и мокапы
-├── crates/              # Дополнительные crate'ы / задел под модули
-├── Cargo.toml           # Манифест desktop-приложения
-└── LICENSE              # Лицензия Apache-2.0
+├── src/                 # Desktop-приложение CoreIDE (Rust, eframe/egui)
+├── crates/              # Дополнительные crate'ы workspace
+├── corepair-server/     # Сервер CorePair (Rust, axum) + mobile web
+├── android/             # Android companion (Kotlin, Jetpack Compose)
+├── docs/                # Документация, сайт/mockup, заметки команды
+├── .github/workflows/   # CI: release, Android, GitHub Pages
+├── Cargo.toml           # Workspace/desktop manifest
+└── LICENSE              # Apache-2.0
 ```
 
-## Roadmap
-
-- [ ] **MVP редактора** — стабильный цикл «открыть проект -> редактировать -> сохранить -> запустить задачу».
-- [ ] **Поиск и навигация** — быстрый переход по файлам, поиск по проекту, улучшение командного workflow.
-- [ ] **Языковые возможности** — интеграция LSP (диагностика, переходы, rename, completion).
-- [ ] **CorePair v1** — реальная аутентификация, постоянное хранилище, политика доступа, аудит.
-- [ ] **Надёжный pairing** — подтверждение устройств, управление сессиями, revoke.
-- [ ] **Mobile / Android** — полноценный companion-сценарий для статуса, уведомлений и быстрых действий.
-- [ ] **Интеграция агентов** — безопасный мост между CoreIDE, MCP и внешними инструментами.
-
-Подробный план: [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md).
-
-## Документация
-
-- [Brand](docs/BRAND.md)
-- [Product Spec](docs/PRODUCT_SPEC.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [UI Layout](docs/UI_LAYOUT.md)
-- [Editor UX](docs/EDITOR_UX.md)
-- [Design System](docs/DESIGN_SYSTEM.md)
-- [CorePair](docs/COREPAIR.md)
+---
 
 ## Платформы
 
-- **Windows** — основной desktop-таргет.
-- **Linux** — desktop-таргет.
-- **Android** — companion (skeleton) + mobile web.
+- **Windows** — основной desktop-target
+- **Linux** — desktop-target
+- **Android** — companion-приложение (skeleton) + доступ через mobile web
+
+---
 
 ## Лицензия
 

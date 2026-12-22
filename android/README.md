@@ -1,16 +1,16 @@
-# CorePair Android (Companion)
+﻿# CorePair Android (Companion)
 
 Android companion app for CorePair (Kotlin + Jetpack Compose, Material 3).
 
-The app is a lightweight control surface for pairing and monitoring a desktop CorePair agent from a phone.
+The app is a lightweight control surface for connecting to a CorePair server, checking auth mode, creating/polling pairing codes, and monitoring paired desktop agents.
 
 ## Features
 
-- **Connect**: configure CorePair server URL, check `/api/v1/auth/config`, detect auth mode (Supabase or local).
-- **Account**: register/login (email + password), load profile, logout, local session persistence.
-- **Pairing**: generate a device pairing code (`/api/v1/pair/device-code`) and copy it for the desktop agent flow.
-- **Agents**: list paired agents (`/api/v1/agents`) with status/platform metadata.
-- **Status**: runtime diagnostics (current status, last error, server/session summary).
+- **Connect**: configure CorePair server URL, check `/health` and `/api/v1/auth/config`, detect auth mode (Supabase or local).
+- **Account**: register/login (email + password), load profile, logout, local session persistence (DataStore).
+- **Pairing**: create a device pairing code (`/api/v1/pair/device-code`), copy user code, poll pairing status (`/api/v1/pair/poll`) with lightweight auto-check while pending.
+- **Agents**: list paired agents (`/api/v1/agents`) with status/platform/version metadata.
+- **Status**: runtime diagnostics (current status, last error, server/session summary, health info).
 
 UI style: Material 3 dark theme with a "liquid glass" look (translucent panels, gradient background, accent status pill).
 
@@ -56,7 +56,19 @@ Server auth mode depends on server env:
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 
-If Supabase is not configured, CorePair server can use local in-memory auth (dev fallback). Check the Connect screen to see the active mode.
+If Supabase is not configured, CorePair server can use local in-memory auth (dev fallback). Check the Connect screen to see the active mode and health status.
+
+## CorePair API used by the app
+
+- `GET /health`
+- `GET /api/v1/auth/config`
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `POST /api/v1/auth/logout`
+- `GET /api/v1/agents`
+- `POST /api/v1/pair/device-code`
+- `POST /api/v1/pair/poll`
 
 ## Build debug APK
 
@@ -80,6 +92,6 @@ APK output:
 
 ## Notes / next steps
 
-- This is a skeleton companion app (not production-hardened).
+- This is a companion app (MVP-level), not production-hardened.
 - Recommended next steps: refresh-token flow, secure token storage, deep links, better error mapping, push/status updates, and automated UI tests.
 - GitHub Actions workflow `.github/workflows/android.yml` (if present in the repo) can build debug APK as a best-effort CI check.

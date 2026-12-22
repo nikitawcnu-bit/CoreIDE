@@ -207,6 +207,11 @@ impl AppState {
         let mut state = self.inner.write().await;
         cleanup_expired_codes(&mut state);
 
+        let device_name = normalize_device_name(&device_name);
+        let platform = normalize_platform(&platform);
+        let client_version = clean_opt(client_version, 64);
+        let capabilities = clean_caps(capabilities, 32, 64);
+
         let device_code = format!("dc_{}", Uuid::new_v4().simple());
         let user_code = generate_user_code(&state);
         let user_code_key = normalize_user_code(&user_code);
@@ -410,19 +415,13 @@ impl AppState {
         let now = Utc::now();
         record.device.last_seen_at = now;
         record.device.last_heartbeat_at = Some(now);
-        record.device.status = sanitize_status(status.as_deref()).unwrap_or_else(|| "online".to_string());
-        if let Some(version) = client_version.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        record.device.status =
+            sanitize_status(status.as_deref()).unwrap_or_else(|| "online".to_string());
+        if let Some(version) = clean_opt(client_version, 64) {
             record.device.client_version = Some(version);
         }
-        if let Some(caps) = capabilities {
-            let cleaned: Vec<String> = caps
-                .into_iter()
-                .map(|c| c.trim().to_string())
-                .filter(|c| !c.is_empty())
-                .collect();
-            if !cleaned.is_empty() {
-                record.device.capabilities = Some(cleaned);
-            }
+        if let Some(caps) = clean_caps(capabilities, 32, 64) {
+            record.device.capabilities = Some(caps);
         }
 
         Ok(record.device.clone())
@@ -477,12 +476,71 @@ fn normalize_user_code(code: &str) -> String {
     code.trim().to_uppercase()
 }
 
+fn normalize_device_name(name: &str) -> String {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return "CorePair Device".to_string();
+    }
+    truncate_chars(trimmed, 80)
+}
+
+fn normalize_platform(platform: &str) -> String {
+    let trimmed = platform.trim().to_lowercase();
+    if trimmed.is_empty() {
+        return "unknown".to_string();
+    }
+    let cleaned: String = trimmed
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        .collect();
+    let cleaned = if cleaned.is_empty() {
+        "unknown".to_string()
+    } else {
+        cleaned
+    };
+    truncate_chars(&cleaned, 40)
+}
+
+fn clean_opt(value: Option<String>, max_chars: usize) -> Option<String> {
+    let cleaned = value?.trim().to_string();
+    if cleaned.is_empty() {
+        return None;
+    }
+    Some(truncate_chars(&cleaned, max_chars))
+}
+
+fn clean_caps(value: Option<Vec<String>>, max_items: usize, max_chars: usize) -> Option<Vec<String>> {
+    let items = value?;
+    let mut out: Vec<String> = Vec::new();
+    for item in items {
+        let trimmed = item.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        out.push(truncate_chars(trimmed, max_chars));
+        if out.len() >= max_items {
+            break;
+        }
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+fn truncate_chars(value: &str, max_chars: usize) -> String {
+    if value.chars().count() <= max_chars {
+        return value.to_string();
+    }
+    value.chars().take(max_chars).collect()
+}
+
 fn sanitize_status(status: Option<&str>) -> Option<String> {
     let raw = status?.trim().to_lowercase();
     if raw.is_empty() {
         return None;
     }
-    let allowed = matches!(raw.as_str(), "online" | "offline" | "paired" | "busy" | "idle");
+    let allowed = matches!(
+        raw.as_str(),
+        "online" | "offline" | "paired" | "busy" | "idle"
+    );
     if allowed {
         Some(raw)
     } else {

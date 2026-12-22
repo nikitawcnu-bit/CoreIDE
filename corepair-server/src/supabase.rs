@@ -82,10 +82,11 @@ impl SupabaseAuthError {
 
 impl SupabaseClient {
     pub fn new(config: SupabaseConfig) -> Self {
-        Self {
-            config,
-            http: Client::new(),
-        }
+        let http = Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .unwrap_or_else(|_| Client::new());
+        Self { config, http }
     }
 
     fn auth_url(&self, path: &str) -> String {

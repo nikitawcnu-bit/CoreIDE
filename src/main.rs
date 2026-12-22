@@ -155,8 +155,10 @@ impl EditorTab {
         }
     }
 
-    fn line_count(&self) -> usize { self.content.lines().count().max(1) }
-    fn char_count(&self) -> usize { self.content.chars().count() }
+    fn line_count(&self) -> usize { count_lines(&self.content) }
+    fn display_name(&self) -> String {
+        if self.dirty { format!("* {}", self.title) } else { self.title.clone() }
+    }
     fn bump_revision(&mut self) { self.revision = self.revision.wrapping_add(1); }
 }
 
@@ -176,11 +178,13 @@ struct CommandAction {
 fn command_actions() -> &'static [CommandAction] {
     &[
         CommandAction { id: "open", label: "Open file", detail: "Pick a file from disk" },
+        CommandAction { id: "open_folder", label: "Open folder", detail: "Set explorer root folder" },
         CommandAction { id: "save", label: "Save file", detail: "Save active tab" },
         CommandAction { id: "save_as", label: "Save as", detail: "Save active tab to a new path" },
         CommandAction { id: "new", label: "New tab", detail: "Create a new untitled tab" },
         CommandAction { id: "close_tab", label: "Close tab", detail: "Close active tab" },
         CommandAction { id: "next_tab", label: "Next tab", detail: "Switch to next tab" },
+        CommandAction { id: "prev_tab", label: "Previous tab", detail: "Switch to previous tab" },
         CommandAction { id: "find", label: "Find in file", detail: "Open find bar" },
         CommandAction { id: "toggle_sidebar", label: "Toggle sidebar", detail: "Show/hide sidebar" },
         CommandAction { id: "toggle_panel", label: "Toggle bottom panel", detail: "Show/hide bottom panel" },
@@ -224,6 +228,7 @@ struct CoreIdeApp {
     find_match_index: usize,
     find_matches: Vec<usize>,
     find_jump: Option<usize>,
+    find_focus_next: bool,
     action_log: Vec<String>,
 }
 
@@ -262,6 +267,7 @@ impl CoreIdeApp {
             find_match_index: 0,
             find_matches: Vec::new(),
             find_jump: None,
+            find_focus_next: false,
             action_log: Vec::new(),
         };
         app.log(settings_msg);
@@ -354,6 +360,8 @@ impl CoreIdeApp {
     fn open_path(&mut self, path: PathBuf) {
         if let Some((idx, _)) = self.tabs.iter().enumerate().find(|(_, t)| t.path.as_ref() == Some(&path)) {
             self.active_tab = idx;
+            self.invalidate_find();
+            if self.find_open { self.recompute_find_matches(); }
             self.log(format!("Already open: {}", path.display()));
             return;
         }
@@ -362,6 +370,8 @@ impl CoreIdeApp {
                 self.push_recent_file(&path);
                 self.tabs.push(tab);
                 self.active_tab = self.tabs.len() - 1;
+                self.invalidate_find();
+                if self.find_open { self.recompute_find_matches(); }
                 self.log(format!("Opened: {}", path.display()));
             }
             Err(e) => self.log(format!("Open error: {e}")),
@@ -429,6 +439,8 @@ impl CoreIdeApp {
         } else if self.active_tab > idx {
             self.active_tab -= 1;
         }
+        self.invalidate_find();
+        if self.find_open { self.recompute_find_matches(); }
         self.log(format!("Closed tab: {title}"));
     }
 
@@ -440,12 +452,16 @@ impl CoreIdeApp {
     fn next_tab(&mut self) {
         if !self.tabs.is_empty() {
             self.active_tab = (self.active_tab + 1) % self.tabs.len();
+            self.invalidate_find();
+            if self.find_open { self.recompute_find_matches(); }
         }
     }
 
     fn prev_tab(&mut self) {
         if !self.tabs.is_empty() {
             self.active_tab = if self.active_tab == 0 { self.tabs.len() - 1 } else { self.active_tab - 1 };
+            self.invalidate_find();
+            if self.find_open { self.recompute_find_matches(); }
         }
     }
 
@@ -474,7 +490,7 @@ impl CoreIdeApp {
         let lower = cmd.to_lowercase();
         match lower.as_str() {
             "help" | "?" => {
-                self.log("Commands: open, save, save as, new, close, find, settings, account, explorer, theme dark/light, font +/-, wrap, sidebar, panel, sync, clear recent");
+                self.log("Commands: open, open folder, save, save as, new, close, next, prev, find, settings, account, explorer, theme dark/light, font +/-, wrap, sidebar, panel, sync, clear recent");
             }
             "settings" => { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; self.log("Settings opened"); }
             "account" => { self.sidebar_tab = SidebarTab::Account; self.settings.show_sidebar = true; self.log("Account opened"); }
@@ -485,7 +501,9 @@ impl CoreIdeApp {
             "save" => self.save_active(),
             "save as" | "saveas" => self.save_active_as(),
             "close" | "close tab" => self.close_active_tab(),
-            "find" => { self.find_open = true; self.log("Find bar opened"); }
+            "next" | "next tab" => self.next_tab(),
+            "prev" | "previous" | "prev tab" => self.prev_tab(),
+            "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); self.log("Find bar opened"); }
             "theme dark" | "dark" => { self.settings.dark_mode = true; self.refresh_theme(); self.mark_settings_dirty(); self.log("Theme: dark"); }
             "theme light" | "light" => { self.settings.dark_mode = false; self.refresh_theme(); self.mark_settings_dirty(); self.log("Theme: light"); }
             "theme" | "toggle theme" => self.toggle_theme(),
@@ -512,12 +530,14 @@ impl CoreIdeApp {
     fn run_action(&mut self, action_id: &str) {
         match action_id {
             "open" => self.open_file_dialog(),
+            "open_folder" => self.open_folder_dialog(),
             "save" => self.save_active(),
             "save_as" => self.save_active_as(),
             "new" => self.new_tab(),
             "close_tab" => self.close_active_tab(),
             "next_tab" => self.next_tab(),
-            "find" => { self.find_open = true; self.recompute_find_matches(); }
+            "prev_tab" => self.prev_tab(),
+            "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
             "toggle_sidebar" => { self.settings.show_sidebar = !self.settings.show_sidebar; self.mark_settings_dirty(); self.log(format!("Sidebar: {}", on_off(self.settings.show_sidebar))); }
             "toggle_panel" => { self.settings.show_bottom_panel = !self.settings.show_bottom_panel; self.mark_settings_dirty(); self.log(format!("Bottom panel: {}", on_off(self.settings.show_bottom_panel))); }
             "toggle_wrap" => { self.settings.word_wrap = !self.settings.word_wrap; self.mark_settings_dirty(); self.log(format!("Word wrap: {}", on_off(self.settings.word_wrap))); }
@@ -531,9 +551,13 @@ impl CoreIdeApp {
         }
     }
 
-    fn recompute_find_matches(&mut self) {
+    fn invalidate_find(&mut self) {
         self.find_matches.clear();
         self.find_match_index = 0;
+    }
+
+    fn recompute_find_matches(&mut self) {
+        self.invalidate_find();
         if self.find_query.is_empty() { return; }
         let Some(tab) = self.active_tab() else { return; };
         let hay = tab.content.to_lowercase();
@@ -545,6 +569,9 @@ impl CoreIdeApp {
             self.find_matches.push(abs);
             start = abs + needle.len().max(1);
             if self.find_matches.len() > 5000 { break; }
+        }
+        if self.find_match_index >= self.find_matches.len() {
+            self.find_match_index = 0;
         }
     }
 
@@ -607,13 +634,13 @@ impl eframe::App for CoreIdeApp {
         if ctrl_tab { self.next_tab(); }
         if ctrl_shift_tab { self.prev_tab(); }
         if ctrl_p { self.command_palette_open = !self.command_palette_open; self.command_palette_query.clear(); self.command_palette_selected = 0; }
-        if ctrl_f { self.find_open = true; self.recompute_find_matches(); }
+        if ctrl_f { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
         if ctrl_comma { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; }
         if escape { self.command_palette_open = false; self.find_open = false; }
 
         // Top bar
         egui::TopBottomPanel::top("top_bar")
-            .frame(egui::Frame::new().fill(t.surface_container_low).inner_margin(egui::Margin::symmetric(14, 10)).stroke(Stroke::new(1.0, t.outline_variant)))
+            .frame(egui::Frame::new().fill(t.surface_container_low).inner_margin(egui::Margin::symmetric(14, 10)).stroke(Stroke::new(1.0_f32, t.outline_variant)))
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("CoreIDE").size(22.0).strong().color(t.primary));
@@ -651,28 +678,33 @@ impl eframe::App for CoreIdeApp {
 
         // Status bar
         egui::TopBottomPanel::bottom("status_bar")
-            .frame(egui::Frame::new().fill(t.surface_container).inner_margin(egui::Margin::symmetric(14, 6)).stroke(Stroke::new(1.0, t.outline_variant)))
+            .frame(egui::Frame::new().fill(t.surface_container).inner_margin(egui::Margin::symmetric(14, 6)).stroke(Stroke::new(1.0_f32, t.outline_variant)))
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let dirty = self.active_tab().map(|tab| tab.dirty).unwrap_or(false);
+                    let (line_count, cursor_line, cursor_col, lang, tab_name) = if let Some(tab) = self.active_tab() {
+                        (tab.line_count(), tab.cursor_line, tab.cursor_col, tab.language.clone(), tab.display_name())
+                    } else {
+                        (0, 1, 1, "Plain Text".to_string(), "No file".to_string())
+                    };
                     let status_color = if dirty { t.warn } else { t.on_surface_variant };
                     ui.label(RichText::new(&self.status).color(status_color).small());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(RichText::new("CoreIDE 0.1.0").small().color(t.on_surface_variant));
-                        if let Some(tab) = self.active_tab() {
-                            ui.separator();
-                            ui.label(RichText::new("UTF-8").small().color(t.on_surface_variant));
-                            ui.separator();
-                            ui.label(RichText::new(format!("Tab: {}", self.settings.tab_size)).small().color(t.on_surface_variant));
-                            ui.separator();
-                            ui.label(RichText::new(format!("Lines: {}", tab.line_count())).small().color(t.on_surface_variant));
-                            ui.separator();
-                            ui.label(RichText::new(format!("Ln {}, Col {}", tab.cursor_line, tab.cursor_col)).small().color(t.primary));
-                            ui.separator();
-                            ui.label(RichText::new(if tab.dirty { "Unsaved" } else { "Saved" }).small().color(if tab.dirty { t.warn } else { t.ok }));
-                            ui.separator();
-                            ui.label(RichText::new(&tab.language).small().color(t.secondary));
-                        }
+                        ui.separator();
+                        ui.label(RichText::new("UTF-8").small().color(t.on_surface_variant));
+                        ui.separator();
+                        ui.label(RichText::new(format!("Spaces: {}", self.settings.tab_size)).small().color(t.on_surface_variant));
+                        ui.separator();
+                        ui.label(RichText::new(format!("Lines: {}", line_count)).small().color(t.on_surface_variant));
+                        ui.separator();
+                        ui.label(RichText::new(format!("Ln {}, Col {}", cursor_line, cursor_col)).small().color(t.primary));
+                        ui.separator();
+                        ui.label(RichText::new(if dirty { "Unsaved" } else { "Saved" }).small().color(if dirty { t.warn } else { t.ok }));
+                        ui.separator();
+                        ui.label(RichText::new(lang).small().color(t.secondary));
+                        ui.separator();
+                        ui.label(RichText::new(tab_name).small().color(t.on_surface));
                     });
                 });
             });
@@ -682,7 +714,7 @@ impl eframe::App for CoreIdeApp {
             egui::TopBottomPanel::bottom("bottom_panel")
                 .resizable(true)
                 .default_height(190.0)
-                .frame(egui::Frame::new().fill(t.surface_container_low).inner_margin(10.0).stroke(Stroke::new(1.0, t.outline_variant)))
+                .frame(egui::Frame::new().fill(t.surface_container_low).inner_margin(10.0).stroke(Stroke::new(1.0_f32, t.outline_variant)))
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.bottom_tab, BottomTab::Terminal, "Terminal");
@@ -741,7 +773,7 @@ impl eframe::App for CoreIdeApp {
             egui::SidePanel::left("sidebar")
                 .resizable(true)
                 .default_width(300.0)
-                .frame(egui::Frame::new().fill(t.surface).inner_margin(12.0).stroke(Stroke::new(1.0, t.outline_variant)))
+                .frame(egui::Frame::new().fill(t.surface).inner_margin(12.0).stroke(Stroke::new(1.0_f32, t.outline_variant)))
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Explorer, "Explorer");
@@ -787,7 +819,7 @@ impl eframe::App for CoreIdeApp {
                     let Some(tab) = self.tabs.get_mut(active) else { return; };
                     egui::Frame::new()
                         .fill(tclone.surface_container)
-                        .stroke(Stroke::new(1.0, tclone.outline_variant))
+                        .stroke(Stroke::new(1.0_f32, tclone.outline_variant))
                         .corner_radius(egui::CornerRadius::same(12))
                         .inner_margin(egui::Margin::symmetric(10, 8))
                         .show(ui, |ui| {
@@ -810,7 +842,7 @@ impl eframe::App for CoreIdeApp {
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     ui.label(RichText::new(format!("Spaces: {tab_size}")).small().color(tclone.on_surface_variant));
                                     ui.separator();
-                                    ui.label(RichText::new(format!("Chars: {}", tab.char_count())).small().color(tclone.on_surface_variant));
+                                    ui.label(RichText::new(format!("Bytes: {}", tab.content.len())).small().color(tclone.on_surface_variant));
                                 });
                             });
                         });
@@ -821,19 +853,35 @@ impl eframe::App for CoreIdeApp {
                     ui.add_space(6.0);
                     egui::Frame::new()
                         .fill(tclone.surface_container_high)
-                        .stroke(Stroke::new(1.0, tclone.outline_variant))
+                        .stroke(Stroke::new(1.0_f32, tclone.outline_variant))
                         .corner_radius(egui::CornerRadius::same(10))
                         .inner_margin(egui::Margin::symmetric(10, 8))
                         .show(ui, |ui| {
                             ui.horizontal_wrapped(|ui| {
                                 ui.label(RichText::new("Find").small().color(tclone.on_surface_variant));
-                                let resp = ui.add(egui::TextEdit::singleline(&mut self.find_query).desired_width(220.0).hint_text("Search in file"));
+                                let resp = ui.add(egui::TextEdit::singleline(&mut self.find_query).desired_width(240.0).hint_text("Search in file (Enter = next)"));
+                                if self.find_focus_next {
+                                    resp.request_focus();
+                                    self.find_focus_next = false;
+                                }
                                 if resp.changed() { find_query_changed = true; }
+                                let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                let shift = ui.input(|i| i.modifiers.shift);
+                                if enter {
+                                    if shift { find_prev_clicked = true; } else { find_next_clicked = true; }
+                                    resp.request_focus();
+                                }
                                 if ui.small_button("Prev").clicked() { find_prev_clicked = true; }
                                 if ui.small_button("Next").clicked() { find_next_clicked = true; }
                                 if ui.small_button("Close").clicked() { find_close_clicked = true; }
                                 let count = self.find_matches.len();
-                                let label = if self.find_query.is_empty() { "Type to search".to_string() } else if count == 0 { "No matches".to_string() } else { format!("{}/{} matches", (self.find_match_index + 1).min(count), count) };
+                                let label = if self.find_query.is_empty() {
+                                    "Type to search".to_string()
+                                } else if count == 0 {
+                                    "No matches".to_string()
+                                } else {
+                                    format!("{}/{} matches", (self.find_match_index + 1).min(count), count)
+                                };
                                 ui.label(RichText::new(label).small().color(if count == 0 && !self.find_query.is_empty() { tclone.warn } else { tclone.on_surface_variant }));
                             });
                         });
@@ -844,10 +892,6 @@ impl eframe::App for CoreIdeApp {
                     self.recompute_find_matches();
                     if !self.find_matches.is_empty() {
                         self.find_match_index = 0;
-                        let byte_idx = self.find_matches[0];
-                        if let Some(tab) = self.tabs.get(active) {
-                            self.find_jump = Some(byte_to_char_index(&tab.content, byte_idx));
-                        }
                     }
                 }
                 if find_prev_clicked { self.jump_find(false); }
@@ -871,11 +915,11 @@ impl eframe::App for CoreIdeApp {
                 let Some(tab) = self.tabs.get_mut(active) else { return; };
 
                 editor_frame.show(ui, |ui| {
-                    let large_file = tab.content.len() > MAX_HIGHLIGHT_BYTES
-                        || (tab.content.as_bytes().iter().filter(|&&b| b == b'\n').count() + 1) > MAX_HIGHLIGHT_LINES;
+                    let line_count = tab.line_count();
+                    let large_file = tab.content.len() > MAX_HIGHLIGHT_BYTES || line_count > MAX_HIGHLIGHT_LINES;
                     if large_file {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new("Large file mode: syntax highlight is simplified for performance.").small().color(tclone.warn));
+                            ui.label(RichText::new("Large file mode: syntax highlight simplified for performance.").small().color(tclone.warn));
                         });
                         ui.add_space(4.0);
                     }
@@ -883,22 +927,20 @@ impl eframe::App for CoreIdeApp {
                     egui::ScrollArea::both().auto_shrink([false; 2]).show(ui, |ui| {
                         ui.horizontal_top(|ui| {
                             if line_numbers {
-                                let line_count = tab.line_count();
                                 let font_bits = font_size.to_bits();
                                 if tab.line_cache.line_count != line_count || tab.line_cache.font_size_bits != font_bits {
-                                    let mut nums = String::with_capacity(line_count * 5);
-                                    let mut i = 1usize;
-                                    while i <= line_count {
+                                    let mut nums = String::with_capacity(line_count.saturating_mul(5));
+                                    for i in 1..=line_count {
                                         use std::fmt::Write as _;
-                                        let _ = write!(&mut nums, "{i}\n");
-                                        i += 1;
+                                        let _ = writeln!(&mut nums, "{i}");
                                     }
                                     tab.line_cache = LineNumberCache { line_count, font_size_bits: font_bits, text: nums };
                                 }
+                                let gutter_width = ((line_count.to_string().len().max(3) as f32) * font_size * 0.62 + 14.0).clamp(44.0, 90.0);
                                 ui.add(
                                     egui::TextEdit::multiline(&mut tab.line_cache.text)
                                         .font(FontId::monospace(font_size))
-                                        .desired_width(52.0)
+                                        .desired_width(gutter_width)
                                         .interactive(false)
                                         .frame(false)
                                         .text_color(tclone.on_surface_variant),
@@ -990,7 +1032,6 @@ impl eframe::App for CoreIdeApp {
                                     let cc = egui::text::CCursor::new(char_idx.min(tab.content.chars().count()));
                                     state.cursor.set_char_range(Some(egui::text::CCursorRange::one(cc)));
                                     state.store(ui.ctx(), output.response.id);
-                                    ui.ctx().memory_mut(|m| m.request_focus(output.response.id));
                                 }
                             }
 
@@ -1032,7 +1073,7 @@ impl CoreIdeApp {
 
                 let frame = egui::Frame::new()
                     .fill(if active { t.primary_container } else { t.surface_container_high })
-                    .stroke(Stroke::new(1.0, if active { t.primary } else { t.outline_variant }))
+                    .stroke(Stroke::new(1.0_f32, if active { t.primary } else { t.outline_variant }))
                     .corner_radius(egui::CornerRadius::same(14))
                     .inner_margin(egui::Margin::symmetric(10, 6));
 
@@ -1055,13 +1096,19 @@ impl CoreIdeApp {
                 ui.add_space(4.0);
             }
 
-            if let Some(i) = to_activate { self.active_tab = i; }
+            if let Some(i) = to_activate {
+                if self.active_tab != i {
+                    self.active_tab = i;
+                    self.invalidate_find();
+                    if self.find_open { self.recompute_find_matches(); }
+                }
+            }
             if let Some(i) = to_close { self.close_tab(i); }
 
             // quick new tab button
             let plus = egui::Button::new(RichText::new("+").color(t.primary))
                 .fill(t.surface_container_high)
-                .stroke(Stroke::new(1.0, t.outline_variant))
+                .stroke(Stroke::new(1.0_f32, t.outline_variant))
                 .corner_radius(egui::CornerRadius::same(12));
             if ui.add(plus).on_hover_text("New tab (Ctrl+N)").clicked() { self.new_tab(); }
         });
@@ -1104,10 +1151,17 @@ impl CoreIdeApp {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if ui.small_button("Up").clicked() {
-                if let Some(parent) = self.explorer_dir.parent() { self.explorer_dir = parent.to_path_buf(); self.refresh_explorer(true); }
+                if let Some(parent) = self.explorer_dir.parent() {
+                    self.explorer_dir = parent.to_path_buf();
+                    self.refresh_explorer(true);
+                }
             }
             if ui.small_button("Open folder...").clicked() {
-                if let Some(folder) = rfd::FileDialog::new().pick_folder() { self.explorer_dir = folder; self.refresh_explorer(true); }
+                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                    self.explorer_dir = folder;
+                    self.refresh_explorer(true);
+                    self.log(format!("Folder: {}", self.explorer_dir.display()));
+                }
             }
             if ui.small_button("Open file...").clicked() { self.open_file_dialog(); }
         });
@@ -1118,6 +1172,9 @@ impl CoreIdeApp {
         let mut open_path: Option<PathBuf> = None;
         let mut nav_dir: Option<PathBuf> = None;
         egui::ScrollArea::vertical().max_height(300.0).auto_shrink([false; 2]).show(ui, |ui| {
+            if self.explorer_entries.is_empty() {
+                ui.label(RichText::new("No files to show").small().color(t.on_surface_variant));
+            }
             for entry in &self.explorer_entries {
                 let prefix = if entry.is_dir { "[D]" } else { "[F]" };
                 let label = format!("{prefix} {}", entry.name);
@@ -1172,7 +1229,7 @@ impl CoreIdeApp {
 
         egui::Frame::new()
             .fill(t.surface_container_low)
-            .stroke(Stroke::new(1.0, t.outline_variant))
+            .stroke(Stroke::new(1.0_f32, t.outline_variant))
             .corner_radius(egui::CornerRadius::same(14))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
@@ -1199,7 +1256,7 @@ impl CoreIdeApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(t.surface_container_low)
-            .stroke(Stroke::new(1.0, t.outline_variant))
+            .stroke(Stroke::new(1.0_f32, t.outline_variant))
             .corner_radius(egui::CornerRadius::same(14))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
@@ -1242,7 +1299,7 @@ impl CoreIdeApp {
 
         egui::Frame::new()
             .fill(t.surface_container_low)
-            .stroke(Stroke::new(1.0, t.outline_variant))
+            .stroke(Stroke::new(1.0_f32, t.outline_variant))
             .corner_radius(egui::CornerRadius::same(14))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
@@ -1313,48 +1370,51 @@ impl CoreIdeApp {
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_TOP, [0.0, 80.0])
-            .frame(egui::Frame::new().fill(t.surface_container_high).stroke(Stroke::new(1.0, t.outline)).corner_radius(egui::CornerRadius::same(14)).inner_margin(egui::Margin::same(12)))
+            .frame(egui::Frame::new().fill(t.surface_container_high).stroke(Stroke::new(1.0_f32, t.outline)).corner_radius(egui::CornerRadius::same(14)).inner_margin(egui::Margin::same(12)))
             .show(ctx, |ui| {
-                ui.set_min_width(520.0);
-                ui.label(RichText::new("Quick actions").small().color(t.on_surface_variant));
-                let resp = ui.add(egui::TextEdit::singleline(&mut self.command_palette_query).desired_width(f32::INFINITY).hint_text("Type action name (open, save, theme, find...)"));
+                ui.set_min_width(560.0);
+                ui.label(RichText::new("Quick actions and commands").small().color(t.on_surface_variant));
+                let resp = ui.add(egui::TextEdit::singleline(&mut self.command_palette_query).desired_width(f32::INFINITY).hint_text("Type: open, save, find, theme, settings..."));
                 if resp.changed() { self.command_palette_selected = 0; }
                 resp.request_focus();
 
                 let q = self.command_palette_query.trim().to_lowercase();
-                let mut items: Vec<(usize, &CommandAction)> = command_actions().iter().enumerate().filter(|(_, a)| {
+                let items: Vec<&CommandAction> = command_actions().iter().filter(|a| {
                     q.is_empty() || a.label.to_lowercase().contains(&q) || a.id.contains(&q) || a.detail.to_lowercase().contains(&q)
                 }).collect();
-                if items.is_empty() && !q.is_empty() {
-                    // allow command execution via Enter
-                }
+                let max_show = 10usize;
+                let shown = items.len().min(max_show);
+                if self.command_palette_selected >= shown { self.command_palette_selected = shown.saturating_sub(1); }
+
                 ui.add_space(6.0);
                 ui.separator();
                 ui.add_space(6.0);
 
-                let max_show = 10usize;
-                let shown = items.len().min(max_show);
-                for (visible_idx, (_idx, action)) in items.iter().take(max_show).enumerate() {
+                for (visible_idx, action) in items.iter().take(max_show).enumerate() {
                     let selected = visible_idx == self.command_palette_selected;
                     let label = format!("{}  -  {}", action.label, action.detail);
                     let btn = egui::Button::new(RichText::new(label).color(if selected { t.on_primary_container } else { t.on_surface }))
                         .fill(if selected { t.primary_container } else { Color32::TRANSPARENT })
-                        .stroke(Stroke::new(1.0, if selected { t.primary } else { Color32::TRANSPARENT }))
+                        .stroke(Stroke::new(1.0_f32, if selected { t.primary } else { Color32::TRANSPARENT }))
                         .corner_radius(egui::CornerRadius::same(8));
                     if ui.add(btn).clicked() { run_action_id = Some(action.id); }
                 }
                 if shown == 0 {
-                    ui.label(RichText::new("No matching action. Press Enter to run as command.").small().color(t.on_surface_variant));
+                    ui.label(RichText::new(if q.is_empty() { "No actions available." } else { "No matching action. Press Enter to run as command." }).small().color(t.on_surface_variant));
                 }
 
                 // Recent files section
-                if q.is_empty() || "recent".contains(&q) || "open".contains(&q) {
-                    ui.add_space(8.0);
-                    ui.label(RichText::new("Recent files").small().color(t.on_surface_variant));
-                    for p in self.settings.recent_files.iter().take(5) {
-                        let name = PathBuf::from(p).file_name().and_then(|s| s.to_str()).unwrap_or(p.as_str()).to_string();
-                        if ui.small_button(format!("Open recent: {name}")).on_hover_text(p.as_str()).clicked() {
-                            open_recent = Some(p.clone());
+                let show_recent = q.is_empty() || "recent".contains(&q) || "open".contains(&q) || q.contains("recent");
+                if show_recent {
+                    let recent: Vec<String> = self.settings.recent_files.iter().take(5).cloned().collect();
+                    if !recent.is_empty() {
+                        ui.add_space(8.0);
+                        ui.label(RichText::new("Recent files").small().color(t.on_surface_variant));
+                        for p in recent {
+                            let name = PathBuf::from(&p).file_name().and_then(|s| s.to_str()).unwrap_or(p.as_str()).to_string();
+                            if ui.small_button(format!("Open recent: {name}")).on_hover_text(p.as_str()).clicked() {
+                                open_recent = Some(p);
+                            }
                         }
                     }
                 }
@@ -1365,25 +1425,35 @@ impl CoreIdeApp {
                 if down && shown > 0 { self.command_palette_selected = (self.command_palette_selected + 1) % shown; }
                 if up && shown > 0 { self.command_palette_selected = if self.command_palette_selected == 0 { shown - 1 } else { self.command_palette_selected - 1 }; }
                 if enter {
-                    if let Some((_, action)) = items.get(self.command_palette_selected) {
+                    if let Some(action) = items.get(self.command_palette_selected) {
                         run_action_id = Some(action.id);
                     } else if !q.is_empty() {
                         let cmd = self.command_palette_query.clone();
                         self.execute_command(&cmd);
                         self.command_palette_open = false;
+                        self.command_palette_query.clear();
                     }
                 }
             });
-        self.command_palette_open = open;
+        if !open { self.command_palette_open = false; }
         if let Some(id) = run_action_id {
             self.run_action(id);
             self.command_palette_open = false;
             self.command_palette_query.clear();
+            self.command_palette_selected = 0;
         }
         if let Some(p) = open_recent {
             let pb = PathBuf::from(&p);
-            if pb.exists() { self.open_path(pb); self.command_palette_open = false; }
-            else { self.log(format!("Recent file missing: {p}")); }
+            if pb.exists() {
+                self.open_path(pb);
+                self.command_palette_open = false;
+                self.command_palette_query.clear();
+                self.command_palette_selected = 0;
+            } else {
+                self.settings.recent_files.retain(|x| x != &p);
+                self.mark_settings_dirty();
+                self.log(format!("Recent file missing (removed): {p}"));
+            }
         }
     }
 }
@@ -1398,36 +1468,36 @@ fn apply_material_style(ctx: &egui::Context, t: &theme::MaterialTheme, font_size
     style.visuals.faint_bg_color = t.surface_container;
     style.visuals.code_bg_color = t.surface_container_low;
     style.visuals.selection.bg_fill = t.primary_container;
-    style.visuals.selection.stroke = Stroke::new(1.0, t.primary);
+    style.visuals.selection.stroke = Stroke::new(1.0_f32, t.primary);
     style.visuals.hyperlink_color = t.primary;
 
     style.visuals.widgets.noninteractive.bg_fill = t.surface;
     style.visuals.widgets.noninteractive.weak_bg_fill = t.surface;
-    style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, t.on_surface);
-    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, t.outline_variant);
+    style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
+    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, t.outline_variant);
     style.visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.inactive.bg_fill = t.surface_container_high;
     style.visuals.widgets.inactive.weak_bg_fill = t.surface_container_high;
-    style.visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, t.on_surface);
-    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, t.outline_variant);
+    style.visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
+    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, t.outline_variant);
     style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.hovered.bg_fill = t.secondary_container;
     style.visuals.widgets.hovered.weak_bg_fill = t.secondary_container;
-    style.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, t.on_secondary_container);
-    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, t.primary);
+    style.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, t.on_secondary_container);
+    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, t.primary);
     style.visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.active.bg_fill = t.primary_container;
     style.visuals.widgets.active.weak_bg_fill = t.primary_container;
-    style.visuals.widgets.active.fg_stroke = Stroke::new(1.0, t.on_primary_container);
-    style.visuals.widgets.active.bg_stroke = Stroke::new(1.0, t.primary);
+    style.visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, t.on_primary_container);
+    style.visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, t.primary);
     style.visuals.widgets.active.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.open.bg_fill = t.surface_container_high;
-    style.visuals.widgets.open.fg_stroke = Stroke::new(1.0, t.on_surface);
-    style.visuals.widgets.open.bg_stroke = Stroke::new(1.0, t.outline_variant);
+    style.visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
+    style.visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, t.outline_variant);
 
     style.spacing.item_spacing = Vec2::new(8.0, 7.0);
     style.spacing.button_padding = Vec2::new(12.0, 7.0);
@@ -1451,7 +1521,7 @@ fn material_button(ui: &mut egui::Ui, text: &str, t: &theme::MaterialTheme, prim
     };
     let btn = egui::Button::new(RichText::new(text).color(fg))
         .fill(fill)
-        .stroke(Stroke::new(1.0, stroke))
+        .stroke(Stroke::new(1.0_f32, stroke))
         .corner_radius(egui::CornerRadius::same(18));
     ui.add(btn)
 }
@@ -1534,7 +1604,7 @@ fn build_highlight_job(
             let color = Color32::from_rgb(fg.r, fg.g, fg.b);
             let mut fmt = egui::TextFormat { font_id: FontId::monospace(font_size), color, ..Default::default() };
             if style.font_style.contains(FontStyle::ITALIC) { fmt.italics = true; }
-            if style.font_style.contains(FontStyle::UNDERLINE) { fmt.underline = Stroke::new(1.0, color); }
+            if style.font_style.contains(FontStyle::UNDERLINE) { fmt.underline = Stroke::new(1.0_f32, color); }
             job.append(part, 0.0, fmt);
         }
     }
@@ -1561,20 +1631,30 @@ fn pick_syntect_theme(theme_set: &ThemeSet, dark: bool) -> &'static str {
     }
 }
 
+fn count_lines(text: &str) -> usize {
+    if text.is_empty() { 1 } else { text.as_bytes().iter().filter(|&&b| b == b'\n').count() + 1 }
+}
+
 fn cursor_line_col(text: &str, char_index: usize) -> (usize, usize) {
+    // Convert char index to byte index, then count newlines in the prefix.
+    let byte_idx = char_to_byte_index(text, char_index);
+    let prefix = &text.as_bytes()[..byte_idx.min(text.len())];
     let mut line = 1usize;
-    let mut col = 1usize;
-    let mut count = 0usize;
-    for ch in text.chars() {
-        if count >= char_index { break; }
-        if ch == '\n' { line += 1; col = 1; } else { col += 1; }
-        count += 1;
+    let mut last_line_start = 0usize;
+    for (i, &b) in prefix.iter().enumerate() {
+        if b == b'\n' {
+            line += 1;
+            last_line_start = i + 1;
+        }
     }
+    let col = text[last_line_start..byte_idx].chars().count() + 1;
     (line, col)
 }
 
 fn byte_to_char_index(text: &str, byte_idx: usize) -> usize {
-    text[..byte_idx.min(text.len())].chars().count()
+    let mut end = byte_idx.min(text.len());
+    while end > 0 && !text.is_char_boundary(end) { end -= 1; }
+    text[..end].chars().count()
 }
 
 fn char_to_byte_index(text: &str, char_idx: usize) -> usize {

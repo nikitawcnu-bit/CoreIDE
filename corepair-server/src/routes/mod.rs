@@ -3,6 +3,7 @@ pub mod health;
 pub mod mcp;
 pub mod mobile;
 pub mod pairing;
+pub mod util;
 pub mod ws;
 
 use axum::http::StatusCode;
