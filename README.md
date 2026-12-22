@@ -90,7 +90,7 @@
 
 ```bash
 # Клонирование репозитория
-git clone https://github.com/Arescoreadmin/CoreIDE.git
+git clone https://github.com/nikitawcnu-bit/CoreIDE.git
 cd CoreIDE
 
 # Запуск desktop-приложения
