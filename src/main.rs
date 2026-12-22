@@ -6,11 +6,15 @@ use rfd::FileDialog;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use syntect::easy::HighlightLines;
 use syntect::highlighting::{FontStyle, ThemeSet};
 use syntect::parsing::SyntaxSet;
 use syntect::util::LinesWithEndings;
+
+const MAX_HIGHLIGHT_BYTES: usize = 200_000;
+const MAX_HIGHLIGHT_LINES: usize = 4_000;
+const EXPLORER_REFRESH_SECS: u64 = 5;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
@@ -85,6 +89,35 @@ struct EditorTab {
     language: String,
     cursor_line: usize,
     cursor_col: usize,
+    revision: u64,
+    highlight: HighlightCache,
+    line_cache: LineNumberCache,
+}
+
+#[derive(Debug, Clone, Default)]
+struct HighlightCache {
+    revision: u64,
+    language: String,
+    dark_mode: bool,
+    font_size_bits: u32,
+    text_len: usize,
+    plain: bool,
+    job: egui::text::LayoutJob,
+    ready: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct LineNumberCache {
+    line_count: usize,
+    font_size_bits: u32,
+    text: String,
+}
+
+#[derive(Debug, Clone)]
+struct FileEntry {
+    name: String,
+    path: PathBuf,
+    is_dir: bool,
 }
 
 impl EditorTab {
@@ -104,6 +137,9 @@ impl EditorTab {
             language,
             cursor_line: 1,
             cursor_col: 1,
+            revision: 1,
+            highlight: HighlightCache::default(),
+            line_cache: LineNumberCache::default(),
         })
     }
 
@@ -112,17 +148,24 @@ impl EditorTab {
             title: format!("untitled-{index}.rs"),
             path: None,
             content: String::from(
-                "// Добро пожаловать в CoreIDE\nfn main() {\n    println!(\"Привет из CoreIDE!\");\n}\n",
+                "// Welcome to CoreIDE\nfn main() {\n    println!(\"Hello from CoreIDE!\");\n}\n",
             ),
             dirty: false,
             language: "Rust".to_string(),
             cursor_line: 1,
             cursor_col: 1,
+            revision: 1,
+            highlight: HighlightCache::default(),
+            line_cache: LineNumberCache::default(),
         }
     }
 
     fn line_count(&self) -> usize {
         self.content.lines().count().max(1)
+    }
+
+    fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
     }
 }
 
@@ -154,6 +197,12 @@ struct CoreIdeApp {
     command_hint: String,
     settings_dirty: bool,
     last_settings_save_ms: u64,
+    explorer_entries: Vec<FileEntry>,
+    explorer_last_refresh: Option<Instant>,
+    explorer_dir: PathBuf,
+    cached_theme: theme::MaterialTheme,
+    cached_theme_seed: [u8; 3],
+    cached_theme_dark: bool,
 }
 
 impl CoreIdeApp {
@@ -161,7 +210,11 @@ impl CoreIdeApp {
         let syntax_set = SyntaxSet::load_defaults_newlines();
         let theme_set = ThemeSet::load_defaults();
         let (settings, settings_msg) = load_settings();
+        let cached_theme = theme::MaterialTheme::from_seed(settings.seed_color, settings.dark_mode);
         let mut app = Self {
+            cached_theme_seed: settings.seed_color,
+            cached_theme_dark: settings.dark_mode,
+            cached_theme,
             settings,
             tabs: vec![EditorTab::untitled(1)],
             active_tab: 0,
@@ -172,11 +225,12 @@ impl CoreIdeApp {
             bottom_tab: BottomTab::Output,
             sidebar_tab: SidebarTab::Explorer,
             command_input: String::new(),
-            command_hint: String::from(
-                "Команды: help, open, save, new, settings, account, theme dark/light, font +/-, wrap, sidebar, panel, sync",
-            ),
+            command_hint: String::from("Commands: help, open, save, new, settings, account, theme dark/light, font +/-, wrap, sidebar, panel, sync"),
             settings_dirty: false,
             last_settings_save_ms: now_ms(),
+            explorer_entries: Vec::new(),
+            explorer_last_refresh: None,
+            explorer_dir: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
         };
 
         // Try open README for nicer first impression
@@ -201,7 +255,15 @@ impl CoreIdeApp {
     }
 
     fn theme(&self) -> theme::MaterialTheme {
-        theme::MaterialTheme::from_seed(self.settings.seed_color, self.settings.dark_mode)
+        self.cached_theme.clone()
+    }
+
+    fn refresh_theme(&mut self) {
+        if self.cached_theme_seed != self.settings.seed_color || self.cached_theme_dark != self.settings.dark_mode {
+            self.cached_theme = theme::MaterialTheme::from_seed(self.settings.seed_color, self.settings.dark_mode);
+            self.cached_theme_seed = self.settings.seed_color;
+            self.cached_theme_dark = self.settings.dark_mode;
+        }
     }
 
     fn active_tab(&self) -> Option<&EditorTab> {
@@ -225,7 +287,7 @@ impl CoreIdeApp {
                 self.settings_dirty = false;
                 self.last_settings_save_ms = now;
                 if force {
-                    self.status = format!("Настройки сохранены: {}", path.display());
+                    self.status = format!("Saved: {}", path.display());
                 }
             }
             Err(e) => {
@@ -259,17 +321,17 @@ impl CoreIdeApp {
             .find(|(_, t)| t.path.as_ref() == Some(&path))
         {
             self.active_tab = idx;
-            self.status = format!("Уже открыт: {}", path.display());
+            self.status = format!("Already open: {}", path.display());
             return;
         }
         match EditorTab::from_path(path.clone()) {
             Ok(tab) => {
-                self.status = format!("Открыт файл: {}", path.display());
+                self.status = format!("Opened: {}", path.display());
                 self.push_recent_file(&path);
                 self.tabs.push(tab);
                 self.active_tab = self.tabs.len() - 1;
             }
-            Err(e) => self.status = format!("Ошибка открытия: {e}"),
+            Err(e) => self.status = format!("Save error: {e}"),
         }
     }
 
@@ -318,7 +380,7 @@ impl CoreIdeApp {
         self.new_file_counter += 1;
         self.tabs.push(EditorTab::untitled(self.new_file_counter));
         self.active_tab = self.tabs.len() - 1;
-        self.status = "Создан новый файл".to_string();
+        self.status = "New tab created.".to_string();
     }
 
     fn close_tab(&mut self, idx: usize) {
@@ -344,77 +406,79 @@ impl CoreIdeApp {
         let lower = cmd.to_lowercase();
         match lower.as_str() {
             "help" | "?" => {
-                self.status = "Команды: open/save/new/settings/account/theme dark|light/font +/-/wrap/sidebar/panel/sync".into();
-                self.command_hint = "Подсказка: попробуйте 'theme light', 'font +', 'open', 'sync'".into();
+                self.status = "Commands: open/save/new/settings/account/theme dark|light/font +/-/wrap/sidebar/panel/sync".into();
+                self.command_hint = "Examples: theme light, font +, open, sync".into();
             }
-            "settings" | "настройки" => {
+            "settings" => {
                 self.sidebar_tab = SidebarTab::Settings;
                 self.settings.show_sidebar = true;
-                self.status = "Открыты настройки".into();
+                self.status = "Settings opened.".into();
             }
-            "account" | "аккаунт" => {
+            "account" => {
                 self.sidebar_tab = SidebarTab::Account;
                 self.settings.show_sidebar = true;
-                self.status = "Открыта панель аккаунта".into();
+                self.status = "Account opened.".into();
             }
-            "new" | "новый" => self.new_tab(),
-            "open" | "открыть" => self.open_file_dialog(),
-            "save" | "сохранить" => self.save_active(),
-            "theme dark" | "dark" | "тема тёмная" | "тема темная" => {
+            "new" => self.new_tab(),
+            "open" => self.open_file_dialog(),
+            "save" => self.save_active(),
+            "theme dark" | "dark" => {
                 self.settings.dark_mode = true;
+                self.refresh_theme();
                 self.mark_settings_dirty();
-                self.status = "Включена тёмная тема".into();
+                self.status = "Theme: dark.".into();
             }
-            "theme light" | "light" | "тема светлая" => {
+            "theme light" | "light" => {
                 self.settings.dark_mode = false;
+                self.refresh_theme();
                 self.mark_settings_dirty();
-                self.status = "Включена светлая тема".into();
+                self.status = "Theme: light.".into();
             }
             "font +" | "font+" => {
                 self.settings.font_size = (self.settings.font_size + 1.0).min(28.0);
                 self.mark_settings_dirty();
-                self.status = format!("Размер шрифта: {}", self.settings.font_size as i32);
+                self.status = format!("Font size: {}", self.settings.font_size as i32);
             }
             "font -" | "font-" => {
                 self.settings.font_size = (self.settings.font_size - 1.0).max(10.0);
                 self.mark_settings_dirty();
-                self.status = format!("Размер шрифта: {}", self.settings.font_size as i32);
+                self.status = format!("Font size: {}", self.settings.font_size as i32);
             }
             "wrap" => {
                 self.settings.word_wrap = !self.settings.word_wrap;
                 self.mark_settings_dirty();
-                self.status = format!("Перенос строк: {}", if self.settings.word_wrap { "вкл" } else { "выкл" });
+                self.status = format!("Word wrap: {}", if self.settings.word_wrap { "on" } else { "off" });
             }
             "sidebar" => {
                 self.settings.show_sidebar = !self.settings.show_sidebar;
                 self.mark_settings_dirty();
-                self.status = format!("Боковая панель: {}", if self.settings.show_sidebar { "вкл" } else { "выкл" });
+                self.status = format!("Sidebar: {}", if self.settings.show_sidebar { "on" } else { "off" });
             }
             "panel" => {
                 self.settings.show_bottom_panel = !self.settings.show_bottom_panel;
                 self.mark_settings_dirty();
-                self.status = format!("Нижняя панель: {}", if self.settings.show_bottom_panel { "вкл" } else { "выкл" });
+                self.status = format!("Bottom panel: {}", if self.settings.show_bottom_panel { "on" } else { "off" });
             }
-            "sync" | "синхронизировать" => {
+            "sync" => {
                 self.sync_account_stub();
             }
             _ => {
-                self.status = format!("Неизвестная команда: {cmd}");
-                self.command_hint = "Введите 'help' для списка команд".into();
+                self.status = format!("Unknown command: {cmd}");
+                self.command_hint = "Type 'help' for commands.".into();
             }
         }
     }
 
     fn sync_account_stub(&mut self) {
         if !self.settings.account.signed_in {
-            self.settings.account.status = "Не выполнен вход".to_string();
-            self.status = "Синхронизация недоступна: выполните вход в аккаунт".into();
+            self.settings.account.status = "Not signed in.".to_string();
+            self.status = "Sync unavailable: sign in first.".into();
             return;
         }
         self.settings.account.last_sync = now_human_timestamp();
-        self.settings.account.status = "Синхронизировано (локальная заглушка)".to_string();
+        self.settings.account.status = "Synced (local placeholder).".to_string();
         self.mark_settings_dirty();
-        self.status = "Синхронизация завершена (локальная заглушка)".into();
+        self.status = "Sync completed (local placeholder).".into();
     }
 }
 
@@ -424,6 +488,7 @@ impl eframe::App for CoreIdeApp {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.refresh_theme();
         let t = self.theme();
         apply_material_style(ctx, &t, self.settings.font_size);
 
@@ -453,31 +518,33 @@ impl eframe::App for CoreIdeApp {
         egui::TopBottomPanel::top("top_bar")
             .frame(
                 egui::Frame::new()
-                    .fill(t.glass)
-                    .inner_margin(egui::Margin::symmetric(12, 10))
-                    .stroke(Stroke::new(1.0_f32, t.glass_border)),
+                    .fill(t.surface_container_low)
+                    .inner_margin(egui::Margin::symmetric(14, 10))
+                    .stroke(Stroke::new(1.0_f32, t.outline_variant)),
             )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("◈ CoreIDE").size(20.0).strong().color(t.primary));
-                    ui.add_space(10.0);
-                    if material_button(ui, "Новый", &t, true).clicked() {
+                    ui.label(RichText::new("CoreIDE").size(22.0).strong().color(t.primary));
+                    ui.label(RichText::new("material").small().color(t.on_surface_variant));
+                    ui.add_space(12.0);
+
+                    if material_button(ui, "New", &t, true).clicked() {
                         self.new_tab();
                     }
-                    if material_button(ui, "Открыть", &t, false).clicked() {
+                    if material_button(ui, "Open", &t, false).clicked() {
                         self.open_file_dialog();
                     }
-                    if material_button(ui, "Сохранить", &t, false).clicked() {
+                    if material_button(ui, "Save", &t, false).clicked() {
                         self.save_active();
                     }
 
-                    ui.add_space(8.0);
+                    ui.add_space(10.0);
                     ui.separator();
-                    ui.add_space(8.0);
-                    ui.label(RichText::new("Команда").color(t.on_surface_variant));
+                    ui.add_space(10.0);
+                    ui.label(RichText::new("Command").small().color(t.on_surface_variant));
                     let cmd_resp = ui.add(
                         egui::TextEdit::singleline(&mut self.command_input)
-                            .desired_width(280.0)
+                            .desired_width(260.0)
                             .hint_text("help / open / theme dark / font +"),
                     );
                     let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -486,21 +553,18 @@ impl eframe::App for CoreIdeApp {
                         self.execute_command(&cmd);
                         self.command_input.clear();
                     }
-                    if cmd_resp.has_focus() {
-                        ui.label(RichText::new(&self.command_hint).small().color(t.on_surface_variant));
-                    }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let mode_label = if self.settings.dark_mode { "Светлая тема" } else { "Тёмная тема" };
+                        let mode_label = if self.settings.dark_mode { "Dark" } else { "Light" };
                         if material_button(ui, mode_label, &t, false).clicked() {
                             self.settings.dark_mode = !self.settings.dark_mode;
                             self.mark_settings_dirty();
                         }
-                        if material_button(ui, "Настройки", &t, false).clicked() {
+                        if material_button(ui, "Settings", &t, false).clicked() {
                             self.settings.show_sidebar = true;
                             self.sidebar_tab = SidebarTab::Settings;
                         }
-                        if material_button(ui, "Аккаунт", &t, false).clicked() {
+                        if material_button(ui, "Account", &t, false).clicked() {
                             self.settings.show_sidebar = true;
                             self.sidebar_tab = SidebarTab::Account;
                         }
@@ -513,30 +577,30 @@ impl eframe::App for CoreIdeApp {
             .frame(
                 egui::Frame::new()
                     .fill(t.surface_container)
-                    .inner_margin(egui::Margin::symmetric(12, 6))
+                    .inner_margin(egui::Margin::symmetric(14, 6))
                     .stroke(Stroke::new(1.0_f32, t.outline_variant)),
             )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    let dirty = self.active_tab().map(|t| t.dirty).unwrap_or(false);
+                    let dirty = self.active_tab().map(|tab| tab.dirty).unwrap_or(false);
                     let status_color = if dirty { t.warn } else { t.on_surface_variant };
-                    ui.label(RichText::new(&self.status).color(status_color));
+                    ui.label(RichText::new(&self.status).color(status_color).small());
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("CoreIDE 0.1.0").color(t.on_surface_variant));
+                        ui.label(RichText::new("CoreIDE 0.1.0").small().color(t.on_surface_variant));
                         if let Some(tab) = self.active_tab() {
                             ui.separator();
-                            ui.label(RichText::new(format!("UTF-8")).color(t.on_surface_variant));
+                            ui.label(RichText::new("UTF-8").small().color(t.on_surface_variant));
                             ui.separator();
-                            ui.label(RichText::new(format!("Tab: {}", self.settings.tab_size)).color(t.on_surface_variant));
+                            ui.label(RichText::new(format!("Tab: {}", self.settings.tab_size)).small().color(t.on_surface_variant));
                             ui.separator();
-                            ui.label(RichText::new(format!("Строк: {}", tab.line_count())).color(t.on_surface_variant));
+                            ui.label(RichText::new(format!("Lines: {}", tab.line_count())).small().color(t.on_surface_variant));
                             ui.separator();
-                            ui.label(RichText::new(format!("Ln {}, Col {}", tab.cursor_line, tab.cursor_col)).color(t.primary));
+                            ui.label(RichText::new(format!("Ln {}, Col {}", tab.cursor_line, tab.cursor_col)).small().color(t.primary));
                             ui.separator();
-                            ui.label(RichText::new(if tab.dirty { "● Изменён" } else { "✓ Сохранён" }).color(if tab.dirty { t.warn } else { t.ok }));
+                            ui.label(RichText::new(if tab.dirty { "Unsaved" } else { "Saved" }).small().color(if tab.dirty { t.warn } else { t.ok }));
                             ui.separator();
-                            ui.label(RichText::new(&tab.language).color(t.secondary));
+                            ui.label(RichText::new(&tab.language).small().color(t.secondary));
                         }
                     });
                 });
@@ -546,7 +610,7 @@ impl eframe::App for CoreIdeApp {
         if self.settings.show_bottom_panel {
             egui::TopBottomPanel::bottom("bottom_panel")
                 .resizable(true)
-                .default_height(190.0)
+                .default_height(180.0)
                 .frame(
                     egui::Frame::new()
                         .fill(t.surface_container_low)
@@ -555,11 +619,11 @@ impl eframe::App for CoreIdeApp {
                 )
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut self.bottom_tab, BottomTab::Terminal, "Терминал");
-                        ui.selectable_value(&mut self.bottom_tab, BottomTab::Problems, "Проблемы");
-                        ui.selectable_value(&mut self.bottom_tab, BottomTab::Output, "Вывод");
+                        ui.selectable_value(&mut self.bottom_tab, BottomTab::Terminal, "Terminal");
+                        ui.selectable_value(&mut self.bottom_tab, BottomTab::Problems, "Problems");
+                        ui.selectable_value(&mut self.bottom_tab, BottomTab::Output, "Output");
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("✕").on_hover_text("Скрыть панель").clicked() {
+                            if ui.small_button("Hide").on_hover_text("Hide panel").clicked() {
                                 self.settings.show_bottom_panel = false;
                                 self.mark_settings_dirty();
                             }
@@ -570,38 +634,37 @@ impl eframe::App for CoreIdeApp {
                     ui.add_space(4.0);
                     match self.bottom_tab {
                         BottomTab::Terminal => {
-                            ui.label(RichText::new("Встроенный терминал (заглушка интерфейса).").color(t.on_surface_variant));
+                            ui.label(RichText::new("Built-in terminal (placeholder).").color(t.on_surface_variant));
                             ui.add_space(4.0);
                             ui.monospace("PS> cargo check");
-                            ui.monospace("    Проверка проекта выполняется из терминала системы/встроенного PTY в будущей версии.");
+                            ui.monospace("    (real PTY terminal can be added later)");
                         }
                         BottomTab::Problems => {
                             let dirty_count = self.tabs.iter().filter(|t| t.dirty).count();
                             if dirty_count == 0 {
-                                ui.label(RichText::new("Проблем не обнаружено. Несохранённых файлов нет.").color(t.ok));
+                                ui.label(RichText::new("No issues detected.").color(t.ok));
                             } else {
-                                ui.label(RichText::new(format!("Несохранённых файлов: {dirty_count}")).color(t.warn));
+                                ui.label(RichText::new(format!("Unsaved files: {dirty_count}")).color(t.warn));
                                 for tab in &self.tabs {
                                     if tab.dirty {
-                                        ui.label(format!("• {} — есть несохранённые изменения", tab.title));
+                                        ui.label(format!("- {} (unsaved changes)", tab.title));
                                     }
                                 }
                             }
                         }
                         BottomTab::Output => {
-                            ui.label(RichText::new("Вывод CoreIDE").strong().color(t.on_surface));
-                            ui.monospace("CoreIDE запущен. Готово к редактированию.");
+                            ui.label(RichText::new("CoreIDE Output").strong().color(t.on_surface));
                             ui.monospace(format!(
-                                "Тема: {} | Шрифт: {} | Автоопределение языка: {}",
-                                if self.settings.dark_mode { "тёмная" } else { "светлая" },
+                                "Theme: {} | Font: {} | Auto language: {}",
+                                if self.settings.dark_mode { "dark" } else { "light" },
                                 self.settings.font_size as i32,
-                                if self.settings.auto_detect_language { "вкл" } else { "выкл" }
+                                if self.settings.auto_detect_language { "on" } else { "off" }
                             ));
                             if let Some(tab) = self.active_tab() {
                                 if let Some(path) = &tab.path {
-                                    ui.monospace(format!("Активный файл: {}", path.display()));
+                                    ui.monospace(format!("Active file: {}", path.display()));
                                 } else {
-                                    ui.monospace("Активный файл: (не сохранён)");
+                                    ui.monospace("Active file: (not saved)");
                                 }
                             }
                         }
@@ -613,32 +676,32 @@ impl eframe::App for CoreIdeApp {
         if self.settings.show_sidebar {
             egui::SidePanel::left("sidebar")
                 .resizable(true)
-                .default_width(300.0)
+                .default_width(290.0)
                 .frame(
                     egui::Frame::new()
                         .fill(t.surface)
-                        .inner_margin(10.0)
+                        .inner_margin(12.0)
                         .stroke(Stroke::new(1.0_f32, t.outline_variant)),
                 )
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Explorer, "Проводник");
-                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Settings, "Настройки");
-                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Account, "Аккаунт");
+                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Explorer, "Explorer");
+                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Settings, "Settings");
+                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Account, "Account");
                     });
-                    ui.add_space(6.0);
+                    ui.add_space(8.0);
                     ui.separator();
                     ui.add_space(8.0);
 
                     match self.sidebar_tab {
                         SidebarTab::Explorer => {
-                            self.draw_explorer(ui, &t.clone());
+                            self.draw_explorer(ui, &t);
                         }
                         SidebarTab::Settings => {
-                            self.draw_settings(ui, &t.clone());
+                            self.draw_settings(ui, &t);
                         }
                         SidebarTab::Account => {
-                            self.draw_account(ui, &t.clone());
+                            self.draw_account(ui, &t);
                         }
                     }
                 });
@@ -646,13 +709,13 @@ impl eframe::App for CoreIdeApp {
 
         // Central editor
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(t.background).inner_margin(10.0))
+            .frame(egui::Frame::new().fill(t.background).inner_margin(12.0))
             .show(ctx, |ui| {
                 self.draw_tabs(ui, &t);
 
-                ui.add_space(8.0);
+                ui.add_space(10.0);
 
-                let tclone = t.clone();
+                let tclone = t;
                 let font_size = self.settings.font_size;
                 let line_numbers = self.settings.line_numbers;
                 let word_wrap = self.settings.word_wrap;
@@ -665,72 +728,120 @@ impl eframe::App for CoreIdeApp {
                 let Some(tab) = self.tabs.get_mut(active) else { return; };
 
                 // Editor header
-                ui.horizontal_wrapped(|ui| {
-                    let path_text = if let Some(p) = &tab.path {
-                        p.display().to_string()
-                    } else {
-                        "(не сохранён)".to_string()
-                    };
-                    ui.label(RichText::new(path_text).small().color(tclone.on_surface_variant));
-
-                    ui.separator();
-                    ui.label(RichText::new("Язык:").small().color(tclone.on_surface_variant));
-                    egui::ComboBox::from_id_salt("language_selector")
-                        .selected_text(tab.language.clone())
-                        .show_ui(ui, |ui| {
-                            for lang in language_options() {
-                                ui.selectable_value(&mut tab.language, (*lang).to_string(), *lang);
+                egui::Frame::new()
+                    .fill(tclone.surface_container)
+                    .stroke(Stroke::new(1.0_f32, tclone.outline_variant))
+                    .corner_radius(egui::CornerRadius::same(12))
+                    .inner_margin(egui::Margin::symmetric(10, 8))
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            let path_text = if let Some(p) = &tab.path {
+                                p.display().to_string()
+                            } else {
+                                "(unsaved)".to_string()
+                            };
+                            ui.label(RichText::new(path_text).small().color(tclone.on_surface_variant));
+                            ui.separator();
+                            ui.label(RichText::new("Language").small().color(tclone.on_surface_variant));
+                            egui::ComboBox::from_id_salt("language_selector")
+                                .selected_text(tab.language.as_str())
+                                .show_ui(ui, |ui| {
+                                    for lang in language_options() {
+                                        ui.selectable_value(&mut tab.language, (*lang).to_string(), *lang);
+                                    }
+                                });
+                            if ui.small_button("Auto").on_hover_text("Detect language from file/content").clicked() {
+                                let detected = if let Some(p) = &tab.path {
+                                    detect_language(p, &tab.content)
+                                } else {
+                                    detect_language_from_content(&tab.content)
+                                };
+                                tab.language = detected;
                             }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.label(RichText::new(format!("Spaces: {tab_size}")).small().color(tclone.on_surface_variant));
+                            });
                         });
-
-                    if ui.small_button("Авто").on_hover_text("Определить язык по имени файла/содержимому").clicked() {
-                        let detected = if let Some(p) = &tab.path {
-                            detect_language(p, &tab.content)
-                        } else {
-                            detect_language_from_content(&tab.content)
-                        };
-                        tab.language = detected;
-                    }
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new(format!("Tab = {} пробелов", tab_size)).small().color(tclone.on_surface_variant));
                     });
-                });
 
-                ui.add_space(6.0);
+                ui.add_space(8.0);
 
                 let editor_frame = egui::Frame::new()
                     .fill(tclone.surface_container_low)
-                    .stroke(Stroke::new(1.0_f32, tclone.glass_border))
-                    .corner_radius(egui::CornerRadius::same(16))
+                    .stroke(Stroke::new(1.0_f32, tclone.outline_variant))
+                    .corner_radius(egui::CornerRadius::same(14))
                     .inner_margin(egui::Margin::symmetric(10, 10));
 
                 editor_frame.show(ui, |ui| {
+                    let large_file = tab.content.len() > MAX_HIGHLIGHT_BYTES
+                        || (tab.content.as_bytes().iter().filter(|&&b| b == b'\n').count() + 1) > MAX_HIGHLIGHT_LINES;
+                    if large_file {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Large file mode: syntax highlight is simplified for performance.").small().color(tclone.warn));
+                        });
+                        ui.add_space(4.0);
+                    }
+
                     egui::ScrollArea::both().auto_shrink([false; 2]).show(ui, |ui| {
                         ui.horizontal_top(|ui| {
                             if line_numbers {
-                                let line_count = tab.content.lines().count().max(1);
-                                let mut nums = String::new();
-                                for i in 1..=line_count {
-                                    nums.push_str(&format!("{i}\n"));
+                                let line_count = tab.line_count();
+                                let font_bits = font_size.to_bits();
+                                let cache_ok = tab.line_cache.line_count == line_count && tab.line_cache.font_size_bits == font_bits;
+                                if !cache_ok {
+                                    // Build line numbers without per-line format allocations.
+                                    let mut nums = String::with_capacity(line_count * 5);
+                                    let mut i = 1usize;
+                                    while i <= line_count {
+                                        use std::fmt::Write as _;
+                                        let _ = write!(&mut nums, "{i}\n");
+                                        i += 1;
+                                    }
+                                    tab.line_cache = LineNumberCache { line_count, font_size_bits: font_bits, text: nums };
                                 }
                                 ui.add(
-                                    egui::TextEdit::multiline(&mut nums)
+                                    egui::TextEdit::multiline(&mut tab.line_cache.text)
                                         .font(FontId::monospace(font_size))
-                                        .desired_width(46.0)
+                                        .desired_width(52.0)
                                         .interactive(false)
                                         .frame(false)
                                         .text_color(tclone.on_surface_variant),
                                 );
-                                ui.add_space(4.0);
-                                let sep_rect = ui.available_rect_before_wrap();
-                                let _ = sep_rect;
+                                ui.add_space(6.0);
                                 ui.separator();
-                                ui.add_space(4.0);
+                                ui.add_space(6.0);
                             }
 
-                            let mut layouter = |ui: &egui::Ui, text: &str, wrap_width: f32| {
-                                let mut job = highlight_code(ui, syntax_set, theme_set, text, &tab.language, font_size, dark);
+                            let font_bits = font_size.to_bits();
+                            let cache_key_matches = tab.highlight.ready
+                                && tab.highlight.revision == tab.revision
+                                && tab.highlight.language == tab.language
+                                && tab.highlight.dark_mode == dark
+                                && tab.highlight.font_size_bits == font_bits
+                                && tab.highlight.text_len == tab.content.len()
+                                && tab.highlight.plain == large_file;
+
+                            if !cache_key_matches {
+                                let job = if large_file {
+                                    build_plain_text_job(&tab.content, font_size, ui.visuals().text_color())
+                                } else {
+                                    build_highlight_job(syntax_set, theme_set, &tab.content, &tab.language, font_size, dark, ui.visuals().text_color())
+                                };
+                                tab.highlight = HighlightCache {
+                                    revision: tab.revision,
+                                    language: tab.language.clone(),
+                                    dark_mode: dark,
+                                    font_size_bits: font_bits,
+                                    text_len: tab.content.len(),
+                                    plain: large_file,
+                                    job,
+                                    ready: true,
+                                };
+                            }
+
+                            let cached_job = tab.highlight.job.clone();
+                            let mut layouter = |ui: &egui::Ui, _text: &str, wrap_width: f32| {
+                                let mut job = cached_job.clone();
                                 if word_wrap {
                                     job.wrap.max_width = wrap_width;
                                 } else {
@@ -739,33 +850,28 @@ impl eframe::App for CoreIdeApp {
                                 ui.fonts(|f| f.layout_job(job))
                             };
 
-                            let prev = tab.content.clone();
                             let output = egui::TextEdit::multiline(&mut tab.content)
                                 .font(FontId::monospace(font_size))
                                 .code_editor()
                                 .desired_width(f32::INFINITY)
-                                .desired_rows(30)
+                                .desired_rows(34)
                                 .lock_focus(true)
                                 .frame(false)
                                 .layouter(&mut layouter)
                                 .show(ui);
 
-                            if output.response.changed() && tab.content != prev {
+                            if output.response.changed() {
                                 tab.dirty = true;
+                                tab.bump_revision();
                                 if self.settings.auto_detect_language && tab.path.is_none() {
-                                    // light autodetect for untitled files by content
                                     let detected = detect_language_from_content(&tab.content);
-                                    if detected != "Plain Text" {
+                                    if detected != "Plain Text" && detected != tab.language {
                                         tab.language = detected;
                                     }
                                 }
                             }
 
-                            // Tab key -> spaces (simple)
-                            if output.response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Tab)) {
-                                // Best-effort: append spaces at end is bad; instead ignore here.
-                                // egui TextEdit consumes tab for focus by default in some configs; we keep simple.
-                            }
+                            // Tab key is handled by egui focus in many layouts; keep simple (no forced insertion).
 
                             if let Some(cursor_range) = output.cursor_range {
                                 let char_index = cursor_range.primary.ccursor.index;
@@ -794,7 +900,7 @@ impl CoreIdeApp {
                     let tab = &self.tabs[i];
                     (tab.title.clone(), tab.dirty, tab.language.clone())
                 };
-                let label = if dirty { format!("● {title}") } else { title.clone() };
+                let label = if dirty { format!("* {title}") } else { title.clone() };
 
                 let frame = egui::Frame::new()
                     .fill(if active { t.primary_container } else { t.surface_container_high })
@@ -812,11 +918,11 @@ impl CoreIdeApp {
                             .fill(Color32::TRANSPARENT)
                             .stroke(Stroke::NONE)
                             .corner_radius(egui::CornerRadius::same(10));
-                        let resp = ui.add(btn).on_hover_text(format!("{title} • {lang}"));
+                        let resp = ui.add(btn).on_hover_text(format!("{title}  |  {lang}"));
                         if resp.clicked() {
                             to_activate = Some(i);
                         }
-                        let close = egui::Button::new(RichText::new("✕").size(12.0).color(t.on_surface_variant))
+                        let close = egui::Button::new(RichText::new("x").size(12.0).color(t.on_surface_variant))
                             .fill(Color32::TRANSPARENT)
                             .stroke(Stroke::NONE)
                             .corner_radius(egui::CornerRadius::same(8));
@@ -837,35 +943,67 @@ impl CoreIdeApp {
         });
     }
 
-    fn draw_explorer(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
-        ui.label(RichText::new("Проводник").strong().color(t.on_surface));
-        ui.label(RichText::new("Текущая папка проекта").small().color(t.on_surface_variant));
-        ui.add_space(6.0);
-
-        let mut open_path: Option<PathBuf> = None;
-        let mut entries: Vec<_> = std::fs::read_dir(".")
+    fn refresh_explorer(&mut self, force: bool) {
+        let should = force
+            || self.explorer_entries.is_empty()
+            || self
+                .explorer_last_refresh
+                .map(|t| t.elapsed() >= Duration::from_secs(EXPLORER_REFRESH_SECS))
+                .unwrap_or(true);
+        if !should {
+            return;
+        }
+        let mut entries: Vec<FileEntry> = std::fs::read_dir(&self.explorer_dir)
             .ok()
             .into_iter()
             .flatten()
             .flatten()
-            .collect();
-        entries.sort_by_key(|e| {
-            let p = e.path();
-            (!p.is_dir(), e.file_name().to_string_lossy().to_lowercase())
-        });
-
-        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-            for entry in entries.into_iter().take(120) {
+            .filter_map(|entry| {
                 let path = entry.path();
                 let name = entry.file_name().to_string_lossy().to_string();
-                if name.starts_with(".git") || name == "target" {
-                    continue;
+                if name.starts_with(".git") || name == "target" || name == ".opencode" {
+                    return None;
                 }
                 let is_dir = path.is_dir();
-                let label = if is_dir { format!("▸ {name}") } else { format!("  {name}") };
+                Some(FileEntry { name, path, is_dir })
+            })
+            .collect();
+        entries.sort_by(|a, b| (!a.is_dir).cmp(&(!b.is_dir)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        entries.truncate(200);
+        self.explorer_entries = entries;
+        self.explorer_last_refresh = Some(Instant::now());
+    }
+
+    fn draw_explorer(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Explorer").strong().color(t.on_surface));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.small_button("Refresh").clicked() {
+                    self.refresh_explorer(true);
+                }
+            });
+        });
+        ui.label(RichText::new(self.explorer_dir.display().to_string()).small().color(t.on_surface_variant));
+        ui.add_space(6.0);
+
+        self.refresh_explorer(false);
+
+        let mut open_path: Option<PathBuf> = None;
+        let mut nav_dir: Option<PathBuf> = None;
+        egui::ScrollArea::vertical().max_height(300.0).auto_shrink([false; 2]).show(ui, |ui| {
+            for entry in &self.explorer_entries {
+                let label = if entry.is_dir {
+                    format!("[+] {}", entry.name)
+                } else {
+                    format!("     {}", entry.name)
+                };
                 let response = ui.selectable_label(false, label);
-                if response.clicked() && !is_dir {
-                    open_path = Some(path);
+                if response.clicked() {
+                    if entry.is_dir {
+                        nav_dir = Some(entry.path.clone());
+                    } else {
+                        open_path = Some(entry.path.clone());
+                    }
                 }
             }
         });
@@ -873,114 +1011,146 @@ impl CoreIdeApp {
         if let Some(path) = open_path {
             self.open_path(path);
         }
+        // Directory navigation via explicit parent button
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if ui.small_button("Up").clicked() {
+                if let Some(parent) = self.explorer_dir.parent() {
+                    nav_dir = Some(parent.to_path_buf());
+                }
+            }
+            if ui.small_button("Open folder...").clicked() {
+                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                    nav_dir = Some(folder);
+                }
+            }
+        });
+        if let Some(dir) = nav_dir {
+            self.explorer_dir = dir;
+            self.refresh_explorer(true);
+        }
 
         ui.add_space(10.0);
         ui.separator();
         ui.add_space(8.0);
-        ui.label(RichText::new("Недавние файлы").strong().color(t.on_surface));
-        let recent = self.settings.recent_files.clone();
-        if recent.is_empty() {
-            ui.label(RichText::new("Пока пусто").small().color(t.on_surface_variant));
+        ui.label(RichText::new("Recent files").strong().color(t.on_surface));
+        if self.settings.recent_files.is_empty() {
+            ui.label(RichText::new("No recent files").small().color(t.on_surface_variant));
         } else {
-            for p in recent.iter().take(8) {
+            let recent: Vec<String> = self.settings.recent_files.iter().take(8).cloned().collect();
+            let mut open_recent: Option<PathBuf> = None;
+            let mut missing: Option<String> = None;
+            for p in &recent {
                 let pb = PathBuf::from(p);
-                let name = pb
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or(p.as_str());
-                if ui.small_button(name).on_hover_text(p).clicked() {
+                let name = pb.file_name().and_then(|s| s.to_str()).unwrap_or(p.as_str()).to_string();
+                if ui.small_button(&name).on_hover_text(p.as_str()).clicked() {
                     if pb.exists() {
-                        self.open_path(pb);
+                        open_recent = Some(pb);
                     } else {
-                        self.status = format!("Файл не найден: {p}");
+                        missing = Some(p.clone());
                     }
                 }
+            }
+            if let Some(pb) = open_recent {
+                self.open_path(pb);
+            }
+            if let Some(m) = missing {
+                self.status = format!("File not found: {m}");
             }
         }
     }
 
     fn draw_settings(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
-        ui.label(RichText::new("Настройки (Material You)").strong().color(t.on_surface));
-        ui.add_space(6.0);
-        ui.label(RichText::new("Seed-цвет темы").color(t.on_surface_variant));
-        let mut rgb = self.settings.seed_color;
-        if ui.color_edit_button_srgb(&mut rgb).changed() {
-            self.settings.seed_color = rgb;
-            self.mark_settings_dirty();
-        }
+        ui.label(RichText::new("Settings").strong().size(18.0).color(t.on_surface));
+        ui.label(RichText::new("Material You / Liquid Glass").small().color(t.on_surface_variant));
+        ui.add_space(10.0);
 
-        ui.add_space(8.0);
-        let mut changed = false;
-        changed |= ui.checkbox(&mut self.settings.dark_mode, "Тёмная тема").changed();
-        changed |= ui.checkbox(&mut self.settings.line_numbers, "Номера строк").changed();
-        changed |= ui.checkbox(&mut self.settings.word_wrap, "Перенос строк").changed();
-        changed |= ui.checkbox(&mut self.settings.show_sidebar, "Показывать боковую панель").changed();
-        changed |= ui.checkbox(&mut self.settings.show_bottom_panel, "Показывать нижнюю панель").changed();
-        changed |= ui
-            .checkbox(&mut self.settings.auto_detect_language, "Автоопределение языка при открытии/вводе")
-            .changed();
+        egui::Frame::new()
+            .fill(t.surface_container_low)
+            .stroke(Stroke::new(1.0_f32, t.outline_variant))
+            .corner_radius(egui::CornerRadius::same(14))
+            .inner_margin(egui::Margin::same(12))
+            .show(ui, |ui| {
+                ui.label(RichText::new("Appearance").strong().color(t.on_surface));
+                ui.add_space(6.0);
+                ui.label(RichText::new("Seed color").small().color(t.on_surface_variant));
+                let mut rgb = self.settings.seed_color;
+                if ui.color_edit_button_srgb(&mut rgb).changed() {
+                    self.settings.seed_color = rgb;
+                    self.mark_settings_dirty();
+                    self.refresh_theme();
+                }
+                ui.add_space(8.0);
 
-        ui.add_space(8.0);
-        ui.label("Размер шрифта");
-        changed |= ui
-            .add(egui::Slider::new(&mut self.settings.font_size, 10.0..=28.0).step_by(1.0))
-            .changed();
-        ui.label("Размер табуляции (визуальная настройка)");
-        changed |= ui.add(egui::Slider::new(&mut self.settings.tab_size, 2..=8)).changed();
+                let mut changed = false;
+                changed |= ui.checkbox(&mut self.settings.dark_mode, "Dark mode").changed();
+                changed |= ui.checkbox(&mut self.settings.line_numbers, "Line numbers").changed();
+                changed |= ui.checkbox(&mut self.settings.word_wrap, "Word wrap").changed();
+                changed |= ui.checkbox(&mut self.settings.show_sidebar, "Show sidebar").changed();
+                changed |= ui.checkbox(&mut self.settings.show_bottom_panel, "Show bottom panel").changed();
+                changed |= ui.checkbox(&mut self.settings.auto_detect_language, "Auto-detect language").changed();
+                if changed {
+                    self.mark_settings_dirty();
+                }
+            });
 
-        if changed {
-            self.mark_settings_dirty();
-        }
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(t.surface_container_low)
+            .stroke(Stroke::new(1.0_f32, t.outline_variant))
+            .corner_radius(egui::CornerRadius::same(14))
+            .inner_margin(egui::Margin::same(12))
+            .show(ui, |ui| {
+                ui.label(RichText::new("Editor").strong().color(t.on_surface));
+                ui.add_space(6.0);
+                ui.label("Font size");
+                if ui.add(egui::Slider::new(&mut self.settings.font_size, 10.0..=28.0).step_by(1.0)).changed() {
+                    self.mark_settings_dirty();
+                }
+                ui.label("Tab size (visual setting)");
+                if ui.add(egui::Slider::new(&mut self.settings.tab_size, 2..=8)).changed() {
+                    self.mark_settings_dirty();
+                }
+            });
 
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if material_button(ui, "Сохранить настройки", t, true).clicked() {
+            if material_button(ui, "Save settings", t, true).clicked() {
                 self.persist_settings(true);
             }
-            if material_button(ui, "Сбросить", t, false).clicked() {
+            if material_button(ui, "Reset", t, false).clicked() {
                 let account = self.settings.account.clone();
                 let recent = self.settings.recent_files.clone();
                 self.settings = Settings::default();
                 self.settings.account = account;
                 self.settings.recent_files = recent;
+                self.refresh_theme();
                 self.mark_settings_dirty();
-                self.status = "Настройки сброшены (аккаунт и недавние файлы сохранены)".into();
+                self.status = "Settings reset (account and recent files kept).".into();
             }
         });
 
         ui.add_space(10.0);
         ui.separator();
         ui.add_space(8.0);
-        ui.label(RichText::new("Путь файла настроек").small().color(t.on_surface_variant));
+        ui.label(RichText::new("Settings file").small().color(t.on_surface_variant));
         ui.label(RichText::new(settings_path().display().to_string()).small().monospace().color(t.primary));
-        ui.add_space(6.0);
-        ui.label(
-            RichText::new("Настройки сохраняются автоматически и в JSON. Тема использует Material You seed-цвет.")
-                .small()
-                .color(t.on_surface_variant),
-        );
+        ui.add_space(4.0);
+        ui.label(RichText::new("Settings are saved to JSON automatically.").small().color(t.on_surface_variant));
     }
 
     fn draw_account(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
-        ui.label(RichText::new("Аккаунт (заглушка)").strong().color(t.on_surface));
-        ui.label(
-            RichText::new("Локальный UI для будущей синхронизации и профиля.")
-                .small()
-                .color(t.on_surface_variant),
-        );
+        ui.label(RichText::new("Account").strong().size(18.0).color(t.on_surface));
+        ui.label(RichText::new("Local placeholder (no backend yet)").small().color(t.on_surface_variant));
         ui.add_space(10.0);
 
         egui::Frame::new()
-            .fill(t.surface_container_high)
-            .stroke(Stroke::new(1.0_f32, t.glass_border))
-            .corner_radius(egui::CornerRadius::same(16))
+            .fill(t.surface_container_low)
+            .stroke(Stroke::new(1.0_f32, t.outline_variant))
+            .corner_radius(egui::CornerRadius::same(14))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
-                let status_text = if self.settings.account.signed_in {
-                    "Вход выполнен"
-                } else {
-                    "Гость (не выполнен вход)"
-                };
+                let status_text = if self.settings.account.signed_in { "Signed in" } else { "Guest (not signed in)" };
                 ui.label(RichText::new(status_text).color(if self.settings.account.signed_in { t.ok } else { t.warn }));
                 ui.add_space(8.0);
 
@@ -995,10 +1165,10 @@ impl CoreIdeApp {
                 }
 
                 ui.add_space(6.0);
-                ui.label("Имя профиля");
+                ui.label("Display name");
                 let name_resp = ui.add(
                     egui::TextEdit::singleline(&mut self.settings.account.display_name)
-                        .hint_text("Имя пользователя")
+                        .hint_text("Developer")
                         .desired_width(f32::INFINITY),
                 );
                 if name_resp.changed() {
@@ -1008,32 +1178,32 @@ impl CoreIdeApp {
                 ui.add_space(10.0);
                 ui.horizontal_wrapped(|ui| {
                     if !self.settings.account.signed_in {
-                        if material_button(ui, "Войти", t, true).clicked() {
+                        if material_button(ui, "Sign in", t, true).clicked() {
                             let email = self.settings.account.email.trim().to_string();
                             if email.is_empty() || !email.contains('@') {
-                                self.settings.account.status = "Введите корректный email для входа".into();
-                                self.status = "Не удалось войти: некорректный email".into();
+                                self.settings.account.status = "Enter a valid email to sign in.".into();
+                                self.status = "Account: invalid email.".into();
                             } else {
                                 self.settings.account.signed_in = true;
                                 if self.settings.account.display_name.trim().is_empty() {
-                                    let name = email.split('@').next().unwrap_or("Пользователь").to_string();
+                                    let name = email.split('@').next().unwrap_or("User").to_string();
                                     self.settings.account.display_name = name;
                                 }
-                                self.settings.account.status = "Вход выполнен (локально)".into();
-                                self.status = "Аккаунт: вход выполнен (локальная заглушка)".into();
+                                self.settings.account.status = "Signed in (local placeholder).".into();
+                                self.status = "Account: signed in (local placeholder).".into();
                                 self.mark_settings_dirty();
                             }
                         }
                     } else {
-                        if material_button(ui, "Выйти", t, false).clicked() {
+                        if material_button(ui, "Sign out", t, false).clicked() {
                             self.settings.account.signed_in = false;
-                            self.settings.account.status = "Вы вышли из аккаунта (локально)".into();
-                            self.status = "Аккаунт: выполнен выход".into();
+                            self.settings.account.status = "Signed out (local placeholder).".into();
+                            self.status = "Account: signed out.".into();
                             self.mark_settings_dirty();
                         }
                     }
 
-                    if material_button(ui, "Синхронизировать", t, false).clicked() {
+                    if material_button(ui, "Sync", t, false).clicked() {
                         self.sync_account_stub();
                     }
                 });
@@ -1041,33 +1211,15 @@ impl CoreIdeApp {
                 ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(6.0);
-                ui.label(RichText::new("Статус").small().color(t.on_surface_variant));
-                ui.label(
-                    RichText::new(if self.settings.account.status.is_empty() {
-                        "Нет действий".to_string()
-                    } else {
-                        self.settings.account.status.clone()
-                    })
-                    .color(t.on_surface),
-                );
+                ui.label(RichText::new("Status").small().color(t.on_surface_variant));
+                ui.label(RichText::new(if self.settings.account.status.is_empty() { "No activity yet".to_string() } else { self.settings.account.status.clone() }).color(t.on_surface));
                 ui.add_space(4.0);
-                ui.label(RichText::new("Последняя синхронизация").small().color(t.on_surface_variant));
-                ui.label(
-                    RichText::new(if self.settings.account.last_sync.is_empty() {
-                        "ещё не выполнялась".to_string()
-                    } else {
-                        self.settings.account.last_sync.clone()
-                    })
-                    .color(t.on_surface),
-                );
+                ui.label(RichText::new("Last sync").small().color(t.on_surface_variant));
+                ui.label(RichText::new(if self.settings.account.last_sync.is_empty() { "Never".to_string() } else { self.settings.account.last_sync.clone() }).color(t.on_surface));
             });
 
         ui.add_space(10.0);
-        ui.label(
-            RichText::new("Примечание: это локальная заглушка без сетевой авторизации. Готово для подключения реального backend позже.")
-                .small()
-                .color(t.on_surface_variant),
-        );
+        ui.label(RichText::new("Note: this is a local UI stub. A real backend can be connected later.").small().color(t.on_surface_variant));
     }
 }
 
@@ -1215,14 +1367,28 @@ fn language_options() -> &'static [&'static str] {
     ]
 }
 
-fn highlight_code(
-    ui: &egui::Ui,
+fn build_plain_text_job(text: &str, font_size: f32, color: Color32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        text,
+        0.0,
+        egui::TextFormat {
+            font_id: FontId::monospace(font_size),
+            color,
+            ..Default::default()
+        },
+    );
+    job
+}
+
+fn build_highlight_job(
     syntax_set: &SyntaxSet,
     theme_set: &ThemeSet,
     text: &str,
     language: &str,
     font_size: f32,
     dark: bool,
+    fallback_color: Color32,
 ) -> egui::text::LayoutJob {
     let syntax = syntax_set
         .find_syntax_by_name(language)
@@ -1231,11 +1397,9 @@ fn highlight_code(
         .unwrap_or_else(|| syntax_set.find_syntax_plain_text());
 
     let theme_name = pick_syntect_theme(theme_set, dark);
-    let theme = theme_set
-        .themes
-        .get(theme_name)
-        .or_else(|| theme_set.themes.values().next())
-        .unwrap();
+    let Some(theme) = theme_set.themes.get(theme_name).or_else(|| theme_set.themes.values().next()) else {
+        return build_plain_text_job(text, font_size, fallback_color);
+    };
 
     let mut h = HighlightLines::new(syntax, theme);
     let mut job = egui::text::LayoutJob::default();
@@ -1245,18 +1409,18 @@ fn highlight_code(
         for (style, part) in ranges {
             let fg = style.foreground;
             let color = Color32::from_rgb(fg.r, fg.g, fg.b);
-            let mut fmt = egui::TextFormat::default();
-            fmt.font_id = FontId::monospace(font_size);
-            fmt.color = color;
+            let mut fmt = egui::TextFormat {
+                font_id: FontId::monospace(font_size),
+                color,
+                ..Default::default()
+            };
             if style.font_style.contains(FontStyle::ITALIC) {
                 fmt.italics = true;
             }
             if style.font_style.contains(FontStyle::UNDERLINE) {
                 fmt.underline = Stroke::new(1.0_f32, color);
             }
-            if style.font_style.contains(FontStyle::BOLD) {
-                // egui doesn't have bold font toggle in TextFormat directly; keep color/style emphasis.
-            }
+            // Bold is not directly represented in egui TextFormat; color/style carry emphasis.
             job.append(part, 0.0, fmt);
         }
     }
@@ -1267,7 +1431,7 @@ fn highlight_code(
             0.0,
             egui::TextFormat {
                 font_id: FontId::monospace(font_size),
-                color: ui.visuals().text_color(),
+                color: fallback_color,
                 ..Default::default()
             },
         );
