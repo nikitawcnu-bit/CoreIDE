@@ -64,35 +64,52 @@ jobs:
           path: ${{ matrix.artifact }}
 
   build-android:
-    name: Build Android (experimental)
+    name: Build Android APK
     runs-on: ubuntu-latest
     continue-on-error: true
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    defaults:
+      run:
+        working-directory: android
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          targets: aarch64-linux-android
-      - name: Install cargo-apk
-        run: cargo install cargo-apk
-      - name: Install Android deps
-        uses: android-actions/setup-android@v3
-      - name: Install NDK
-        run: sdkmanager "ndk;26.1.10909125" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-      - name: Build APK (best effort)
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK packages
         run: |
-          echo "Android build requires mobile-specific app setup; keeping as experimental artifact step."
-          echo "TODO: configure android manifest/cargo-apk for CoreIDE mobile." > ANDROID_BUILD_NOTE.txt
-      - name: Upload note
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare artifact
+        run: cp app/build/outputs/apk/debug/app-debug.apk ../CoreIDE-android-debug.apk
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CoreIDE-android-note
-          path: ANDROID_BUILD_NOTE.txt
+          name: CoreIDE-android-debug.apk
+          path: CoreIDE-android-debug.apk
 
   release:
     name: Create GitHub Release
-    needs: [build-desktop]
+    needs: [build-desktop, build-android]
+    if: always() && needs.build-desktop.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -114,5 +131,6 @@ jobs:
           files: |
             dist/**/CoreIDE-windows-x64.exe
             dist/**/CoreIDE-linux-x64
+            dist/**/CoreIDE-android-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
