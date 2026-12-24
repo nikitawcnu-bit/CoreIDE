@@ -568,7 +568,9 @@ fn cleanup_expired_codes(state: &mut InnerState) {
         .pending_device_codes
         .iter()
         .filter_map(|(k, v)| {
-            if v.expires_at < now && !v.confirmed {
+            // Remove expired codes (both confirmed and unconfirmed) to avoid memory growth.
+            // Confirmed agent records are stored separately and are not affected.
+            if v.expires_at < now {
                 Some(k.clone())
             } else {
                 None

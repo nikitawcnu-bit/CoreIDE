@@ -1,6 +1,7 @@
 ﻿use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::Json;
+use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -9,12 +10,12 @@ use crate::models::{
     DeviceCodeRequest, DeviceCodeResponse, PairConfirmRequest, PairConfirmResponse, PairPollRequest,
     PairPollResponse,
 };
-use crate::routes::util::{bearer_token, clean_opt_string, clean_string_list};
+use crate::routes::util::{bearer_token, clean_opt_string, clean_string_list, AppJson};
 use crate::state::AppState;
 
 pub async fn create_device_code(
     State(state): State<AppState>,
-    Json(payload): Json<DeviceCodeRequest>,
+    AppJson(payload): AppJson<DeviceCodeRequest>,
 ) -> Result<Json<DeviceCodeResponse>, ApiError> {
     let device_name = normalize_name(&payload.device_name, "device_name")?;
     let platform = normalize_platform(&payload.platform)?;
@@ -22,15 +23,19 @@ pub async fn create_device_code(
     let capabilities = clean_string_list(payload.capabilities, 32, 64);
 
     let response = state
-        .create_device_code(device_name, platform, client_version, capabilities)
+        .create_device_code(device_name.clone(), platform.clone(), client_version, capabilities)
         .await;
+    info!(
+        "pair.device_code.created device_name={} platform={} expires_in={}s",
+        device_name, platform, response.expires_in_seconds
+    );
 
     Ok(Json(response))
 }
 
 pub async fn confirm_pairing(
     State(state): State<AppState>,
-    Json(payload): Json<PairConfirmRequest>,
+    AppJson(payload): AppJson<PairConfirmRequest>,
 ) -> Result<Json<PairConfirmResponse>, ApiError> {
     let user_code = payload.user_code.trim();
     if user_code.is_empty() {
@@ -53,8 +58,12 @@ pub async fn confirm_pairing(
     let (agent, access_token) = state
         .confirm_device_code(user_code, device_name, platform)
         .await
-        .map_err(|code| ApiError::from_code(&code))?;
+        .map_err(|code| {
+            warn!("pair.confirm failed code={}", code);
+            ApiError::from_code(&code)
+        })?;
 
+    info!("pair.confirm success agent_id={} name={}", agent.id, agent.name);
     Ok(Json(PairConfirmResponse {
         paired: true,
         agent,
@@ -64,7 +73,7 @@ pub async fn confirm_pairing(
 
 pub async fn poll_pairing(
     State(state): State<AppState>,
-    Json(payload): Json<PairPollRequest>,
+    AppJson(payload): AppJson<PairPollRequest>,
 ) -> Result<Json<PairPollResponse>, ApiError> {
     let device_code = payload.device_code.trim();
     if device_code.is_empty() {
@@ -111,6 +120,7 @@ pub async fn revoke_agent(
         .revoke_agent(id)
         .await
         .map_err(|code| ApiError::from_code(&code))?;
+    info!("agent.revoked agent_id={}", deleted_id);
     Ok(Json(DeleteAgentResponse {
         ok: true,
         deleted_id,
@@ -120,7 +130,7 @@ pub async fn revoke_agent(
 pub async fn heartbeat_agent(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(payload): Json<AgentHeartbeatRequest>,
+    AppJson(payload): AppJson<AgentHeartbeatRequest>,
 ) -> Result<Json<AgentHeartbeatResponse>, ApiError> {
     let token = bearer_token(&headers)?;
     let status = clean_opt_string(payload.status, 32);

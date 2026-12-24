@@ -3,8 +3,10 @@ use axum::Json;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use tracing::debug;
 use uuid::Uuid;
 
+use crate::routes::util::AppJson;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -63,7 +65,7 @@ impl RpcResponse {
 
 pub async fn handle_mcp(
     State(state): State<AppState>,
-    Json(req): Json<RpcRequest>,
+    AppJson(req): AppJson<RpcRequest>,
 ) -> Json<RpcResponse> {
     let id = req.id.clone().unwrap_or(Value::Null);
     let method = req.method.as_str();
@@ -71,6 +73,7 @@ pub async fn handle_mcp(
     // JSON-RPC notifications (no id) are acknowledged with a null-id success payload.
     // This keeps the endpoint simple for curl/mobile clients while remaining tolerant.
     let is_notification = req.id.is_none();
+    debug!("mcp.request method={} notification={}", method, is_notification);
 
     let response = match method {
         "initialize" => RpcResponse::success(
@@ -211,13 +214,19 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
                 "auth_mode": state.auth_mode(),
                 "mcp": {
                     "endpoint": "/mcp",
-                    "methods": ["initialize", "ping", "tools/list", "tools/call"]
+                    "protocolVersion": "2024-11-05",
+                    "methods": ["initialize", "ping", "tools/list", "tools/call", "notifications/initialized"]
                 },
                 "endpoints": {
                     "health": "/health",
+                    "version": "/version",
                     "info": "/info",
                     "ws": "/ws",
-                    "mobile": "/mobile"
+                    "mobile": "/mobile",
+                    "pair_device_code": "/api/v1/pair/device-code",
+                    "pair_confirm": "/api/v1/pair/confirm",
+                    "pair_poll": "/api/v1/pair/poll",
+                    "agents": "/api/v1/agents"
                 }
             })),
         ),
@@ -267,6 +276,7 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
             if let Err(msg) = validate_platform(&platform) {
                 return tool_error(id, "invalid_argument", &msg);
             }
+            let platform = platform.trim().to_lowercase();
             let client_version = optional_string_arg(arguments, "client_version").map(|v| truncate_chars(&v, 64));
             let capabilities = optional_string_array_arg(arguments, "capabilities", 32, 64);
             let pair = state

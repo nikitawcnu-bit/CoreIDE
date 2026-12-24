@@ -422,6 +422,7 @@
           <div class="row">
             <button class="btn" id="btnPair" type="button">Создать код</button>
             <button class="btn secondary" id="btnCopyCode" type="button">Скопировать код</button>
+            <button class="btn ghost" id="btnPairPoll" type="button">Проверить статус</button>
           </div>
 
           <div class="code-hero" id="pairBox">
@@ -553,9 +554,11 @@
         lastHealth: null,
         lastVersion: null,
         lastPairCode: '',
+        lastPairDeviceCode: '',
         lastPairResponse: null,
         agents: [],
         autoRefreshTimer: null,
+        pairPollTimer: null,
         mcpTools: [],
         busy: {}
       };
@@ -592,6 +595,7 @@
         platform: $('platform'),
         btnPair: $('btnPair'),
         btnCopyCode: $('btnCopyCode'),
+        btnPairPoll: $('btnPairPoll'),
         pairBox: $('pairBox'),
         pairCode: $('pairCode'),
         pairHint: $('pairHint'),
@@ -909,8 +913,8 @@
           });
           if (!data.token) {
             saveSession(null);
-            els.authResult.textContent = 'Регистрация создана, но токен не выдан. Подтвердите email (если требуется) и затем войдите.';
-            toast('Подтвердите email и войдите', 'warn');
+            els.authResult.textContent = 'Регистрация принята, но токен не выдан. Подтвердите email (если требуется) и затем войдите.';
+            toast('Подтвердите email, затем войдите', 'warn');
             return;
           }
           saveSession(data);
@@ -950,7 +954,7 @@
           toast('Сначала войдите в аккаунт', 'warn');
           return;
         }
-        els.authResult.textContent = 'Запрос профиля...';
+        els.authResult.textContent = 'Загрузка профиля...';
         try {
           const data = await apiFetch('/api/v1/auth/me', { headers: Object.assign({}, authHeaders()) });
           const next = Object.assign({}, state.session, { user: data });
@@ -993,7 +997,7 @@
         if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone/iPad';
         if (/Windows/i.test(ua)) return 'Windows устройство';
         if (/Macintosh/i.test(ua)) return 'Mac устройство';
-        return 'Мобильный браузер';
+        return 'Мобильное устройство';
       }
 
       function defaultPlatform() {
@@ -1006,9 +1010,23 @@
         return 'web';
       }
 
+      function stopPairPolling() {
+        if (state.pairPollTimer) {
+          clearTimeout(state.pairPollTimer);
+          state.pairPollTimer = null;
+        }
+      }
+
+      function schedulePairPoll(delayMs) {
+        stopPairPolling();
+        const ms = Math.max(1500, Number(delayMs) || 5000);
+        state.pairPollTimer = setTimeout(() => { pollPairStatus(true); }, ms);
+      }
+
       async function createPairCode() {
         const deviceName = els.deviceName.value.trim() || defaultDeviceName();
         const platform = els.platform.value.trim() || defaultPlatform();
+        stopPairPolling();
         els.pairResult.textContent = 'Создаём код привязки...';
         els.pairBadge.textContent = 'Создание...';
         els.pairBadge.className = 'card-badge warn';
@@ -1019,22 +1037,24 @@
             body: JSON.stringify({ device_name: deviceName, platform: platform })
           });
           state.lastPairCode = data.user_code || '';
+          state.lastPairDeviceCode = data.device_code || '';
           state.lastPairResponse = data;
           els.pairCode.textContent = state.lastPairCode || '------';
           els.pairExpiryChip.textContent = 'Срок: ' + fmtDuration(data.expires_in_seconds || 600);
           els.pairIntervalChip.textContent = 'Интервал: ' + (data.interval_seconds || 5) + ' сек.';
           const hintParts = [];
           hintParts.push('Устройство: ' + deviceName + ' (' + platform + ')');
-          if (data.verification_uri) hintParts.push('URI подтверждения: ' + data.verification_uri);
-          if (data.device_code) hintParts.push('Device code получен сервером.');
+          if (data.verification_uri) hintParts.push('Адрес подтверждения: ' + data.verification_uri);
+          if (data.device_code) hintParts.push('Device code сохранён для авто-проверки статуса.');
           els.pairHint.textContent = hintParts.join('\n');
           els.pairBox.classList.add('show');
-          els.pairResult.textContent = 'Код создан. Подтвердите его на другом устройстве/клиенте или через форму подтверждения.';
-          els.pairBadge.textContent = 'Код готов';
-          els.pairBadge.className = 'card-badge ok';
+          els.pairResult.textContent = 'Код готов. Введите его на устройстве, которое нужно подключить, или подтвердите вручную ниже. Статус проверяется автоматически.';
+          els.pairBadge.textContent = 'Ожидает подтверждения';
+          els.pairBadge.className = 'card-badge info';
           els.confirmCodeInput.value = state.lastPairCode;
-          toast('Код привязки создан', 'ok');
+          toast('Код создан', 'ok');
           renderSummary();
+          schedulePairPoll((data.interval_seconds || 5) * 1000);
         } catch (e) {
           els.pairResult.textContent = 'Ошибка создания кода: ' + e.message;
           els.pairBadge.textContent = 'Ошибка';
@@ -1043,10 +1063,76 @@
         }
       }
 
+      async function pollPairStatus(silent) {
+        const deviceCode = state.lastPairDeviceCode;
+        if (!deviceCode) {
+          if (!silent) toast('Сначала создайте код', 'warn');
+          return;
+        }
+        try {
+          const data = await apiFetch('/api/v1/pair/poll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device_code: deviceCode })
+          });
+          const status = (data && data.status) ? String(data.status) : 'unknown';
+          if (status === 'pending') {
+            els.pairBadge.textContent = 'Ожидает подтверждения';
+            els.pairBadge.className = 'card-badge info';
+            els.pairResult.textContent = 'Ожидание подтверждения кода...';
+            const retryMs = ((data.retry_in_seconds || 5) * 1000);
+            schedulePairPoll(retryMs);
+            return;
+          }
+          stopPairPolling();
+          if (status === 'confirmed') {
+            els.pairBadge.textContent = 'Подтверждено';
+            els.pairBadge.className = 'card-badge ok';
+            const agent = data.agent || {};
+            const parts = ['Устройство подтверждено и привязано.'];
+            if (agent.name) parts.push('Устройство: ' + agent.name);
+            if (agent.platform) parts.push('Платформа: ' + agent.platform);
+            if (agent.id) parts.push('ID: ' + agent.id);
+            if (data.access_token) parts.push('Токен агента получен сервером (скрыт в интерфейсе).');
+            els.pairResult.textContent = parts.join('\n');
+            if (!silent) toast('Устройство привязано', 'ok');
+            await loadAgents(true);
+            return;
+          }
+          if (status === 'expired') {
+            els.pairBadge.textContent = 'Код истёк';
+            els.pairBadge.className = 'card-badge warn';
+            els.pairResult.textContent = 'Срок действия кода истёк. Создайте новый код.';
+            if (!silent) toast('Код истёк', 'warn');
+            return;
+          }
+          els.pairBadge.textContent = 'Статус: ' + status;
+          els.pairBadge.className = 'card-badge warn';
+          els.pairResult.textContent = 'Статус привязки: ' + status;
+        } catch (e) {
+          stopPairPolling();
+          const msg = String(e.message || e);
+          if (msg.indexOf('expired') >= 0) {
+            els.pairBadge.textContent = 'Код истёк';
+            els.pairBadge.className = 'card-badge warn';
+            els.pairResult.textContent = 'Срок действия кода истёк. Создайте новый код.';
+          } else if (msg.indexOf('not_found') >= 0 || msg.indexOf('not found') >= 0) {
+            els.pairBadge.textContent = 'Код не найден';
+            els.pairBadge.className = 'card-badge warn';
+            els.pairResult.textContent = 'Код не найден на сервере. Возможно, сервер был перезапущен (in-memory состояние очищено). Создайте новый код.';
+          } else {
+            els.pairBadge.textContent = 'Ошибка проверки';
+            els.pairBadge.className = 'card-badge bad';
+            els.pairResult.textContent = 'Ошибка проверки статуса: ' + msg;
+          }
+          if (!silent) toast('Не удалось проверить статус', 'bad');
+        }
+      }
+
       async function copyPairCode() {
         const code = state.lastPairCode || (els.pairCode.textContent || '').trim();
         if (!code || code === '------') {
-          els.pairResult.textContent = 'Сначала создайте код привязки.';
+          els.pairResult.textContent = 'Сначала создайте код.';
           toast('Сначала создайте код', 'warn');
           return;
         }
@@ -1070,7 +1156,7 @@
             toast('Код скопирован', 'ok');
           } else {
             els.pairResult.textContent = 'Не удалось скопировать автоматически. Код: ' + code;
-            toast('Не удалось скопировать автоматически', 'warn');
+            toast('Скопируйте код вручную', 'warn');
           }
         }
       }
@@ -1093,14 +1179,18 @@
           });
           const agent = data.agent || {};
           const lines = [];
-          lines.push('Привязка подтверждена.');
+          lines.push('Устройство подтверждено.');
           lines.push('Устройство: ' + (agent.name || deviceName));
           lines.push('Платформа: ' + (agent.platform || platform));
           lines.push('Статус: ' + (agent.status || '-'));
           lines.push('ID: ' + (agent.id || '-'));
-          if (data.access_token) lines.push('Access token: ' + shortToken(data.access_token));
+          if (data.access_token) lines.push('Токен агента: получен (скрыт).');
           els.confirmResult.textContent = lines.join('\n');
-          toast('Привязка подтверждена', 'ok');
+          els.pairBadge.textContent = 'Подтверждено';
+          els.pairBadge.className = 'card-badge ok';
+          els.pairResult.textContent = 'Код подтверждён вручную. Устройство добавлено в список агентов.';
+          stopPairPolling();
+          toast('Код подтверждён', 'ok');
           await loadAgents(true);
         } catch (e) {
           els.confirmResult.textContent = 'Ошибка подтверждения: ' + e.message;
@@ -1129,9 +1219,13 @@
           const statusRaw = (a.status || 'unknown').toString();
           const status = escapeHtml(statusRaw);
           const id = escapeHtml(a.id || '-');
+          const idRaw = String(a.id || '');
           const paired = escapeHtml(fmtTime(a.paired_at));
           const seen = escapeHtml(fmtTime(a.last_seen_at));
-          const badgeClass = statusRaw.toLowerCase() === 'paired' ? '' : 'offline';
+          const version = escapeHtml(a.client_version || '-');
+          const caps = Array.isArray(a.capabilities) && a.capabilities.length ? escapeHtml(a.capabilities.join(', ')) : '-';
+          const badgeClass = statusRaw.toLowerCase() === 'online' ? '' : (statusRaw.toLowerCase() === 'paired' ? '' : 'offline');
+          const canRevoke = !!idRaw;
           return '' +
             '<div class="agent">' +
               '<div class="agent-top">' +
@@ -1143,9 +1237,35 @@
                 '<div class="meta-item"><span class="meta-k">ID:</span><span class="meta-v mono">' + id + '</span></div>' +
                 '<div class="meta-item"><span class="meta-k">Привязан:</span><span class="meta-v">' + paired + '</span></div>' +
                 '<div class="meta-item"><span class="meta-k">Последняя активность:</span><span class="meta-v">' + seen + '</span></div>' +
+                '<div class="meta-item"><span class="meta-k">Версия клиента:</span><span class="meta-v mono">' + version + '</span></div>' +
+                '<div class="meta-item"><span class="meta-k">Возможности:</span><span class="meta-v">' + caps + '</span></div>' +
+              '</div>' +
+              '<div class="row mt-12">' +
+                (canRevoke ? '<button class="btn secondary small" data-agent-revoke="' + escapeHtml(idRaw) + '" type="button">Отключить</button>' : '') +
               '</div>' +
             '</div>';
         }).join('');
+
+        els.agentsList.querySelectorAll('[data-agent-revoke]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-agent-revoke');
+            if (!id) return;
+            const ok = window.confirm('Отключить устройство ' + id + '?');
+            if (!ok) return;
+            btn.disabled = true;
+            btn.textContent = 'Отключение...';
+            try {
+              await apiFetch('/api/v1/agents/' + encodeURIComponent(id), { method: 'DELETE' });
+              toast('Устройство отключено', 'ok');
+              await loadAgents(true);
+            } catch (e) {
+              toast('Не удалось отключить: ' + e.message, 'bad');
+              btn.disabled = false;
+              btn.textContent = 'Отключить';
+            }
+          });
+        });
+
         renderSummary();
       }
 
@@ -1330,26 +1450,42 @@
             els.mcpBadge.textContent = 'OK';
             els.mcpBadge.className = 'card-badge ok';
             toast('Инструмент выполнен: ' + name, 'ok');
-            if (name === 'create_pair_code') {
-              const payload = (((res || {}).result || {}).structuredContent) || null;
-              if (payload && payload.user_code) {
-                state.lastPairCode = payload.user_code;
-                state.lastPairResponse = payload;
-                els.pairCode.textContent = payload.user_code;
-                els.pairExpiryChip.textContent = 'Срок: ' + fmtDuration(payload.expires_in_seconds || 600);
-                els.pairIntervalChip.textContent = 'Интервал: ' + (payload.interval_seconds || 5) + ' сек.';
-                els.pairHint.textContent = 'Код создан через MCP инструмент create_pair_code.';
-                els.pairBox.classList.add('show');
-                els.confirmCodeInput.value = payload.user_code;
-                els.pairResult.textContent = 'Код создан через MCP и готов к подтверждению.';
-                els.pairBadge.textContent = 'Код готов';
-                els.pairBadge.className = 'card-badge ok';
-              }
+            const payload = (((res || {}).result || {}).structuredContent) || null;
+            if (name === 'create_pair_code' && payload && payload.user_code) {
+              state.lastPairCode = payload.user_code;
+              state.lastPairDeviceCode = payload.device_code || state.lastPairDeviceCode || '';
+              state.lastPairResponse = payload;
+              els.pairCode.textContent = payload.user_code;
+              els.pairExpiryChip.textContent = 'Срок: ' + fmtDuration(payload.expires_in_seconds || 600);
+              els.pairIntervalChip.textContent = 'Интервал: ' + (payload.interval_seconds || 5) + ' сек.';
+              els.pairHint.textContent = 'Код создан через MCP инструмент create_pair_code.';
+              els.pairBox.classList.add('show');
+              els.confirmCodeInput.value = payload.user_code;
+              els.pairResult.textContent = 'Код создан через MCP и готов к подтверждению. Авто-проверка статуса включена.';
+              els.pairBadge.textContent = 'Ожидает подтверждения';
+              els.pairBadge.className = 'card-badge info';
+              stopPairPolling();
+              if (state.lastPairDeviceCode) schedulePairPoll((payload.interval_seconds || 5) * 1000);
             }
-            if (name === 'list_agents') {
-              const payload = (((res || {}).result || {}).structuredContent) || null;
-              if (payload && Array.isArray(payload.agents)) {
-                renderAgents(payload.agents);
+            if (name === 'list_agents' && payload && Array.isArray(payload.agents)) {
+              renderAgents(payload.agents);
+            }
+            if (name === 'revoke_agent' && payload && payload.ok) {
+              await loadAgents(true);
+            }
+            if (name === 'get_pair_status' && payload) {
+              if (payload.status === 'confirmed') {
+                stopPairPolling();
+                els.pairBadge.textContent = 'Подтверждено';
+                els.pairBadge.className = 'card-badge ok';
+                els.pairResult.textContent = 'Статус из MCP: устройство подтверждено.';
+                await loadAgents(true);
+              } else if (payload.status === 'pending') {
+                els.pairBadge.textContent = 'Ожидает подтверждения';
+                els.pairBadge.className = 'card-badge info';
+                els.pairResult.textContent = 'Статус из MCP: ожидание подтверждения.';
+              } else if (payload.status) {
+                els.pairResult.textContent = 'Статус из MCP: ' + payload.status;
               }
             }
           }
@@ -1445,6 +1581,7 @@
 
         els.btnPair.addEventListener('click', withBusy(els.btnPair, 'pair', createPairCode, 'Создание...'));
         els.btnCopyCode.addEventListener('click', copyPairCode);
+        els.btnPairPoll.addEventListener('click', withBusy(els.btnPairPoll, 'pairPoll', async () => { await pollPairStatus(false); }, 'Проверка...'));
         els.btnConfirmCode.addEventListener('click', withBusy(els.btnConfirmCode, 'confirm', confirmPairCode, 'Подтверждение...'));
         els.btnUseLastCode.addEventListener('click', () => {
           if (state.lastPairCode) {
@@ -1478,6 +1615,14 @@
           if (e.key === 'Enter') {
             e.preventDefault();
             els.btnConfirmCode.click();
+          }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            stopPairPolling();
+          } else if (state.lastPairDeviceCode && els.pairBadge.textContent.indexOf('Ожидает') >= 0) {
+            schedulePairPoll(1000);
           }
         });
       }

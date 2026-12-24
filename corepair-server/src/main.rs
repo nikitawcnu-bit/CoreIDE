@@ -65,8 +65,10 @@ fn init_tracing() {
 fn build_cors_layer() -> CorsLayer {
     // Default: permissive for local/mobile MVP.
     // Optional: set COREPAIR_CORS_ORIGINS to a comma-separated list of origins.
-    let origins = std::env::var("COREPAIR_CORS_ORIGINS")
-        .ok()
+    // Use "*" (or leave unset) for permissive mode.
+    let origins_raw = std::env::var("COREPAIR_CORS_ORIGINS").ok();
+    let origins = origins_raw
+        .as_deref()
         .map(|v| {
             v.split(',')
                 .map(|s| s.trim().to_string())
@@ -84,15 +86,27 @@ fn build_cors_layer() -> CorsLayer {
             Method::PUT,
             Method::PATCH,
         ])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT]);
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            header::ORIGIN,
+        ])
+        .max_age(std::time::Duration::from_secs(600));
 
     match origins {
         Some(list) => {
+            if list.iter().any(|o| o == "*") {
+                info!("CORS mode: permissive (* from COREPAIR_CORS_ORIGINS)");
+                return base.allow_origin(Any);
+            }
             let mut parsed: Vec<HeaderValue> = Vec::new();
             for origin in list {
                 match origin.parse::<HeaderValue>() {
                     Ok(value) => parsed.push(value),
-                    Err(_) => tracing::warn!("Ignoring invalid COREPAIR_CORS_ORIGINS entry: {}", origin),
+                    Err(_) => {
+                        tracing::warn!("Ignoring invalid COREPAIR_CORS_ORIGINS entry: {}", origin)
+                    }
                 }
             }
             if parsed.is_empty() {
@@ -103,7 +117,10 @@ fn build_cors_layer() -> CorsLayer {
                 base.allow_origin(parsed)
             }
         }
-        None => base.allow_origin(Any),
+        None => {
+            info!("CORS mode: permissive (default)");
+            base.allow_origin(Any)
+        }
     }
 }
 

@@ -177,23 +177,23 @@ struct CommandAction {
 
 fn command_actions() -> &'static [CommandAction] {
     &[
-        CommandAction { id: "open", label: "Open file", detail: "Pick a file from disk" },
+        CommandAction { id: "open", label: "Open file", detail: "Ctrl+O" },
         CommandAction { id: "open_folder", label: "Open folder", detail: "Set explorer root folder" },
-        CommandAction { id: "save", label: "Save file", detail: "Save active tab" },
-        CommandAction { id: "save_as", label: "Save as", detail: "Save active tab to a new path" },
-        CommandAction { id: "new", label: "New tab", detail: "Create a new untitled tab" },
-        CommandAction { id: "close_tab", label: "Close tab", detail: "Close active tab" },
-        CommandAction { id: "next_tab", label: "Next tab", detail: "Switch to next tab" },
-        CommandAction { id: "prev_tab", label: "Previous tab", detail: "Switch to previous tab" },
-        CommandAction { id: "find", label: "Find in file", detail: "Open find bar" },
-        CommandAction { id: "toggle_sidebar", label: "Toggle sidebar", detail: "Show/hide sidebar" },
-        CommandAction { id: "toggle_panel", label: "Toggle bottom panel", detail: "Show/hide bottom panel" },
-        CommandAction { id: "toggle_wrap", label: "Toggle word wrap", detail: "Enable/disable word wrap" },
+        CommandAction { id: "save", label: "Save file", detail: "Ctrl+S" },
+        CommandAction { id: "save_as", label: "Save as", detail: "Ctrl+Shift+S" },
+        CommandAction { id: "new", label: "New tab", detail: "Ctrl+N" },
+        CommandAction { id: "close_tab", label: "Close tab", detail: "Ctrl+W" },
+        CommandAction { id: "next_tab", label: "Next tab", detail: "Ctrl+Tab" },
+        CommandAction { id: "prev_tab", label: "Previous tab", detail: "Ctrl+Shift+Tab" },
+        CommandAction { id: "find", label: "Find in file", detail: "Ctrl+F" },
+        CommandAction { id: "toggle_sidebar", label: "Toggle sidebar", detail: "Show or hide sidebar" },
+        CommandAction { id: "toggle_panel", label: "Toggle bottom panel", detail: "Show or hide bottom panel" },
+        CommandAction { id: "toggle_wrap", label: "Toggle word wrap", detail: "Enable or disable word wrap" },
         CommandAction { id: "toggle_theme", label: "Toggle theme", detail: "Switch dark/light" },
-        CommandAction { id: "settings", label: "Open settings", detail: "Show settings panel" },
+        CommandAction { id: "settings", label: "Open settings", detail: "Ctrl+," },
         CommandAction { id: "account", label: "Open account", detail: "Show account panel" },
         CommandAction { id: "explorer", label: "Open explorer", detail: "Show explorer panel" },
-        CommandAction { id: "sync", label: "Sync account", detail: "Local sync placeholder" },
+        CommandAction { id: "sync", label: "Sync account", detail: "Local placeholder" },
         CommandAction { id: "clear_recent", label: "Clear recent files", detail: "Remove recent files list" },
     ]
 }
@@ -230,6 +230,7 @@ struct CoreIdeApp {
     find_jump: Option<usize>,
     find_focus_next: bool,
     action_log: Vec<String>,
+    pending_close_tab: Option<usize>,
 }
 
 impl CoreIdeApp {
@@ -269,6 +270,7 @@ impl CoreIdeApp {
             find_jump: None,
             find_focus_next: false,
             action_log: Vec::new(),
+            pending_close_tab: None,
         };
         app.log(settings_msg);
 
@@ -358,7 +360,16 @@ impl CoreIdeApp {
     }
 
     fn open_path(&mut self, path: PathBuf) {
+        if path.is_dir() {
+            self.explorer_dir = path;
+            self.refresh_explorer(true);
+            self.sidebar_tab = SidebarTab::Explorer;
+            self.settings.show_sidebar = true;
+            self.log(format!("Folder: {}", self.explorer_dir.display()));
+            return;
+        }
         if let Some((idx, _)) = self.tabs.iter().enumerate().find(|(_, t)| t.path.as_ref() == Some(&path)) {
+            self.pending_close_tab = None;
             self.active_tab = idx;
             self.invalidate_find();
             if self.find_open { self.recompute_find_matches(); }
@@ -370,6 +381,7 @@ impl CoreIdeApp {
                 self.push_recent_file(&path);
                 self.tabs.push(tab);
                 self.active_tab = self.tabs.len() - 1;
+                self.pending_close_tab = None;
                 self.invalidate_find();
                 if self.find_open { self.recompute_find_matches(); }
                 self.log(format!("Opened: {}", path.display()));
@@ -388,7 +400,10 @@ impl CoreIdeApp {
             p
         } else {
             let Some(tab) = self.tabs.get(tab_index) else { return; };
-            let Some(p) = FileDialog::new().set_file_name(&tab.title).save_file() else { return; };
+            let Some(p) = FileDialog::new().set_file_name(&tab.title).save_file() else {
+                self.status = "Save cancelled.".to_string();
+                return;
+            };
             p
         };
         self.write_tab_to_path(tab_index, path, content);
@@ -400,7 +415,10 @@ impl CoreIdeApp {
             let tab = &self.tabs[tab_index];
             (tab.title.clone(), tab.content.clone())
         };
-        let Some(path) = FileDialog::new().set_file_name(&default_name).save_file() else { return; };
+        let Some(path) = FileDialog::new().set_file_name(&default_name).save_file() else {
+            self.status = "Save cancelled.".to_string();
+            return;
+        };
         self.write_tab_to_path(tab_index, path, content);
     }
 
@@ -416,7 +434,9 @@ impl CoreIdeApp {
                         tab.language = detected;
                     }
                 }
+                self.pending_close_tab = None;
                 self.push_recent_file(&path);
+                self.refresh_explorer(false);
                 self.log(format!("Saved: {}", path.display()));
             }
             Err(e) => self.log(format!("Save error: {e}")),
@@ -427,12 +447,24 @@ impl CoreIdeApp {
         self.new_file_counter += 1;
         self.tabs.push(EditorTab::untitled(self.new_file_counter));
         self.active_tab = self.tabs.len() - 1;
+        self.pending_close_tab = None;
+        self.invalidate_find();
+        if self.find_open { self.recompute_find_matches(); }
         self.log("New tab created");
     }
 
     fn close_tab(&mut self, idx: usize) {
         if self.tabs.len() <= 1 || idx >= self.tabs.len() { return; }
-        let title = self.tabs[idx].title.clone();
+        let (title, dirty) = {
+            let tab = &self.tabs[idx];
+            (tab.title.clone(), tab.dirty)
+        };
+        if dirty && self.pending_close_tab != Some(idx) {
+            self.pending_close_tab = Some(idx);
+            self.status = format!("Unsaved changes in {title}. Press close again to discard.");
+            return;
+        }
+        self.pending_close_tab = None;
         self.tabs.remove(idx);
         if self.active_tab >= self.tabs.len() {
             self.active_tab = self.tabs.len() - 1;
@@ -451,6 +483,7 @@ impl CoreIdeApp {
 
     fn next_tab(&mut self) {
         if !self.tabs.is_empty() {
+            self.pending_close_tab = None;
             self.active_tab = (self.active_tab + 1) % self.tabs.len();
             self.invalidate_find();
             if self.find_open { self.recompute_find_matches(); }
@@ -459,6 +492,7 @@ impl CoreIdeApp {
 
     fn prev_tab(&mut self) {
         if !self.tabs.is_empty() {
+            self.pending_close_tab = None;
             self.active_tab = if self.active_tab == 0 { self.tabs.len() - 1 } else { self.active_tab - 1 };
             self.invalidate_find();
             if self.find_open { self.recompute_find_matches(); }
@@ -636,7 +670,12 @@ impl eframe::App for CoreIdeApp {
         if ctrl_p { self.command_palette_open = !self.command_palette_open; self.command_palette_query.clear(); self.command_palette_selected = 0; }
         if ctrl_f { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
         if ctrl_comma { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; }
-        if escape { self.command_palette_open = false; self.find_open = false; }
+        if escape {
+            self.command_palette_open = false;
+            self.command_palette_query.clear();
+            self.command_palette_selected = 0;
+            self.find_open = false;
+        }
 
         // Top bar
         egui::TopBottomPanel::top("top_bar")
@@ -644,7 +683,7 @@ impl eframe::App for CoreIdeApp {
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("CoreIDE").size(22.0).strong().color(t.primary));
-                    ui.label(RichText::new("fast / clean").small().color(t.on_surface_variant));
+                    ui.label(RichText::new("local text editor").small().color(t.on_surface_variant));
                     ui.add_space(12.0);
 
                     if material_button(ui, "New", &t, true).clicked() { self.new_tab(); }
@@ -729,19 +768,23 @@ impl eframe::App for CoreIdeApp {
                     ui.add_space(4.0);
                     match self.bottom_tab {
                         BottomTab::Terminal => {
-                            ui.label(RichText::new("Built-in terminal (placeholder).").color(t.on_surface_variant));
+                            ui.label(RichText::new("Terminal is not embedded yet.").color(t.on_surface_variant));
                             ui.add_space(4.0);
-                            ui.monospace("PS> cargo check");
-                            ui.monospace("Tip: use the system terminal for full PTY support.");
+                            ui.label(RichText::new("Use your system terminal in the project folder:").small().color(t.on_surface_variant));
+                            ui.monospace("cargo check");
                         }
                         BottomTab::Problems => {
                             let dirty_count = self.tabs.iter().filter(|tab| tab.dirty).count();
                             let mut large_files = 0usize;
+                            let mut missing_path: Option<String> = None;
                             if let Some(tab) = self.active_tab() {
                                 if tab.content.len() > MAX_HIGHLIGHT_BYTES { large_files = 1; }
+                                if let Some(p) = &tab.path {
+                                    if !p.exists() { missing_path = Some(p.display().to_string()); }
+                                }
                             }
-                            if dirty_count == 0 && large_files == 0 {
-                                ui.label(RichText::new("No issues detected.").color(t.ok));
+                            if dirty_count == 0 && large_files == 0 && missing_path.is_none() {
+                                ui.label(RichText::new("No problems detected.").color(t.ok));
                             } else {
                                 if dirty_count > 0 {
                                     ui.label(RichText::new(format!("Unsaved files: {dirty_count}")).color(t.warn));
@@ -750,7 +793,10 @@ impl eframe::App for CoreIdeApp {
                                     }
                                 }
                                 if large_files > 0 {
-                                    ui.label(RichText::new("Active file is in large-file mode (syntax highlight simplified).").color(t.warn));
+                                    ui.label(RichText::new("Active file is large; syntax highlighting is simplified.").color(t.warn));
+                                }
+                                if let Some(m) = missing_path {
+                                    ui.label(RichText::new(format!("Active file path is missing on disk: {m}")).color(t.warn));
                                 }
                             }
                         }
@@ -825,7 +871,12 @@ impl eframe::App for CoreIdeApp {
                         .show(ui, |ui| {
                             ui.horizontal_wrapped(|ui| {
                                 let path_text = tab.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "(unsaved)".to_string());
-                                ui.label(RichText::new(path_text).small().color(tclone.on_surface_variant));
+                                ui.label(RichText::new(path_text.as_str()).small().color(tclone.on_surface_variant));
+                                if tab.path.is_some() {
+                                    if ui.small_button("Copy path").on_hover_text("Copy file path").clicked() {
+                                        ui.ctx().copy_text(path_text.clone());
+                                    }
+                                }
                                 ui.separator();
                                 ui.label(RichText::new("Language").small().color(tclone.on_surface_variant));
                                 egui::ComboBox::from_id_salt("language_selector")
@@ -891,7 +942,13 @@ impl eframe::App for CoreIdeApp {
                 if find_query_changed {
                     self.recompute_find_matches();
                     if !self.find_matches.is_empty() {
-                        self.find_match_index = 0;
+                        // Jump to first match when query changes.
+                        self.find_match_index = self.find_matches.len() - 1;
+                        if !find_next_clicked && !find_prev_clicked {
+                            self.jump_find(true);
+                        }
+                    } else if !self.find_query.is_empty() {
+                        self.status = "No matches".to_string();
                     }
                 }
                 if find_prev_clicked { self.jump_find(false); }
@@ -1098,6 +1155,7 @@ impl CoreIdeApp {
 
             if let Some(i) = to_activate {
                 if self.active_tab != i {
+                    self.pending_close_tab = None;
                     self.active_tab = i;
                     self.invalidate_find();
                     if self.find_open { self.recompute_find_matches(); }
@@ -1164,6 +1222,17 @@ impl CoreIdeApp {
                 }
             }
             if ui.small_button("Open file...").clicked() { self.open_file_dialog(); }
+            let locate_path = self.active_tab().and_then(|tab| tab.path.clone());
+            if ui.small_button("Locate active").clicked() {
+                if let Some(p) = locate_path {
+                    if let Some(parent) = p.parent() {
+                        self.explorer_dir = parent.to_path_buf();
+                        self.refresh_explorer(true);
+                    }
+                } else {
+                    self.log("Active tab has no file path yet");
+                }
+            }
         });
         ui.add_space(6.0);
 
@@ -1173,7 +1242,8 @@ impl CoreIdeApp {
         let mut nav_dir: Option<PathBuf> = None;
         egui::ScrollArea::vertical().max_height(300.0).auto_shrink([false; 2]).show(ui, |ui| {
             if self.explorer_entries.is_empty() {
-                ui.label(RichText::new("No files to show").small().color(t.on_surface_variant));
+                let msg = if self.explorer_dir.exists() { "This folder is empty." } else { "Folder not found." };
+                ui.label(RichText::new(msg).small().color(t.on_surface_variant));
             }
             for entry in &self.explorer_entries {
                 let prefix = if entry.is_dir { "[D]" } else { "[F]" };
@@ -1224,7 +1294,7 @@ impl CoreIdeApp {
 
     fn draw_settings(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
         ui.label(RichText::new("Settings").strong().size(18.0).color(t.on_surface));
-        ui.label(RichText::new("Fast, local, autosaved").small().color(t.on_surface_variant));
+        ui.label(RichText::new("Changes are saved to a local settings file.").small().color(t.on_surface_variant));
         ui.add_space(10.0);
 
         egui::Frame::new()

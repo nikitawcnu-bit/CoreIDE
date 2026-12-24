@@ -2,23 +2,24 @@
 use axum::http::HeaderMap;
 use axum::Json;
 use serde_json::json;
+use tracing::{info, warn};
 
 use crate::error::ApiError;
 use crate::models::{
     AuthConfigResponse, AuthResponse, LoginRequest, LogoutResponse, RefreshRequest, RegisterRequest,
     UserPublic,
 };
-use crate::routes::util::{bearer_token, optional_bearer_token};
+use crate::routes::util::{bearer_token, optional_bearer_token, AppJson};
 use crate::state::AppState;
 use crate::supabase::{SupabaseSession, SupabaseUser};
 
 pub async fn register(
     State(state): State<AppState>,
-    Json(payload): Json<RegisterRequest>,
+    AppJson(payload): AppJson<RegisterRequest>,
 ) -> Result<Json<AuthResponse>, ApiError> {
     validate_email(&payload.email)?;
     validate_password(&payload.password)?;
-    let email = payload.email.trim().to_string();
+    let email = payload.email.trim().to_lowercase();
     let display_name = normalize_display_name(payload.display_name, &email);
 
     if let Some(sb) = &state.supabase {
@@ -26,6 +27,7 @@ pub async fn register(
             .sign_up(&email, &payload.password, &display_name)
             .await
             .map_err(map_supabase_err)?;
+        info!("auth.register success mode=supabase email={}", email);
         return Ok(Json(session_to_auth_response(
             session,
             "supabase",
@@ -34,10 +36,14 @@ pub async fn register(
     }
 
     let (user, token) = state
-        .register_user(email, payload.password, display_name)
+        .register_user(email.clone(), payload.password, display_name)
         .await
-        .map_err(|code| ApiError::from_code(&code))?;
+        .map_err(|code| {
+            warn!("auth.register failed mode=local email={} code={}", email, code);
+            ApiError::from_code(&code)
+        })?;
 
+    info!("auth.register success mode=local user_id={}", user.id);
     Ok(Json(AuthResponse {
         token,
         refresh_token: None,
@@ -49,25 +55,30 @@ pub async fn register(
 
 pub async fn login(
     State(state): State<AppState>,
-    Json(payload): Json<LoginRequest>,
+    AppJson(payload): AppJson<LoginRequest>,
 ) -> Result<Json<AuthResponse>, ApiError> {
     validate_email(&payload.email)?;
     validate_password(&payload.password)?;
-    let email = payload.email.trim();
+    let email = payload.email.trim().to_lowercase();
 
     if let Some(sb) = &state.supabase {
         let session = sb
-            .password_login(email, &payload.password)
+            .password_login(&email, &payload.password)
             .await
             .map_err(map_supabase_err)?;
+        info!("auth.login success mode=supabase email={}", email);
         return Ok(Json(session_to_auth_response(session, "supabase", None)?));
     }
 
     let (user, token) = state
-        .login_user(email, &payload.password)
+        .login_user(&email, &payload.password)
         .await
-        .map_err(|_| ApiError::unauthorized("invalid_credentials", "Invalid email or password"))?;
+        .map_err(|_| {
+            warn!("auth.login failed mode=local email={}", email);
+            ApiError::unauthorized("invalid_credentials", "Invalid email or password")
+        })?;
 
+    info!("auth.login success mode=local user_id={}", user.id);
     Ok(Json(AuthResponse {
         token,
         refresh_token: None,
@@ -108,9 +119,11 @@ pub async fn logout(
         // Best-effort: if Supabase says token is already invalid, treat as logged out.
         if let Err((status, err)) = sb.logout(&token).await {
             if status != 401 && status != 403 {
+                warn!("auth.logout supabase error status={} code={}", status, err.code());
                 return Err(map_supabase_err((status, err)));
             }
         }
+        info!("auth.logout success mode=supabase");
         return Ok(Json(LogoutResponse {
             ok: true,
             mode: "supabase".to_string(),
@@ -122,6 +135,7 @@ pub async fn logout(
         let _ = state.revoke_local_session(&token).await;
     }
 
+    info!("auth.logout success mode=local");
     Ok(Json(LogoutResponse {
         ok: true,
         mode: "local".to_string(),
@@ -130,7 +144,7 @@ pub async fn logout(
 
 pub async fn refresh(
     State(state): State<AppState>,
-    Json(payload): Json<RefreshRequest>,
+    AppJson(payload): AppJson<RefreshRequest>,
 ) -> Result<Json<AuthResponse>, ApiError> {
     let refresh_token = payload.refresh_token.trim();
     if refresh_token.is_empty() {
@@ -142,6 +156,7 @@ pub async fn refresh(
 
     if let Some(sb) = &state.supabase {
         let session = sb.refresh(refresh_token).await.map_err(map_supabase_err)?;
+        info!("auth.refresh success mode=supabase");
         return Ok(Json(session_to_auth_response(session, "supabase", None)?));
     }
 
@@ -162,7 +177,26 @@ pub async fn config(State(state): State<AppState>) -> Json<AuthConfigResponse> {
 
 fn validate_email(email: &str) -> Result<(), ApiError> {
     let email = email.trim();
-    if email.is_empty() || !email.contains('@') || email.len() > 254 {
+    if email.is_empty() || email.len() > 254 {
+        return Err(ApiError::bad_request(
+            "invalid_email",
+            "Email must be a valid email address",
+        ));
+    }
+    // Minimal sanity check for MVP (avoid obvious garbage/control chars).
+    if email.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(ApiError::bad_request(
+            "invalid_email",
+            "Email must be a valid email address",
+        ));
+    }
+    let Some((local, domain)) = email.split_once('@') else {
+        return Err(ApiError::bad_request(
+            "invalid_email",
+            "Email must be a valid email address",
+        ));
+    };
+    if local.is_empty() || domain.is_empty() || !domain.contains('.') {
         return Err(ApiError::bad_request(
             "invalid_email",
             "Email must be a valid email address",
@@ -172,13 +206,19 @@ fn validate_email(email: &str) -> Result<(), ApiError> {
 }
 
 fn validate_password(password: &str) -> Result<(), ApiError> {
-    if password.len() < 6 {
+    if password.trim().is_empty() {
         return Err(ApiError::bad_request(
             "weak_password",
             "Password must be at least 6 characters",
         ));
     }
-    if password.len() > 256 {
+    if password.chars().count() < 6 {
+        return Err(ApiError::bad_request(
+            "weak_password",
+            "Password must be at least 6 characters",
+        ));
+    }
+    if password.chars().count() > 256 {
         return Err(ApiError::bad_request(
             "weak_password",
             "Password is too long",

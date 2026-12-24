@@ -8,6 +8,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 class CorePairApi {
@@ -156,6 +160,35 @@ class CorePairApi {
         } catch (_: Throwable) {
             null
         }
-        return parsed ?: body.takeIf { it.isNotBlank() } ?: "HTTP $code"
+        val raw = parsed ?: body.takeIf { it.isNotBlank() }?.take(200)
+        val prefix = when (code) {
+            400 -> "Bad request"
+            401 -> "Unauthorized"
+            403 -> "Forbidden"
+            404 -> "Not found"
+            408 -> "Request timeout"
+            409 -> "Conflict"
+            422 -> "Validation error"
+            429 -> "Too many requests"
+            in 500..599 -> "Server error ($code)"
+            else -> "HTTP $code"
+        }
+        return when {
+            raw.isNullOrBlank() -> prefix
+            raw.equals(prefix, ignoreCase = true) -> prefix
+            else -> "$prefix: $raw"
+        }
+    }
+
+    companion object {
+        fun friendlyMessage(t: Throwable): String {
+            return when (t) {
+                is UnknownHostException -> "Cannot resolve server address. Check the URL and your network connection."
+                is ConnectException -> "Cannot connect to server. Is CorePair running and the URL correct?"
+                is SocketTimeoutException -> "Server did not respond in time. Check network/server and try again."
+                is IOException -> t.message?.takeIf { it.isNotBlank() } ?: "Network error. Check your connection."
+                else -> t.message?.takeIf { it.isNotBlank() } ?: "Unexpected error"
+            }
+        }
     }
 }

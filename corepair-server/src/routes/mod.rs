@@ -20,6 +20,8 @@ pub fn router(state: AppState) -> Router {
         .route("/health", get(health::health))
         .route("/version", get(health::version))
         .route("/info", get(health::info))
+        .route("/api/v1/info", get(health::info))
+        .route("/api/info", get(health::info))
         .route("/mcp", post(mcp::handle_mcp))
         .route("/api/v1/auth/config", get(auth::config))
         .route("/api/v1/auth/register", post(auth::register))

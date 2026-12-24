@@ -3,741 +3,579 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CoreIDE — быстрая локальная IDE на Rust</title>
-  <meta name="description" content="CoreIDE — локальная IDE на Rust с понятным интерфейсом Liquid Glass. CorePair связывает десктоп, мобильную веб-панель, Android-компаньон и Supabase-аккаунты." />
-  <meta name="theme-color" content="#0a101a" />
-  <meta name="color-scheme" content="dark" />
+  <title>CoreIDE — локальная среда разработки на Rust</title>
+  <meta name="description" content="CoreIDE — локальная IDE на Rust с отдельным сервером CorePair для связки устройств, мобильной панели и MCP. Открытый исходный код, понятный запуск." />
+  <meta name="theme-color" content="#f6f6f3" />
+  <meta name="color-scheme" content="light" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <style>
     :root{
-      --bg:#090d15;
-      --bg2:#0d1420;
-      --surface:rgba(255,255,255,.08);
-      --surface-strong:rgba(255,255,255,.12);
-      --line:rgba(255,255,255,.14);
-      --line-strong:rgba(255,255,255,.24);
-      --text:#eef4ff;
-      --muted:#b9c7db;
-      --muted2:#8f9db2;
-      --primary:#b9d7ff;
-      --primary2:#d7c6ff;
-      --mint:#aee8c9;
-      --shadow:0 14px 36px rgba(0,0,0,.22);
-      --radius:22px;
-      --max:1180px;
+      --bg:#f6f6f3;
+      --bg-alt:#efefeb;
+      --paper:#ffffff;
+      --ink:#1d232b;
+      --muted:#5a6470;
+      --muted-2:#6b7683;
+      --line:#d9ddd8;
+      --line-strong:#c4cbc6;
+      --accent:#2f5f57;
+      --accent-soft:#e8f0ee;
+      --accent-ink:#244a44;
+      --code-bg:#1a1f24;
+      --code-ink:#e7ecef;
+      --radius:10px;
+      --max:1120px;
     }
     *{box-sizing:border-box}
     html{scroll-behavior:smooth}
     body{
       margin:0;
-      min-height:100vh;
-      color:var(--text);
-      font:16px/1.6 Inter,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
-      background:
-        radial-gradient(900px 500px at 8% -5%, rgba(130,180,255,.22), transparent 62%),
-        radial-gradient(700px 420px at 92% 2%, rgba(210,170,255,.16), transparent 64%),
-        linear-gradient(180deg, var(--bg) 0%, var(--bg2) 55%, #090e17 100%);
-      overflow-x:hidden;
-    }
-    body::before{
-      content:"";
-      position:fixed; inset:0; pointer-events:none; z-index:-1;
-      background:linear-gradient(180deg, rgba(255,255,255,.025), transparent 24%);
+      color:var(--ink);
+      background:var(--bg);
+      font:16px/1.6 "Segoe UI","Noto Sans",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+      -webkit-font-smoothing:antialiased;
+      text-rendering:optimizeLegibility;
     }
     img,svg{display:block}
     a{color:inherit}
-    code,pre,.mono{font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace}
+    code,pre,.mono{font-family:"Cascadia Mono","JetBrains Mono","Consolas","Liberation Mono",ui-monospace,monospace}
     .skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
-    .skip-link:focus{left:16px;top:16px;width:auto;height:auto;padding:10px 14px;z-index:1000;border-radius:12px;background:#182235;color:#fff;border:1px solid rgba(255,255,255,.25)}
-    .wrap{max-width:var(--max);margin:0 auto;padding:20px 20px 72px}
-    .glass{
-      background:linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.045));
-      border:1px solid var(--line);
-      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.32);
-      backdrop-filter:blur(16px) saturate(125%);
-      -webkit-backdrop-filter:blur(16px) saturate(125%);
-    }
-    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
-      .glass{background:rgba(22,30,46,.94)}
-    }
-    .nav{
-      position:sticky; top:12px; z-index:40;
-      display:flex; align-items:center; justify-content:space-between; gap:16px;
-      padding:10px 14px; margin:4px 0 10px;
-      border-radius:999px;
-    }
-    .brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:800;font-size:18px;letter-spacing:.2px;white-space:nowrap}
-    .brand-mark{
-      width:38px;height:38px;border-radius:13px;display:grid;place-items:center;flex-shrink:0;
-      background:linear-gradient(135deg,rgba(183,218,255,.96),rgba(224,198,255,.90));
-      color:#101621;border:1px solid rgba(255,255,255,.45);
-      box-shadow:0 8px 18px rgba(130,170,255,.22), inset 0 1px 0 rgba(255,255,255,.9);
-    }
-    .brand-mark svg{width:20px;height:20px}
-    .nav-links{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
-    .nav-links a{
-      text-decoration:none;color:var(--muted);padding:9px 13px;border-radius:999px;font-size:14px;font-weight:600;
-      border:1px solid transparent;transition:background .18s ease,color .18s ease,border-color .18s ease;
-    }
-    .nav-links a:hover{background:rgba(255,255,255,.08);color:var(--text);border-color:rgba(255,255,255,.10)}
-    .nav-links a.gh{color:#eaf2ff;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14)}
-    .menu-btn{display:none}
-    .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:32px;align-items:end;padding:52px 0 18px}
-    .eyebrow{
-      display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;
-      background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#eaf2ff;
-      font-size:13px;font-weight:700;
-    }
-    .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(174,232,201,.12)}
-    h1{margin:20px 0 16px;font-size:clamp(36px,5.8vw,60px);line-height:1.06;letter-spacing:-.04em;max-width:820px;text-wrap:balance}
-    .grad{background:linear-gradient(135deg,#f2f8ff 0%,#b9d7ff 40%,#decaff 75%,#cceedd 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-    .lead{margin:0;max-width:660px;font-size:19px;line-height:1.75;color:var(--muted)}
+    .skip-link:focus{left:16px;top:16px;width:auto;height:auto;padding:10px 14px;z-index:1000;border-radius:6px;background:#1d232b;color:#fff;border:2px solid #fff}
+    .wrap{max-width:var(--max);margin:0 auto;padding:0 24px 64px}
+
+    .site-header{border-bottom:1px solid var(--line);background:rgba(246,246,243,.95);position:sticky;top:0;z-index:40;backdrop-filter:saturate(110%) blur(6px);-webkit-backdrop-filter:saturate(110%) blur(6px)}
+    @supports not ((backdrop-filter: blur(1px))){.site-header{background:var(--bg)}}
+    .nav{max-width:var(--max);margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+    .brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;font-weight:700;font-size:18px;letter-spacing:-.01em;color:var(--ink)}
+    .brand-mark{width:34px;height:34px;flex-shrink:0}
+    .nav-links{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;margin:0;padding:0;list-style:none}
+    .nav-links a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:500;padding:6px 0;border-bottom:1px solid transparent}
+    .nav-links a:hover{color:var(--ink);border-bottom-color:var(--line-strong)}
+    .nav-links a.nav-gh{color:var(--ink);font-weight:600}
+
+    .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);margin:0 0 16px}
+    .eyebrow::before{content:"";width:18px;height:2px;background:var(--accent);border-radius:2px;flex-shrink:0}
+    h1{margin:0 0 18px;font-size:clamp(34px,5.2vw,56px);line-height:1.1;letter-spacing:-.035em;font-weight:700;max-width:780px;color:#161b20}
+    h2{margin:0;font-size:clamp(26px,3.6vw,38px);line-height:1.18;letter-spacing:-.025em;font-weight:700;color:#161b20}
+    h3{margin:0 0 8px;font-size:20px;line-height:1.3;letter-spacing:-.01em;font-weight:650;color:#1a2027}
+    .lead{margin:0;max-width:640px;font-size:18px;line-height:1.75;color:var(--muted)}
+    .sub{margin:12px 0 0;max-width:700px;font-size:16px;line-height:1.75;color:var(--muted)}
+
     .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
     .btn{
-      display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;
-      padding:13px 22px;border-radius:999px;text-decoration:none;font-weight:700;font-size:15px;
-      border:1px solid transparent;transition:transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
-      cursor:pointer;white-space:nowrap;
+      display:inline-flex;align-items:center;justify-content:center;gap:10px;
+      min-height:46px;padding:11px 20px;border-radius:8px;
+      font:inherit;font-size:15px;font-weight:600;text-decoration:none;
+      border:1px solid transparent;cursor:pointer;white-space:nowrap;
+      transition:background-color .15s ease,border-color .15s ease,color .15s ease;
     }
-    .btn:hover{transform:translateY(-1px)}
-    .btn:active{transform:translateY(0)}
-    .btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #b9d8ff;outline-offset:2px}
-    .btn-primary{
-      color:#101521;background:linear-gradient(135deg,rgba(183,218,255,.96),rgba(226,202,255,.93));
-      border-color:rgba(255,255,255,.45);box-shadow:0 12px 28px rgba(140,180,255,.20), inset 0 1px 0 rgba(255,255,255,.9);
-    }
-    .btn-secondary{color:var(--text);background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
-    .btn-secondary:hover{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.28)}
-    .meta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
-    .pill{
-      display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;
-      background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);color:#dce9fb;
-      font-size:13px;font-weight:600;
-    }
-    .pill .ico{width:15px;height:15px;color:#cfe2ff}
-    .hero-note{margin-top:18px;color:var(--muted2);font-size:13px;line-height:1.75;max-width:680px}
-    .hero-visual{min-width:0}
-    .preview-shell{border-radius:30px;padding:14px}
-    .app{
-      border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
-      background:linear-gradient(180deg, rgba(16,22,35,.86), rgba(10,14,23,.94));
-      box-shadow:0 12px 28px rgba(0,0,0,.24);
-    }
-    .app-top{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.04);min-width:0}
-    .d{width:10px;height:10px;border-radius:50%;flex-shrink:0}
-    .dr{background:#ff7f93}.dy{background:#ffd27f}.dg{background:#8ee8aa}
-    .app-top .title{margin-left:8px;color:#dbe7fb;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .app-top .chip{margin-left:auto;font-size:10px;font-weight:700;color:#dcecff;padding:5px 10px;border-radius:999px;background:rgba(160,210,255,.10);border:1px solid rgba(160,210,255,.18);white-space:nowrap}
-    .app-body{display:grid;grid-template-columns:170px 1fr;min-height:320px}
-    .side{padding:14px 12px;border-right:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02)}
-    .side .h{font-size:10px;color:#aebbd5;text-transform:uppercase;letter-spacing:.1em;margin:2px 0 10px 6px;font-weight:700}
-    .side .item{padding:8px 10px;border-radius:10px;color:#c7d4ea;font-size:12px;margin-bottom:4px;display:flex;align-items:center;gap:8px;border:1px solid transparent}
-    .side .item .ico{width:14px;height:14px;color:#9fb3d4}
-    .side .item.active{background:rgba(160,200,255,.16);color:#f0f6ff;border-color:rgba(170,210,255,.22)}
-    .side .item.active .ico{color:#d7eaff}
-    .editor{padding:14px 16px;font-size:12.5px;line-height:1.85;overflow:auto;min-width:0}
-    .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
-    .tab{padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.05);color:#c3d0e6;font-size:11px;border:1px solid rgba(255,255,255,.08)}
-    .tab.active{background:rgba(150,190,255,.16);color:#f0f6ff;border-color:rgba(170,210,255,.22)}
+    .btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .btn-primary{background:var(--accent);color:#f7faf9;border-color:var(--accent)}
+    .btn-primary:hover{background:#264e48;border-color:#264e48}
+    .btn-secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+    .btn-secondary:hover{background:#eceeea;border-color:#9aa39d}
+
+    .hero{padding:56px 0 28px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:end}
+    .status-line{display:inline-flex;align-items:flex-start;gap:10px;margin-top:22px;padding:10px 12px;border:1px solid #d6ddd9;background:#f1f5f3;border-radius:6px;color:#41504d;font-size:13px;line-height:1.6;font-weight:500;max-width:660px}
+    .status-dot{width:8px;height:8px;border-radius:50%;background:#5a8a6a;flex-shrink:0;margin-top:6px;box-shadow:0 0 0 3px rgba(90,138,106,.14)}
+    .meta-row{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:22px;padding:0;list-style:none;color:var(--muted-2);font-size:13px}
+    .meta-row li{display:inline-flex;align-items:center;gap:8px}
+    .meta-row li+li::before{content:"";width:3px;height:3px;border-radius:50%;background:#b7bfba;margin-right:8px}
+    .meta-row .k{color:var(--muted);font-weight:600}
+
+    .mockup{border:1px solid #cfd6d2;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(29,35,43,.04), 0 10px 28px rgba(29,35,43,.06);overflow:hidden;min-width:0}
+    .mockup-top{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid #dbe1dd;background:#f3f4f2;min-width:0}
+    .dot{width:10px;height:10px;border-radius:50%;background:#c8ceca;border:1px solid #b9c1bc;flex-shrink:0}
+    .mockup-title{margin-left:8px;font-size:12px;color:#5d6771;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:"Cascadia Mono","Consolas",ui-monospace,monospace}
+    .mockup-badge{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#52615d;padding:4px 8px;border-radius:4px;background:#e9efed;border:1px solid #d2ddda;white-space:nowrap}
+    .mockup-body{display:grid;grid-template-columns:180px 1fr;min-height:340px;background:#1b2026}
+    .mock-side{padding:14px 12px;border-right:1px solid #2d353d;background:#171c22;color:#b8c3ce}
+    .mock-side .side-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7f8b96;margin:2px 0 10px 8px}
+    .tree-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:6px;font-size:12px;color:#b8c3ce;margin-bottom:2px}
+    .tree-item.active{background:#232a33;color:#eef2f5}
+    .tree-ico{width:14px;height:14px;flex:0 0 14px;color:#7f8b96}
+    .tree-item.active .tree-ico{color:#9ab5ad}
+    .mock-main{min-width:0;display:flex;flex-direction:column}
+    .mock-tabs{display:flex;gap:0;border-bottom:1px solid #2d353d;background:#161b20;padding:0 8px;overflow:auto}
+    .mock-tab{padding:10px 12px;font-size:12px;color:#8a959f;border-bottom:2px solid transparent;white-space:nowrap;font-family:"Cascadia Mono","Consolas",ui-monospace,monospace}
+    .mock-tab.active{color:#e8ecef;border-bottom-color:#6f9f93;background:#1b2026}
+    .mock-editor{padding:16px 18px;font-size:12.5px;line-height:1.8;color:#d7dde2;overflow:auto;flex:1}
     .code-line{white-space:pre;min-width:max-content}
-    .ln{color:#7d8aa3;display:inline-block;width:28px;user-select:none}
-    .kw{color:#d5c0ff}.fn{color:#a9cbff}.st{color:#aee8c0}.cm{color:#8b97ae}.ty{color:#9fdcff}.mac{color:#f0d59a}
-    .logo-badge{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
-    .logo-badge img{width:40px;height:40px;flex-shrink:0}
-    .logo-badge strong{display:block;font-size:14px}
-    .logo-badge span{display:block;color:var(--muted);font-size:12px;line-height:1.6}
-    .section{margin-top:52px;content-visibility:auto;contain-intrinsic-size:1px 600px}
-    .section.hero,.section.no-cv{content-visibility:visible;contain-intrinsic-size:auto}
-    .section-head{margin-bottom:22px;max-width:760px}
-    .kicker{display:inline-flex;align-items:center;gap:10px;margin-bottom:12px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#cfe0fb}
-    .kicker::before{content:"";width:20px;height:1px;background:linear-gradient(90deg,#b9d4ff,transparent)}
-    .section h2{margin:0;font-size:clamp(28px,4vw,42px);letter-spacing:-.03em;line-height:1.15;text-wrap:balance}
-    .section p.sub{margin:12px 0 0;color:var(--muted);max-width:720px;font-size:17px;line-height:1.75}
-    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+    .ln{display:inline-block;width:28px;color:#5f6b76;user-select:none}
+    .kw{color:#d3a86f}.fn{color:#8fb3d9}.st{color:#9bc2a3}.cm{color:#6f7b86;font-style:italic}.ty{color:#8ec9c0}.mac{color:#d6c08a}
+    .mock-status{display:flex;gap:14px;flex-wrap:wrap;padding:8px 14px;border-top:1px solid #2d353d;background:#151a1f;color:#8a959f;font-size:11px;font-family:"Cascadia Mono","Consolas",ui-monospace,monospace}
+    .mock-status .ok{color:#8fb89a}
+    .mockup-caption{margin-top:10px;font-size:12px;line-height:1.6;color:var(--muted-2)}
+
+    .section{padding:44px 0;border-top:1px solid var(--line)}
+    .section-head{margin-bottom:24px;max-width:720px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
     .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .card{border-radius:var(--radius);padding:26px}
-    .card h3{margin:0 0 8px;font-size:21px;letter-spacing:-.01em}
+    .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px;min-width:0}
     .card p{margin:0;color:var(--muted);font-size:15px;line-height:1.75}
-    .feature .icon{
-      width:50px;height:50px;border-radius:16px;display:grid;place-items:center;margin-bottom:16px;
-      background:linear-gradient(135deg,rgba(170,210,255,.24),rgba(215,185,255,.12));
-      border:1px solid rgba(255,255,255,.20);color:#dcebff;
-    }
-    .feature .icon .ico{width:24px;height:24px}
-    .tag{display:inline-flex;margin-top:14px;padding:6px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#dcecff;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
-    .split{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:20px;align-items:stretch}
-    .points{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:12px}
-    .points li{display:flex;gap:12px;align-items:flex-start;color:var(--muted);font-size:14px;line-height:1.7}
-    .pt-ico{width:30px;height:30px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;background:rgba(160,200,255,.12);border:1px solid rgba(160,200,255,.18);color:#d7eaff}
-    .pt-ico .ico{width:16px;height:16px}
-    .points b{display:block;color:#eef4ff;font-size:14px;margin-bottom:2px}
-    .code-block{
-      margin:0;padding:18px;border-radius:20px;overflow:auto;
-      background:rgba(7,11,18,.72);border:1px solid rgba(255,255,255,.12);
-      color:#e5edfb;font-size:13.5px;line-height:1.8;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
-    }
-    .code-block .c{color:#96a4bf}.code-block .p{color:#aee8c0}
-    .code-bar{display:flex;align-items:center;gap:8px;margin-bottom:14px;color:#b9c8de;font-size:12px;font-family:Inter,"Segoe UI",system-ui,sans-serif;font-weight:600}
-    .dots{display:flex;gap:6px;margin-right:6px}
-    .dots i{width:8px;height:8px;border-radius:50%;display:block}
-    .steps{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+    .card-label{display:inline-block;margin-bottom:12px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2)}
+    .card-label.live{color:var(--accent-ink)}
+    .fact-list{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+    .fact-list li{padding-left:14px;position:relative;color:var(--muted);font-size:14px;line-height:1.7}
+    .fact-list li::before{content:"";position:absolute;left:0;top:.65em;width:4px;height:4px;border-radius:50%;background:#8a9a93}
+    .fact-list strong{color:var(--ink);font-weight:600}
+
+    .split{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:24px;align-items:start}
+    .code-block{margin:0;padding:18px 20px;border-radius:10px;overflow:auto;background:var(--code-bg);color:var(--code-ink);border:1px solid #2a3138;font-size:13px;line-height:1.8}
+    .code-block .c{color:#7f8a93}.code-block .p{color:#9bc2a3}
+    .code-bar{display:flex;align-items:center;gap:8px;margin-bottom:14px;color:#9aa5ae;font-size:12px;font-family:"Segoe UI",system-ui,sans-serif}
+    .code-bar .dots{display:flex;gap:6px;margin-right:6px}
+    .code-bar .dots i{width:8px;height:8px;border-radius:50%;background:#4a545d;display:block}
+    .steps{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:10px}
     .steps li{display:flex;gap:12px;align-items:flex-start;color:var(--muted);font-size:14px;line-height:1.7}
-    .step-n{width:24px;height:24px;border-radius:8px;flex-shrink:0;display:grid;place-items:center;font-size:12px;font-weight:800;color:#dcecff;background:rgba(160,200,255,.12);border:1px solid rgba(160,200,255,.20);margin-top:1px}
-    .req-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-    .req{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);color:#d8e6fb;font-size:12px;font-weight:600}
-    .req .ico{width:15px;height:15px;color:#bcd7ff}
-    .diagram{padding:28px;display:flex;align-items:center;justify-content:center;min-height:340px}
-    .device-stage{position:relative;width:min(100%,420px);height:290px}
-    .desk{position:absolute;left:0;top:24px;width:72%;height:186px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.24);box-shadow:0 16px 34px rgba(0,0,0,.24);padding:10px}
-    .desk-inner{height:100%;border-radius:12px;background:rgba(10,14,24,.76);border:1px solid rgba(255,255,255,.10);padding:10px}
-    .desk-inner .bar{height:8px;display:flex;gap:5px;margin-bottom:10px}
-    .desk-inner .bar i{width:6px;height:6px;border-radius:50%}
-    .desk-inner .line{height:6px;border-radius:3px;background:rgba(160,190,255,.20);margin-bottom:7px}
-    .desk-inner .line.w60{width:60%}.desk-inner .line.w80{width:80%}.desk-inner .line.w40{width:40%}.desk-inner .line.accent{background:rgba(180,160,255,.35);width:50%}
-    .phone{position:absolute;right:10px;bottom:0;width:132px;height:246px;border-radius:30px;background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.30);box-shadow:0 20px 42px rgba(0,0,0,.28);padding:10px;z-index:2}
-    .phone-notch{width:54px;height:6px;border-radius:6px;background:rgba(255,255,255,.25);margin:2px auto 10px}
-    .phone-screen{height:calc(100% - 18px);border-radius:20px;background:rgba(10,14,24,.78);border:1px solid rgba(255,255,255,.10);padding:10px}
-    .phone-screen .p-line{height:6px;border-radius:3px;background:rgba(160,190,255,.22);margin-bottom:8px}
-    .phone-screen .p-line.w70{width:70%}.phone-screen .p-line.w50{width:50%}
-    .phone-screen .p-card{margin-top:10px;padding:10px;border-radius:12px;background:rgba(160,200,255,.10);border:1px solid rgba(160,200,255,.18)}
-    .phone-screen .p-card span{display:block;height:5px;border-radius:3px;background:rgba(200,225,255,.35);margin-bottom:6px}
-    .phone-screen .p-card span:last-child{width:55%;margin-bottom:0}
-    .link-badge{position:absolute;left:58%;top:52%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;background:rgba(18,26,40,.82);border:1px solid rgba(255,255,255,.20);color:#eaf2ff;font-size:12px;font-weight:700;box-shadow:0 10px 22px rgba(0,0,0,.20);z-index:3}
-    .link-badge .ico{width:16px;height:16px;color:#cfe2ff}
-    .account-box{padding:24px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
-    .field{display:grid;gap:8px;margin-bottom:12px}
-    .field span{font-size:13px;color:#dbe7f8;font-weight:600}
-    .field div{padding:13px 14px;border-radius:14px;background:rgba(8,12,20,.55);border:1px solid rgba(255,255,255,.12);color:#9fb0c8;font-size:14px}
-    .muted-note{margin-top:14px;color:var(--muted2);font-size:13px;line-height:1.7}
-    .doc-list{display:grid;gap:10px;margin-top:16px}
-    .doc-list a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;text-decoration:none;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);color:#dfeaf8;font-size:14px;font-weight:600}
-    .doc-list a:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
-    .doc-list span{color:var(--muted2);font-size:12px;font-weight:500}
-    .footer{margin-top:34px;padding:22px 4px 8px;display:flex;justify-content:space-between;gap:18px;align-items:flex-start;flex-wrap:wrap;color:var(--muted);font-size:14px;border-top:1px solid rgba(255,255,255,.10)}
-    .footer-brand{display:flex;align-items:center;gap:10px;color:#eef4ff;font-weight:800}
-    .footer-brand img{width:28px;height:28px}
-    .footer-links{display:flex;gap:14px;flex-wrap:wrap}
-    .footer-links a{text-decoration:none;color:var(--muted)}
-    .footer-links a:hover{color:var(--text)}
-    .small{color:var(--muted2);font-size:13px;line-height:1.7;margin-top:8px;max-width:520px}
-    .ico{width:18px;height:18px;display:inline-block;vertical-align:-0.2em;flex-shrink:0}
-    @media (max-width: 1080px){
-      .hero,.split,.dl-grid,.grid,.grid.two{grid-template-columns:1fr}
-      .hero{align-items:start}
+    .step-n{width:22px;height:22px;border-radius:6px;flex-shrink:0;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--accent-ink);background:var(--accent-soft);border:1px solid #d3e2dd;margin-top:1px}
+    .endpoints{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+    .endpoint{display:inline-flex;align-items:center;padding:6px 10px;border-radius:6px;background:#f2f4f2;border:1px solid var(--line);color:#4f5a63;font-size:12px;font-family:"Cascadia Mono","Consolas",ui-monospace,monospace}
+    .note{margin-top:16px;padding:12px 14px;border-radius:8px;background:#f7f7f4;border:1px solid #e3e4de;color:var(--muted);font-size:13px;line-height:1.7}
+    .note strong{color:var(--ink)}
+
+    .status-table{width:100%;border-collapse:collapse;font-size:14px}
+    .status-table th,.status-table td{padding:12px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.6}
+    .status-table th{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted-2);padding-top:0}
+    .status-table tr:last-child td{border-bottom:none}
+    .badge{display:inline-flex;align-items:center;padding:4px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+    .badge.ok{color:#2f5a41;background:#edf4ef;border-color:#d5e4d9}
+    .badge.wip{color:#6a5a38;background:#f6f3ea;border-color:#e6dcc6}
+    .badge.plan{color:#5f6670;background:#f3f4f5;border-color:#dddee1}
+
+    .doc-list{display:grid;gap:0;margin-top:16px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper)}
+    .doc-list a{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 16px;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500;border-bottom:1px solid var(--line)}
+    .doc-list a:last-child{border-bottom:none}
+    .doc-list a:hover{background:#f7f8f6}
+    .doc-list span{color:var(--muted-2);font-size:12px;font-weight:400;text-align:right}
+
+    .footer{padding:28px 0 8px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap}
+    .footer-brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700;font-size:15px;margin-bottom:8px}
+    .footer-brand img{width:24px;height:24px}
+    .footer p{margin:0;color:var(--muted);font-size:13px;line-height:1.7;max-width:560px}
+    .footer-links{display:flex;gap:8px 18px;flex-wrap:wrap}
+    .footer-links a{color:var(--muted);text-decoration:none;font-size:13px}
+    .footer-links a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+
+    @media (max-width: 980px){
+      .hero{grid-template-columns:1fr;gap:28px;padding-top:40px}
+      .split{grid-template-columns:1fr}
+      .grid{grid-template-columns:1fr}
+      .grid.two{grid-template-columns:1fr}
     }
-    @media (max-width: 860px){
-      .nav{border-radius:24px;align-items:flex-start;flex-wrap:wrap}
-      .nav-links{width:100%;justify-content:flex-start}
-      .app-body,.pw-main{grid-template-columns:1fr}
-      .side,.pw-side{border-right:0;border-bottom:1px solid rgba(255,255,255,.08)}
-    }
-    @media (max-width: 640px){
-      .wrap{padding:14px 14px 56px}
-      .hero{padding-top:34px}
-      .lead{font-size:17px}
+    @media (max-width: 720px){
+      .wrap{padding:0 18px 48px}
+      .nav{padding:14px 18px}
+      .mockup-body{grid-template-columns:1fr;min-height:0}
+      .mock-side{border-right:none;border-bottom:1px solid #2d353d}
       .actions{flex-direction:column;align-items:stretch}
       .btn{width:100%}
-      .meta-row{gap:8px}
-      .card{padding:22px}
-      .app-top .chip{display:none}
-      .device-stage{height:320px}
-      .desk{width:78%;height:170px}
-      .phone{width:124px;height:232px;right:0}
-      .link-badge{top:auto;bottom:6px;left:40%}
-      .footer{flex-direction:column}
+      .status-table .col-note{display:none}
     }
     @media (prefers-reduced-motion: reduce){
       html{scroll-behavior:auto}
-      *,*::before,*::after{animation:none !important;transition:none !important}
-    }
-    @media (prefers-reduced-transparency: reduce){
-      .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(22,30,46,.96)}
+      *{transition:none !important}
     }
   </style>
 </head>
 <body>
-  <a class="skip-link" href="#main">Перейти к содержимому</a>
-  <div class="wrap">
-    <header class="nav glass" aria-label="Основная навигация">
-      <a class="brand" href="#top" aria-label="CoreIDE на главную">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 8l-3 4 3 4"/><path d="M17 8l3 4-3 4"/><path d="M13 6l-2 12"/>
-          </svg>
-        </span>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="site-header">
+    <nav class="nav" aria-label="Основная навигация">
+      <a class="brand" href="#top" aria-label="CoreIDE, на главную">
+        <img class="brand-mark" src="./icon.svg" alt="" width="34" height="34" aria-hidden="true" />
         <span>CoreIDE</span>
       </a>
-      <nav class="nav-links" aria-label="Разделы страницы">
-        <a href="#features">Возможности</a>
-        <a href="#preview">Интерфейс</a>
-        <a href="#corepair">CorePair</a>
-        <a href="#mobile">Mobile и Android</a>
-        <a href="#download">Скачать</a>
-        <a class="gh" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>
-    </header>
+      <ul class="nav-links">
+        <li><a href="#features">Возможности</a></li>
+        <li><a href="#corepair">CorePair</a></li>
+        <li><a href="#status">Статус</a></li>
+        <li><a href="#download">Скачать</a></li>
+        <li><a href="#docs">Документация</a></li>
+        <li><a class="nav-gh" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
 
+  <div class="wrap" id="top">
     <main id="main">
-      <section class="hero section no-cv" id="top" aria-label="Введение">
+      <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <div class="eyebrow"><span class="dot" aria-hidden="true"></span>Локальная IDE на Rust. Понятная. Быстрая. Своя.</div>
-          <h1><span class="grad">CoreIDE</span> — рабочее место разработчика без лишнего шума</h1>
-          <p class="lead">Лёгкая desktop IDE на Rust с интерфейсом Liquid Glass. Редактируйте код, держите проект под рукой и подключайте CorePair, когда нужна связка с мобильной панелью, Android-компаньоном и аккаунтом Supabase.</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>
-              Скачать релиз
-            </a>
-            <a class="btn btn-secondary" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.1-1.5 6.1-6.6a5.1 5.1 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.1-.3-3.7 1.4a12.8 12.8 0 0 0-6.8 0C6.6 1.4 5.5 1.7 5.5 1.7a4.8 4.8 0 0 0-.1 3.6A5.1 5.1 0 0 0 4 8.9c0 5.1 3.1 6.3 6.1 6.6a3.4 3.4 0 0 0-.9 2.6V22"/></svg>
-              Исходный код
-            </a>
-            <a class="btn btn-secondary" href="#download">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l-3 3 3 3"/><path d="M16 9l3 3-3 3"/><path d="M13 7l-2 10"/></svg>
-              Быстрый старт
-            </a>
+          <p class="eyebrow">Локальная IDE на Rust</p>
+          <h1 id="hero-title">Рабочее место для кода, которое не мешает.</h1>
+          <p class="lead">CoreIDE — десктопная среда разработки на Rust с быстрым запуском и понятным интерфейсом. Рядом отдельный сервер CorePair для связки устройств, мобильной панели и MCP.</p>
+          <div class="actions" aria-label="Основные действия">
+            <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">Скачать релиз</a>
+            <a class="btn btn-secondary" href="#download">Собрать из исходников</a>
+            <a class="btn btn-secondary" href="#docs">Документация</a>
           </div>
-          <div class="meta-row" aria-label="Ключевые факты">
-            <span class="pill">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg>
-              Rust + eframe/egui
-            </span>
-            <span class="pill">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 17h14"/></svg>
-              Local-first
-            </span>
-            <span class="pill">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 20h8"/></svg>
-              Windows и Linux
-            </span>
+          <div class="status-line" role="note">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span><strong>Честный статус:</strong> проект в активной разработке. Десктопный редактор и CorePair уже запускаются; часть функций ещё в стадии MVP.</span>
           </div>
-          <p class="hero-note">CoreIDE уже собирается и работает как desktop-приложение. CorePair, мобильная панель и Android-компаньон развиваются как практичные инструменты рядом с IDE, без громких обещаний.</p>
+          <ul class="meta-row" aria-label="Кратко о проекте">
+            <li><span class="k">Язык</span> Rust</li>
+            <li><span class="k">Платформы</span> Windows, Linux</li>
+            <li><span class="k">Подход</span> local-first</li>
+            <li><span class="k">Лицензия</span> Apache-2.0</li>
+          </ul>
         </div>
 
-        <div class="hero-visual" aria-label="Превью интерфейса CoreIDE">
-          <div class="preview-shell glass">
-            <div class="app">
-              <div class="app-top">
-                <span class="d dr" aria-hidden="true"></span><span class="d dy" aria-hidden="true"></span><span class="d dg" aria-hidden="true"></span>
-                <span class="title">coreide — src/main.rs</span>
-                <span class="chip">Liquid Glass</span>
-              </div>
-              <div class="app-body">
-                <aside class="side" aria-label="Файлы проекта">
-                  <div class="h">Проводник</div>
-                  <div class="item active">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
-                    main.rs
-                  </div>
-                  <div class="item">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
-                    ui.rs
-                  </div>
-                  <div class="item">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
-                    theme.rs
-                  </div>
-                  <div class="item">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-                    Cargo.toml
-                  </div>
-                </aside>
-                <div class="editor">
-                  <div class="tabs" aria-hidden="true">
-                    <span class="tab active">main.rs</span>
-                    <span class="tab">theme.rs</span>
-                    <span class="tab">Cargo.toml</span>
-                  </div>
-                  <div class="code-line"><span class="ln">1</span><span class="kw">fn</span> <span class="fn">main</span>() {</div>
-                  <div class="code-line"><span class="ln">2</span>    <span class="kw">let</span> options = <span class="ty">NativeOptions</span>::default();</div>
-                  <div class="code-line"><span class="ln">3</span>    <span class="mac">run_native</span>(<span class="st">"CoreIDE"</span>, options, <span class="ty">Box</span>::new(|cc| {</div>
-                  <div class="code-line"><span class="ln">4</span>        <span class="ty">Box</span>::new(<span class="ty">CoreIdeApp</span>::new(cc))</div>
-                  <div class="code-line"><span class="ln">5</span>    }));</div>
-                  <div class="code-line"><span class="ln">6</span>}</div>
-                  <div class="code-line"><span class="ln">7</span></div>
-                  <div class="code-line"><span class="ln">8</span><span class="cm">// Быстро. Локально. Понятно.</span></div>
+        <div class="hero-visual">
+          <div class="mockup" role="img" aria-label="Макет интерфейса CoreIDE: дерево проекта слева, открытый файл main.rs с подсветкой синтаксиса и строкой состояния">
+            <div class="mockup-top">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="dot" aria-hidden="true"></span>
+              <span class="dot" aria-hidden="true"></span>
+              <span class="mockup-title">CoreIDE — coreide/src/main.rs</span>
+              <span class="mockup-badge">макет UI</span>
+            </div>
+            <div class="mockup-body">
+              <aside class="mock-side" aria-hidden="true">
+                <div class="side-label">Проводник</div>
+                <div class="tree-item active">
+                  <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                  <span>main.rs</span>
+                </div>
+                <div class="tree-item">
+                  <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                  <span>app.rs</span>
+                </div>
+                <div class="tree-item">
+                  <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                  <span>theme.rs</span>
+                </div>
+                <div class="tree-item">
+                  <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                  <span>corepair-server</span>
+                </div>
+                <div class="tree-item">
+                  <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                  <span>Cargo.toml</span>
+                </div>
+              </aside>
+              <div class="mock-main">
+                <div class="mock-tabs" aria-hidden="true">
+                  <span class="mock-tab active">main.rs</span>
+                  <span class="mock-tab">app.rs</span>
+                  <span class="mock-tab">Cargo.toml</span>
+                </div>
+                <div class="mock-editor" aria-hidden="true">
+                  <div class="code-line"><span class="ln">1</span><span class="kw">use</span> eframe::egui;</div>
+                  <div class="code-line"><span class="ln">2</span></div>
+                  <div class="code-line"><span class="ln">3</span><span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">eframe</span>::<span class="ty">Result</span>&lt;()&gt; {</div>
+                  <div class="code-line"><span class="ln">4</span>    <span class="kw">let</span> options = egui::<span class="ty">ViewportBuilder</span>::default()</div>
+                  <div class="code-line"><span class="ln">5</span>        .with_inner_size([<span class="st">1200.0</span>, <span class="st">760.0</span>]);</div>
+                  <div class="code-line"><span class="ln">6</span></div>
+                  <div class="code-line"><span class="ln">7</span>    eframe::<span class="fn">run_native</span>(</div>
+                  <div class="code-line"><span class="ln">8</span>        <span class="st">"CoreIDE"</span>,</div>
+                  <div class="code-line"><span class="ln">9</span>        options,</div>
+                  <div class="code-line"><span class="ln">10</span>        <span class="ty">Box</span>::new(|cc| <span class="ty">Box</span>::new(<span class="ty">CoreApp</span>::<span class="fn">new</span>(cc))),</div>
+                  <div class="code-line"><span class="ln">11</span>    )</div>
+                  <div class="code-line"><span class="ln">12</span>}</div>
+                  <div class="code-line"><span class="ln">13</span></div>
+                  <div class="code-line"><span class="ln">14</span><span class="cm">// local-first: проект открывается с диска</span></div>
+                </div>
+                <div class="mock-status" aria-hidden="true">
+                  <span>main.rs</span>
+                  <span>UTF-8</span>
+                  <span>Rust</span>
+                  <span class="ok">готово к работе</span>
                 </div>
               </div>
             </div>
-            <div class="logo-badge">
-              <img src="./icon.svg" alt="" width="40" height="40" aria-hidden="true" />
-              <div>
-                <strong>CoreIDE</strong>
-                <span>Desktop IDE на Rust с акцентом на скорость, ясность и спокойный интерфейс.</span>
-              </div>
-            </div>
           </div>
+          <p class="mockup-caption">Макет интерфейса для ориентира. Реальный вид и набор функций зависят от текущей сборки из репозитория.</p>
         </div>
       </section>
+
       <section class="section" id="features" aria-labelledby="features-title">
         <div class="section-head">
-          <div class="kicker">Почему CoreIDE</div>
-          <h2 id="features-title">Меньше лишнего. Больше скорости и ясности.</h2>
-          <p class="sub">CoreIDE строится вокруг простого принципа: инструмент должен помогать писать код, а не отвлекать интерфейсом. Поэтому здесь быстрый запуск, понятная структура и аккуратный визуальный стиль.</p>
+          <p class="eyebrow">Возможности</p>
+          <h2 id="features-title">То, что нужно для повседневной работы</h2>
+          <p class="sub">CoreIDE строится вокруг простого сценария: открыть проект, быстро ориентироваться в файлах и спокойно вносить изменения. Без лишних панелей и навязанных сервисов.</p>
         </div>
         <div class="grid">
-          <article class="card feature glass">
-            <div class="icon" aria-hidden="true">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg>
-            </div>
-            <h3>Быстрый Rust-фундамент</h3>
-            <p>Нативное desktop-приложение на Rust и eframe/egui запускается быстро и остаётся отзывчивым даже на скромных машинах.</p>
-            <span class="tag">Производительность</span>
-          </article>
-          <article class="card feature glass">
-            <div class="icon" aria-hidden="true">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg>
-            </div>
-            <h3>Понятный рабочий процесс</h3>
-            <p>Файлы, вкладки, редактор и настройки расположены так, чтобы в них не приходилось разбираться. Открыл проект — и работаешь.</p>
-            <span class="tag">Ясность</span>
-          </article>
-          <article class="card feature glass">
-            <div class="icon" aria-hidden="true">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 14.8 8l6.2.6-4.7 4.1 1.4 6.1L12 15.7 6.3 18.8l1.4-6.1L3 8.6 9.2 8z"/></svg>
-            </div>
-            <h3>Liquid Glass без перегруза</h3>
-            <p>Мягкое стекло, аккуратные контуры и читаемая типографика создают современный вид, но не мешают главному — коду.</p>
-            <span class="tag">Дизайн</span>
-          </article>
-          <article class="card feature glass">
-            <div class="icon" aria-hidden="true">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
-            </div>
-            <h3>Local-first подход</h3>
-            <p>Ваш проект остаётся у вас. CoreIDE не требует облака для базовой работы и не превращает редактор в тяжёлый сервис.</p>
-            <span class="tag">Контроль</span>
-          </article>
-          <article class="card feature glass">
-            <div class="icon" aria-hidden="true">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3"/><path d="M16 3v3"/><path d="M4 8h16"/><rect x="4" y="5" width="16" height="16" rx="2"/></svg>
-            </div>
-            <h3>Редактор для ежедневной работы</h3>
-            <p>Вкладки, подсветка синтаксиса, проводник, быстрые действия и настройки темы — всё, что нужно для спокойного ежедневного ритма.</p>
-            <span class="tag">Редактор</span>
-          </article>
-          <article class="card feature glass">
-            <div class="icon" aria-hidden="true">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6"/><path d="M12 16v6"/><path d="M4.93 4.93l4.24 4.24"/><path d="M14.83 14.83l4.24 4.24"/><path d="M2 12h6"/><path d="M16 12h6"/><path d="M4.93 19.07l4.24-4.24"/><path d="M14.83 9.17l4.24-4.24"/></svg>
-            </div>
-            <h3>Готов к связке с CorePair</h3>
-            <p>Когда нужно больше, CorePair добавляет pairing, мобильный доступ, MCP-инструменты и основу для аккаунтов Supabase.</p>
-            <span class="tag">Экосистема</span>
-          </article>
-        </div>
-      </section>
-      <section class="section" id="preview" aria-labelledby="preview-title">
-        <div class="section-head">
-          <div class="kicker">Интерфейс</div>
-          <h2 id="preview-title">Спокойный экран, на котором удобно думать</h2>
-          <p class="sub">Интерфейс CoreIDE собран так, чтобы важное было видно сразу: проект, текущий файл, состояние редактора и действия рядом с местом работы.</p>
-        </div>
-        <div class="split">
-          <article class="card glass">
-            <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Что вы получаете с первого запуска</h3>
-            <p>Без долгой настройки и тяжёлых панелей. Только то, что помогает писать код и не терять контекст.</p>
-            <ul class="points">
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg></span>
-                <span><b>Структура без хаоса</b>Проводник, вкладки и редактор работают как единое пространство, а не как набор случайных окон.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-                <span><b>Редактор под задачу</b>Подсветка синтаксиса, понятные вкладки, поиск и быстрые действия помогают держать темп.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5"/><path d="M12 19.5V22"/><path d="m4.9 4.9 1.8 1.8"/><path d="m17.3 17.3 1.8 1.8"/><path d="M2 12h2.5"/><path d="M19.5 12H22"/><path d="m4.9 19.1 1.8-1.8"/><path d="m17.3 6.7 1.8-1.8"/></svg></span>
-                <span><b>Тема, которая не утомляет</b>Liquid Glass, мягкие контрасты и аккуратные акценты делают интерфейс живым, но спокойным.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></span>
-                <span><b>Быстрый старт</b>Скачайте релиз или соберите проект одной командой и сразу откройте рабочую папку.</span>
-              </li>
+          <article class="card">
+            <span class="card-label live">Редактор</span>
+            <h3>Понятный рабочий экран</h3>
+            <p>Редактор кода, вкладки, дерево проекта и строка состояния. Интерфейс собирается вокруг текущей задачи, а не вокруг витрины функций.</p>
+            <ul class="fact-list">
+              <li><strong>Подсветка синтаксиса</strong> для распространённых языков.</li>
+              <li><strong>Поиск и навигация</strong> по открытому проекту.</li>
+              <li><strong>Локальные файлы</strong> — без обязательного облака.</li>
             </ul>
           </article>
-
-          <div class="preview-shell glass" aria-label="Макет окна CoreIDE">
-            <div class="app">
-              <div class="app-top">
-                <span class="d dr" aria-hidden="true"></span><span class="d dy" aria-hidden="true"></span><span class="d dg" aria-hidden="true"></span>
-                <span class="title">CoreIDE — рабочая сессия</span>
-                <span class="chip">local-first</span>
-              </div>
-              <div class="app-body" style="min-height:360px">
-                <aside class="side">
-                  <div class="h">Проект</div>
-                  <div class="item active"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>main.rs</div>
-                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>theme.rs</div>
-                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>app.rs</div>
-                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18"/><path d="M3 12h18"/><path d="M3 17h18"/></svg>README.md</div>
-                  <div class="h" style="margin-top:14px">Статус</div>
-                  <div class="item"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg>Готово к сборке</div>
-                </aside>
-                <div class="editor">
-                  <div class="tabs" aria-hidden="true">
-                    <span class="tab active">main.rs</span>
-                    <span class="tab">theme.rs</span>
-                    <span class="tab">README.md</span>
-                  </div>
-                  <div class="code-line"><span class="ln">1</span><span class="kw">impl</span> <span class="ty">CoreIdeApp</span> {</div>
-                  <div class="code-line"><span class="ln">2</span>    <span class="kw">fn</span> <span class="fn">open_project</span>(&amp;<span class="kw">mut</span> self, path: <span class="ty">PathBuf</span>) {</div>
-                  <div class="code-line"><span class="ln">3</span>        self.workspace = <span class="ty">Some</span>(path);</div>
-                  <div class="code-line"><span class="ln">4</span>        self.refresh_tree();</div>
-                  <div class="code-line"><span class="ln">5</span>        self.status = <span class="st">"Проект открыт"</span>.into();</div>
-                  <div class="code-line"><span class="ln">6</span>    }</div>
-                  <div class="code-line"><span class="ln">7</span>}</div>
-                  <div class="code-line"><span class="ln">8</span></div>
-                  <div class="code-line"><span class="ln">9</span><span class="cm">// Меньше трения — больше времени на код.</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <article class="card">
+            <span class="card-label live">Запуск</span>
+            <h3>Быстрый старт из исходников</h3>
+            <p>Проект собирается стандартным инструментарием Rust. Нужен только toolchain и несколько команд в терминале.</p>
+            <ul class="fact-list">
+              <li><strong>cargo run</strong> для локального запуска.</li>
+              <li><strong>cargo build --release</strong> для сборки релиза.</li>
+              <li><strong>Открытый код</strong> и понятная структура репозитория.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="card-label live">Связка</span>
+            <h3>CorePair для устройств и инструментов</h3>
+            <p>Отдельный сервер рядом с IDE отвечает за подключение, pairing, мобильную панель и интерфейс MCP для автоматизации.</p>
+            <ul class="fact-list">
+              <li><strong>HTTP API</strong> для статуса и pairing.</li>
+              <li><strong>Веб-панель /mobile</strong> для быстрого доступа.</li>
+              <li><strong>MCP endpoint</strong> для внешних инструментов.</li>
+            </ul>
+          </article>
         </div>
       </section>
       <section class="section" id="corepair" aria-labelledby="corepair-title">
         <div class="section-head">
-          <div class="kicker">CorePair</div>
-          <h2 id="corepair-title">Сервер-компаньон, который связывает IDE с вашими устройствами</h2>
-          <p class="sub">CorePair — это лёгкий сервер рядом с CoreIDE. Он нужен для pairing, мобильного доступа, MCP-инструментов и аккуратной связки между десктопом, веб-панелью и Android-компаньоном.</p>
+          <p class="eyebrow">CorePair</p>
+          <h2 id="corepair-title">Сервер, который связывает IDE и устройства</h2>
+          <p class="sub">CorePair — небольшой сервер на Rust. Он поднимает API, отдаёт мобильную веб-панель и даёт точку подключения для инструментов. Его можно запускать локально рядом с CoreIDE.</p>
         </div>
         <div class="split">
-          <article class="card glass">
-            <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Что даёт CorePair</h3>
-            <p>Он не усложняет IDE, а добавляет возможности тогда, когда они действительно нужны.</p>
-            <ul class="points">
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l3.54-3.54a5 5 0 0 0-7.07-7.07l-2.03 2.03"/><path d="M14 11a5 5 0 0 0-7.07 0l-3.54 3.54a5 5 0 1 0 7.07 7.07l2.03-2.03"/></svg></span>
-                <span><b>Pairing устройств</b>Подключайте устройства через понятный поток с кодом подтверждения.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v6H4z"/><path d="M4 14h16v6H4z"/><path d="M8 8h.01"/><path d="M8 18h.01"/></svg></span>
-                <span><b>HTTP API и MCP</b>Проверка здоровья, агенты, инструменты и сценарии автоматизации через единый сервер.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 20h8"/></svg></span>
-                <span><b>Веб-панель /mobile</b>Открывайте панель в браузере на телефоне или компьютере — без отдельной установки.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6v6c0 5-3.5 7.5-8 10-4.5-2.5-8-5-8-10V6z"/><path d="m9 12 2 2 4-5"/></svg></span>
-                <span><b>Режимы local и Supabase</b>Для быстрого старта достаточно локального режима. Для аккаунтов и общего контура подключается Supabase.</span>
-              </li>
+          <article class="card">
+            <span class="card-label live">Что делает</span>
+            <h3>Практичные задачи, без магии</h3>
+            <p>CorePair нужен не для «умных сценариев», а для нормальной связки: проверить состояние сервера, выполнить pairing, открыть мобильную панель, подключить инструмент по MCP.</p>
+            <ul class="fact-list">
+              <li><strong>Pairing устройств</strong> через код и подтверждение.</li>
+              <li><strong>HTTP API</strong> для статуса, агентов и мобильного клиента.</li>
+              <li><strong>MCP (JSON-RPC)</strong> для внешних инструментов.</li>
+              <li><strong>Режимы auth</strong>: локальный (в памяти) или Supabase.</li>
             </ul>
+            <div class="endpoints" aria-label="Основные маршруты">
+              <span class="endpoint">/health</span>
+              <span class="endpoint">/info</span>
+              <span class="endpoint">/mobile</span>
+              <span class="endpoint">/mcp</span>
+            </div>
           </article>
 
-          <div class="card glass" style="padding:0;overflow:hidden">
-            <div style="padding:24px 24px 0">
-              <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Запуск за минуту</h3>
-              <p style="margin:0;color:var(--muted);line-height:1.75">Поднимите сервер и откройте мобильную панель в той же сети.</p>
-            </div>
-            <div style="padding:18px 24px 24px">
-              <pre class="code-block"><span class="code-bar"><span class="dots" aria-hidden="true"><i style="background:#ff7f93"></i><i style="background:#ffd27f"></i><i style="background:#8ee8aa"></i></span>Терминал</span><code><span class="c"># Запуск CorePair</span>
+          <div>
+            <pre class="code-block"><span class="code-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Терминал</span><code><span class="c"># Запуск CorePair</span>
 <span class="p">cd</span> corepair-server
 <span class="p">cargo</span> run
 
 <span class="c"># Проверка</span>
 http://127.0.0.1:8787/health
 http://127.0.0.1:8787/mobile</code></pre>
-              <div class="req-row" aria-label="Основные возможности CorePair">
-                <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>/health</span>
-                <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6"/><path d="M8 6 2 12l6 6"/></svg>/mcp</span>
-                <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>/mobile</span>
-              </div>
-            </div>
+            <p class="note"><strong>Примечание.</strong> Локальный режим хранит данные в памяти и подходит для разработки. Для учётных записей и постоянной связки используйте конфигурацию Supabase.</p>
           </div>
         </div>
       </section>
+
+      <section class="section" id="preview" aria-labelledby="preview-title">
+        <div class="section-head">
+          <p class="eyebrow">Интерфейс</p>
+          <h2 id="preview-title">Спокойный экран, который держит фокус на коде</h2>
+          <p class="sub">Визуальное направление CoreIDE — тёмная рабочая область, нейтральные поверхности и один спокойный акцент. Ниже — макет ключевого экрана: проект, редактор и статус.</p>
+        </div>
+        <div class="split">
+          <div class="mockup" role="img" aria-label="Макет экрана CoreIDE с открытым проектом и редактором">
+            <div class="mockup-top">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="dot" aria-hidden="true"></span>
+              <span class="dot" aria-hidden="true"></span>
+              <span class="mockup-title">coreide — workspace</span>
+              <span class="mockup-badge">макет UI</span>
+            </div>
+            <div class="mockup-body" style="min-height:300px">
+              <aside class="mock-side" aria-hidden="true">
+                <div class="side-label">Проект</div>
+                <div class="tree-item"><svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>src</span></div>
+                <div class="tree-item active" style="padding-left:18px"><svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg><span>app.rs</span></div>
+                <div class="tree-item" style="padding-left:18px"><svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg><span>main.rs</span></div>
+                <div class="tree-item"><svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>corepair-server</span></div>
+                <div class="tree-item"><svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg><span>Cargo.toml</span></div>
+              </aside>
+              <div class="mock-main">
+                <div class="mock-tabs" aria-hidden="true">
+                  <span class="mock-tab active">app.rs</span>
+                  <span class="mock-tab">main.rs</span>
+                </div>
+                <div class="mock-editor" aria-hidden="true">
+                  <div class="code-line"><span class="ln">1</span><span class="kw">pub struct</span> <span class="ty">CoreApp</span> {</div>
+                  <div class="code-line"><span class="ln">2</span>    project: <span class="ty">Option</span>&lt;<span class="ty">PathBuf</span>&gt;,</div>
+                  <div class="code-line"><span class="ln">3</span>    open_files: <span class="ty">Vec</span>&lt;<span class="ty">OpenFile</span>&gt;,</div>
+                  <div class="code-line"><span class="ln">4</span>    status: <span class="ty">String</span>,</div>
+                  <div class="code-line"><span class="ln">5</span>}</div>
+                  <div class="code-line"><span class="ln">6</span></div>
+                  <div class="code-line"><span class="ln">7</span><span class="kw">impl</span> <span class="ty">CoreApp</span> {</div>
+                  <div class="code-line"><span class="ln">8</span>    <span class="kw">pub fn</span> <span class="fn">open_project</span>(&amp;<span class="kw">mut self</span>, path: <span class="ty">PathBuf</span>) {</div>
+                  <div class="code-line"><span class="ln">9</span>        <span class="kw">self</span>.project = <span class="ty">Some</span>(path);</div>
+                  <div class="code-line"><span class="ln">10</span>        <span class="kw">self</span>.status = <span class="st">"Проект открыт"</span>.<span class="fn">into</span>();</div>
+                  <div class="code-line"><span class="ln">11</span>    }</div>
+                  <div class="code-line"><span class="ln">12</span>}</div>
+                </div>
+                <div class="mock-status" aria-hidden="true">
+                  <span>app.rs</span>
+                  <span>Строка 10, колонка 24</span>
+                  <span class="ok">сохранено</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <article class="card">
+            <span class="card-label live">Принципы</span>
+            <h3>Как выглядит «настоящий инструмент»</h3>
+            <p>Интерфейс должен помогать читать и писать код, а не привлекать внимание к себе. Поэтому в CoreIDE приоритет у читаемости, предсказуемости и скорости.</p>
+            <ul class="fact-list">
+              <li><strong>Читаемая типографика</strong> и плотная, но спокойная компоновка.</li>
+              <li><strong>Нейтральные цвета</strong> с одним акцентом для действий.</li>
+              <li><strong>Понятные состояния</strong>: что открыто, что сохранено, что подключено.</li>
+              <li><strong>Без лишнего шума</strong> — никаких декоративных эффектов ради эффекта.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="status" aria-labelledby="status-title">
+        <div class="section-head">
+          <p class="eyebrow">Статус</p>
+          <h2 id="status-title">Что уже есть, а что ещё в работе</h2>
+          <p class="sub">Проект развивается открыто. Ниже — короткая и честная сводка по основным частям репозитория на момент публикации этой страницы.</p>
+        </div>
+        <div class="card">
+          <table class="status-table" aria-label="Статус компонентов">
+            <thead>
+              <tr>
+                <th>Компонент</th>
+                <th>Статус</th>
+                <th class="col-note">Комментарий</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>CoreIDE Desktop</strong></td>
+                <td><span class="badge ok">Рабочий MVP</span></td>
+                <td class="col-note">Редактор, файлы, базовая навигация и сборка через Cargo.</td>
+              </tr>
+              <tr>
+                <td><strong>CorePair Server</strong></td>
+                <td><span class="badge wip">В разработке</span></td>
+                <td class="col-note">HTTP API, pairing, MCP и мобильная веб-панель уже есть; hardening продолжается.</td>
+              </tr>
+              <tr>
+                <td><strong>Мобильная веб-панель</strong></td>
+                <td><span class="badge wip">В разработке</span></td>
+                <td class="col-note">Доступна по адресу <span class="mono">/mobile</span> на запущенном CorePair.</td>
+              </tr>
+              <tr>
+                <td><strong>Android companion</strong></td>
+                <td><span class="badge wip">Скелет / MVP</span></td>
+                <td class="col-note">Нативное приложение на Kotlin + Compose развивается отдельно от веб-панели.</td>
+              </tr>
+              <tr>
+                <td><strong>Аккаунты / Supabase</strong></td>
+                <td><span class="badge plan">Опционально</span></td>
+                <td class="col-note">Для локальной разработки достаточно режима local. Supabase подключается при необходимости.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="section" id="mobile" aria-labelledby="mobile-title">
         <div class="section-head">
-          <div class="kicker">Mobile и Android</div>
-          <h2 id="mobile-title">Берите CoreIDE с собой, когда вы не за столом</h2>
-          <p class="sub">CorePair даёт удобную мобильную веб-панель, а Android-компаньон делает тот же сценарий нативным. Проверить статус, подтвердить pairing или посмотреть агентов можно прямо с телефона.</p>
-        </div>
-        <div class="split">
-          <div class="card glass diagram" aria-hidden="true">
-            <div class="device-stage">
-              <div class="desk">
-                <div class="desk-inner">
-                  <div class="bar"><i style="background:#ff7f93;border-radius:50%"></i><i style="background:#ffd27f;border-radius:50%"></i><i style="background:#8ee8aa;border-radius:50%"></i></div>
-                  <div class="line w80"></div>
-                  <div class="line accent"></div>
-                  <div class="line w60"></div>
-                  <div class="line w80"></div>
-                  <div class="line w40"></div>
-                  <div class="line w60"></div>
-                </div>
-              </div>
-              <div class="phone">
-                <div class="phone-notch"></div>
-                <div class="phone-screen">
-                  <div class="p-line w70"></div>
-                  <div class="p-line w50"></div>
-                  <div class="p-card">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                  </div>
-                  <div class="p-card">
-                    <span style="width:80%"></span>
-                    <span style="width:60%"></span>
-                  </div>
-                </div>
-              </div>
-              <div class="link-badge">
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                CorePair
-              </div>
-            </div>
-          </div>
-
-          <article class="card glass">
-            <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Два удобных способа подключения</h3>
-            <p>Выбирайте формат под задачу: быстрый веб-доступ из браузера или нативное Android-приложение.</p>
-            <ul class="points">
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
-                <span><b>Мобильная веб-панель</b>Откройте <span class="mono">/mobile</span> на сервере CorePair. Работает в браузере телефона и адаптирована под сенсорный экран.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg></span>
-                <span><b>Android-компаньон</b>Нативное приложение на Kotlin и Jetpack Compose: подключение к серверу, аккаунт, pairing, агенты и статус.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3 8-10V7l-8-4-8 4v5c0 7 8 10 8 10z"/></svg></span>
-                <span><b>Понятный сценарий</b>Подключились к серверу, вошли в аккаунт, подтвердили код — и получили рабочую связку без лишних шагов.</span>
-              </li>
-            </ul>
-            <div class="actions" style="margin-top:22px">
-              <a class="btn btn-secondary" href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/COREPAIR.md" target="_blank" rel="noopener noreferrer">Документация CorePair</a>
-            </div>
-          </article>
-        </div>
-      </section>
-      <section class="section" id="account" aria-labelledby="account-title">
-        <div class="section-head">
-          <div class="kicker">Аккаунт и Supabase</div>
-          <h2 id="account-title">Локальный старт сейчас. Аккаунты, когда они нужны.</h2>
-          <p class="sub">CorePair умеет работать в локальном режиме для быстрого старта. Если нужен полноценный контур аккаунтов, подключается Supabase — без изменения привычного сценария использования.</p>
-        </div>
-        <div class="split">
-          <article class="card glass">
-            <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Как устроена авторизация</h3>
-            <p>Выбирайте режим под задачу: быстрый локальный запуск или Supabase для реальных аккаунтов.</p>
-            <ul class="points">
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></span>
-                <span><b>Local mode</b>Подходит для разработки и личного использования. Можно поднять сервер и проверить поток сразу.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg></span>
-                <span><b>Supabase mode</b>Регистрация, вход, refresh и профиль пользователя через настроенный Supabase-проект.</span>
-              </li>
-              <li>
-                <span class="pt-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span>
-                <span><b>Один сценарий для клиента</b>Веб-панель и Android-компаньон используют понятный поток: сервер, вход, pairing, работа.</span>
-              </li>
-            </ul>
-            <p class="muted-note">Для режима Supabase понадобятся <span class="mono">SUPABASE_URL</span> и <span class="mono">SUPABASE_ANON_KEY</span>. Секреты сервиса в клиент не попадают.</p>
-          </article>
-
-          <div class="card glass">
-            <div class="account-box">
-              <div class="kicker" style="margin-bottom:10px">Вход в контур CorePair</div>
-              <h3 style="margin:0 0 16px;font-size:22px;letter-spacing:-.01em">Понятный вход без путаницы</h3>
-              <div class="field">
-                <span>Адрес сервера</span>
-                <div>http://127.0.0.1:8787</div>
-              </div>
-              <div class="field">
-                <span>Email</span>
-                <div>name@example.com</div>
-              </div>
-              <div class="field" style="margin-bottom:0">
-                <span>Режим</span>
-                <div>Local или Supabase</div>
-              </div>
-              <p class="muted-note">Это демонстрация интерфейса. Реальный вход выполняется в мобильной веб-панели <span class="mono">/mobile</span> или в Android-компаньоне.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="section" id="download" aria-labelledby="download-title">
-        <div class="section-head">
-          <div class="kicker">Скачать и запустить</div>
-          <h2 id="download-title">Начните с релиза или соберите из исходников</h2>
-          <p class="sub">CoreIDE не требует сложной установки. Скачайте готовую сборку, если она доступна для вашей платформы, или запустите проект из исходников несколькими командами.</p>
+          <p class="eyebrow">Мобильный доступ</p>
+          <h2 id="mobile-title">Телефон рядом, когда он действительно нужен</h2>
+          <p class="sub">Мобильная часть CoreIDE не пытается заменить десктоп. Она даёт быстрый доступ к состоянию сервера, pairing и базовым действиям через браузер или Android-приложение.</p>
         </div>
         <div class="grid two">
-          <article class="card glass">
-            <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Готовая сборка</h3>
-            <p>Самый простой путь — открыть страницу релизов и выбрать нужную версию для своей системы.</p>
+          <article class="card">
+            <span class="card-label live">Веб-панель</span>
+            <h3>Открывается в браузере</h3>
+            <p>Запустите CorePair и откройте <span class="mono">/mobile</span> на телефоне в той же сети. Установка не нужна.</p>
+            <ul class="fact-list">
+              <li><strong>Проверка сервера</strong> и базовый статус.</li>
+              <li><strong>Вход и pairing</strong> через понятные шаги.</li>
+              <li><strong>Работает рядом с десктопом</strong>, а не вместо него.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="card-label live">Android</span>
+            <h3>Нативный companion</h3>
+            <p>Отдельное Android-приложение для подключения к CorePair. Удобно, когда нужен постоянный доступ с устройства под рукой.</p>
+            <ul class="fact-list">
+              <li><strong>Kotlin + Jetpack Compose</strong>, нативный интерфейс.</li>
+              <li><strong>Тот же сервер CorePair</strong> и те же сценарии подключения.</li>
+              <li><strong>Статус:</strong> активная разработка, интерфейс и API уточняются.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="download" aria-labelledby="download-title">
+        <div class="section-head">
+          <p class="eyebrow">Скачать и собрать</p>
+          <h2 id="download-title">Начните с готового релиза или соберите сами</h2>
+          <p class="sub">Самый простой путь — скачать релиз для своей системы. Если хотите проверить текущую версию из репозитория, сборка занимает несколько команд.</p>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <span class="card-label live">Готовая сборка</span>
+            <h3>Скачать релиз</h3>
+            <p>Релизы публикуются на GitHub. Выберите подходящий файл для вашей платформы и запустите приложение.</p>
             <div class="actions" style="margin-top:20px">
-              <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>
-                Открыть релизы
-              </a>
+              <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">Открыть релизы</a>
               <a class="btn btn-secondary" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">Репозиторий</a>
             </div>
-            <div class="req-row" aria-label="Платформы">
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/></svg>Windows</span>
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/></svg>Linux</span>
-              <span class="req"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>Android companion</span>
-            </div>
+            <p class="note"><strong>Платформы:</strong> Windows и Linux. Android companion собирается отдельно.</p>
           </article>
 
-          <article class="card glass" style="padding:0;overflow:hidden">
+          <article class="card" style="padding:0;overflow:hidden">
             <div style="padding:24px 24px 0">
-              <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Сборка из исходников</h3>
-              <p style="margin:0;color:var(--muted);line-height:1.75">Подойдёт, если хотите свежую версию из main или планируете дорабатывать проект.</p>
+              <span class="card-label live">Из исходников</span>
+              <h3>Сборка через Cargo</h3>
+              <p>Понадобится установленный Rust toolchain (stable).</p>
             </div>
             <div style="padding:18px 24px 24px">
-              <pre class="code-block"><span class="code-bar"><span class="dots" aria-hidden="true"><i style="background:#ff7f93"></i><i style="background:#ffd27f"></i><i style="background:#8ee8aa"></i></span>Быстрый старт</span><code><span class="c"># Клонировать репозиторий</span>
+              <pre class="code-block"><span class="code-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Терминал</span><code><span class="c"># Клонировать репозиторий</span>
 <span class="p">git</span> clone https://github.com/nikitawcnu-bit/CoreIDE.git
 <span class="p">cd</span> CoreIDE
 
-<span class="c"># Запустить CoreIDE</span>
+<span class="c"># Запустить десктопное приложение</span>
 <span class="p">cargo</span> run
 
-<span class="c"># Сборка релиза</span>
+<span class="c"># Собрать release-версию</span>
 <span class="p">cargo</span> build --release</code></pre>
-              <ul class="steps" aria-label="Шаги">
-                <li><span class="step-n">1</span><span>Установите Rust toolchain (stable).</span></li>
-                <li><span class="step-n">2</span><span>Запустите <span class="mono">cargo run</span> в корне репозитория.</span></li>
-                <li><span class="step-n">3</span><span>Для мобильной панели и pairing запустите <span class="mono">corepair-server</span> отдельно.</span></li>
+              <ul class="steps" aria-label="Шаги сборки">
+                <li><span class="step-n">1</span><span>Установите Rust через <span class="mono">rustup</span>.</span></li>
+                <li><span class="step-n">2</span><span>Выполните <span class="mono">cargo run</span> в корне репозитория.</span></li>
+                <li><span class="step-n">3</span><span>Для мобильной связки запустите <span class="mono">corepair-server</span> отдельно.</span></li>
               </ul>
             </div>
           </article>
         </div>
       </section>
+
       <section class="section" id="docs" aria-labelledby="docs-title">
         <div class="section-head">
-          <div class="kicker">Документация</div>
-          <h2 id="docs-title">Всё важное — рядом</h2>
-          <p class="sub">Если хотите разобраться глубже, посмотреть архитектуру или настроить CorePair и Supabase, начните с этих документов.</p>
+          <p class="eyebrow">Документация</p>
+          <h2 id="docs-title">Подробности — в репозитории</h2>
+          <p class="sub">Спецификация, архитектура и заметки по разработке лежат рядом с кодом. Это удобнее, чем обещания на лендинге.</p>
         </div>
         <div class="grid two">
-          <article class="card glass">
-            <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Документы проекта</h3>
-            <p>Короткие точки входа, чтобы быстро понять продукт, устройство и направление развития.</p>
+          <article class="card">
+            <span class="card-label live">Документы</span>
+            <h3>Точки входа</h3>
+            <p>Начните со спецификации продукта или сразу перейдите к архитектуре и CorePair.</p>
             <div class="doc-list">
-              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/PRODUCT_SPEC.md" target="_blank" rel="noopener noreferrer"><span>Product Spec</span><span>что строим</span></a>
-              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer"><span>Architecture</span><span>как устроено</span></a>
-              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/COREPAIR.md" target="_blank" rel="noopener noreferrer"><span>CorePair</span><span>сервер и pairing</span></a>
-              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/DESIGN_SYSTEM.md" target="_blank" rel="noopener noreferrer"><span>Design System</span><span>визуальный язык</span></a>
+              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/PRODUCT_SPEC.md" target="_blank" rel="noopener noreferrer"><span>PRODUCT_SPEC.md</span><span>что строим</span></a>
+              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer"><span>ARCHITECTURE.md</span><span>устройство системы</span></a>
+              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/COREPAIR.md" target="_blank" rel="noopener noreferrer"><span>COREPAIR.md</span><span>сервер и pairing</span></a>
+              <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/DESIGN_SYSTEM.md" target="_blank" rel="noopener noreferrer"><span>DESIGN_SYSTEM.md</span><span>визуальные правила</span></a>
             </div>
           </article>
-
-          <article class="card glass" style="display:flex;flex-direction:column;justify-content:space-between;gap:18px">
-            <div>
-              <h3 style="margin:0 0 8px;font-size:24px;letter-spacing:-.01em">Готовы попробовать CoreIDE?</h3>
-              <p>Соберите локально, откройте проект и посмотрите, как спокойный инструмент помогает держать фокус на коде.</p>
-            </div>
-            <div>
-              <div class="actions" style="margin-top:0">
-                <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">Скачать</a>
-                <a class="btn btn-secondary" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">Открыть GitHub</a>
-              </div>
-              <p class="small">CoreIDE — проект с открытым исходным кодом. Обратная связь и идеи по развитию приветствуются в репозитории.</p>
+          <article class="card">
+            <span class="card-label live">Коротко</span>
+            <h3>Проект, который можно проверить</h3>
+            <p>CoreIDE — это не концепт. Репозиторий открыт, сборка описана, а статус компонентов указан прямо на странице. Если что-то ещё в пути — об этом написано честно.</p>
+            <div class="actions" style="margin-top:20px">
+              <a class="btn btn-primary" href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">Скачать</a>
+              <a class="btn btn-secondary" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">Открыть GitHub</a>
             </div>
           </article>
         </div>
@@ -747,10 +585,10 @@ http://127.0.0.1:8787/mobile</code></pre>
     <footer class="footer" aria-label="Подвал сайта">
       <div>
         <div class="footer-brand">
-          <img src="./icon.svg" alt="" width="28" height="28" aria-hidden="true" />
+          <img src="./icon.svg" alt="" width="24" height="24" aria-hidden="true" />
           <span>CoreIDE</span>
         </div>
-        <p class="small">Локальная IDE на Rust. CorePair, мобильная панель, Android-компаньон и Supabase — когда нужна связка вокруг IDE.</p>
+        <p>Локальная IDE на Rust. Открытый исходный код, отдельный сервер CorePair и честный статус разработки.</p>
       </div>
       <div class="footer-links" aria-label="Ссылки">
         <a href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a>

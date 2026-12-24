@@ -1,4 +1,4 @@
-use eframe::egui::Color32;
+﻿use eframe::egui::Color32;
 
 /// Material-inspired theme for CoreIDE.
 ///
@@ -79,270 +79,273 @@ pub struct MaterialTheme {
     pub disabled_content: Color32,
 }
 
+#[allow(dead_code)]
 impl MaterialTheme {
     pub fn from_seed(seed: [u8; 3], dark: bool) -> Self {
         let seed = Color32::from_rgb(seed[0], seed[1], seed[2]);
         let (h, s, _l) = rgb_to_hsl(seed);
-        let sat = (s * 0.92).clamp(0.22, 0.96);
+        // Calm, instrumental palette: restrained chroma, clear tonal steps.
+        let sat = (s * 0.72).clamp(0.18, 0.72);
 
-        // Tonal anchors (Material You-ish). Tuned for IDE contrast.
+        // Tonal anchors (Material You-ish). Tuned for IDE contrast and low glare.
         let primary = if dark {
-            hsl_to_rgb(h, sat, 0.76)
+            hsl_to_rgb(h, (sat * 0.82).clamp(0.16, 0.58), 0.72)
         } else {
-            hsl_to_rgb(h, (sat * 0.98).clamp(0.24, 0.96), 0.40)
+            hsl_to_rgb(h, (sat * 0.90).clamp(0.22, 0.68), 0.42)
         };
         let on_primary = if dark {
-            hsl_to_rgb(h, (sat * 0.45).clamp(0.08, 0.60), 0.12)
+            hsl_to_rgb(h, (sat * 0.35).clamp(0.06, 0.40), 0.14)
         } else {
-            Color32::from_rgb(255, 255, 255)
+            Color32::from_rgb(252, 253, 255)
         };
         let primary_container = if dark {
-            hsl_to_rgb(h, (sat * 0.60).clamp(0.14, 0.78), 0.28)
+            hsl_to_rgb(h, (sat * 0.52).clamp(0.12, 0.52), 0.30)
         } else {
-            hsl_to_rgb(h, (sat * 0.52).clamp(0.12, 0.72), 0.90)
+            hsl_to_rgb(h, (sat * 0.42).clamp(0.10, 0.50), 0.90)
         };
         let on_primary_container = if dark {
-            hsl_to_rgb(h, (sat * 0.30).clamp(0.06, 0.60), 0.94)
+            hsl_to_rgb(h, (sat * 0.22).clamp(0.04, 0.38), 0.93)
         } else {
-            hsl_to_rgb(h, (sat * 0.55).clamp(0.10, 0.74), 0.13)
+            hsl_to_rgb(h, (sat * 0.48).clamp(0.10, 0.56), 0.16)
         };
 
-        let secondary_h = (h + 28.0) % 360.0;
+        let secondary_h = (h + 24.0) % 360.0;
         let secondary = if dark {
-            hsl_to_rgb(secondary_h, 0.30, 0.78)
+            hsl_to_rgb(secondary_h, 0.18, 0.74)
         } else {
-            hsl_to_rgb(secondary_h, 0.34, 0.40)
+            hsl_to_rgb(secondary_h, 0.20, 0.42)
         };
         let on_secondary = if dark {
-            hsl_to_rgb(secondary_h, 0.20, 0.14)
+            hsl_to_rgb(secondary_h, 0.12, 0.16)
         } else {
-            Color32::from_rgb(255, 255, 255)
+            Color32::from_rgb(250, 251, 253)
         };
         let secondary_container = if dark {
-            hsl_to_rgb(secondary_h, 0.24, 0.26)
+            hsl_to_rgb(secondary_h, 0.14, 0.28)
         } else {
-            hsl_to_rgb(secondary_h, 0.28, 0.90)
+            hsl_to_rgb(secondary_h, 0.16, 0.90)
         };
         let on_secondary_container = if dark {
-            hsl_to_rgb(secondary_h, 0.16, 0.93)
+            hsl_to_rgb(secondary_h, 0.10, 0.92)
         } else {
-            hsl_to_rgb(secondary_h, 0.24, 0.16)
+            hsl_to_rgb(secondary_h, 0.16, 0.18)
         };
 
-        let tertiary_h = (h + 82.0) % 360.0;
+        let tertiary_h = (h + 72.0) % 360.0;
         let tertiary = if dark {
-            hsl_to_rgb(tertiary_h, 0.38, 0.79)
+            hsl_to_rgb(tertiary_h, 0.22, 0.74)
         } else {
-            hsl_to_rgb(tertiary_h, 0.42, 0.42)
+            hsl_to_rgb(tertiary_h, 0.24, 0.42)
         };
         let tertiary_container = if dark {
-            hsl_to_rgb(tertiary_h, 0.26, 0.28)
+            hsl_to_rgb(tertiary_h, 0.16, 0.28)
         } else {
-            hsl_to_rgb(tertiary_h, 0.32, 0.90)
+            hsl_to_rgb(tertiary_h, 0.18, 0.90)
         };
         let on_tertiary = if dark {
-            hsl_to_rgb(tertiary_h, 0.24, 0.14)
+            hsl_to_rgb(tertiary_h, 0.12, 0.16)
         } else {
-            Color32::from_rgb(255, 255, 255)
+            Color32::from_rgb(250, 251, 253)
         };
         let on_tertiary_container = if dark {
-            hsl_to_rgb(tertiary_h, 0.16, 0.93)
+            hsl_to_rgb(tertiary_h, 0.10, 0.92)
         } else {
-            hsl_to_rgb(tertiary_h, 0.26, 0.16)
+            hsl_to_rgb(tertiary_h, 0.16, 0.18)
         };
 
         // Neutral / neutral-variant surfaces.
+        // Low chroma keeps the UI instrumental and avoids the "neon AI" tint.
         let neutral_h = h;
-        let neutral_chroma = if dark { 0.075 } else { 0.095 };
-        let nv_chroma = if dark { 0.095 } else { 0.12 };
+        let neutral_chroma = if dark { 0.035 } else { 0.045 };
+        let nv_chroma = if dark { 0.050 } else { 0.060 };
 
         let background = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.068)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.082)
         } else {
-            hsl_to_rgb(neutral_h, neutral_chroma + 0.05, 0.988)
+            hsl_to_rgb(neutral_h, neutral_chroma * 0.8, 0.985)
         };
         let surface_dim = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.086)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.102)
         } else {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.928)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.936)
         };
         let surface = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.104)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.122)
         } else {
-            hsl_to_rgb(neutral_h, neutral_chroma + 0.02, 0.978)
+            hsl_to_rgb(neutral_h, neutral_chroma * 0.9, 0.975)
         };
         let surface_bright = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.168)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.186)
         } else {
-            hsl_to_rgb(neutral_h, neutral_chroma + 0.02, 0.996)
+            hsl_to_rgb(neutral_h, neutral_chroma * 0.6, 0.996)
         };
         let surface_container_lowest = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.054)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.064)
         } else {
             Color32::from_rgb(255, 255, 255)
         };
         let surface_container_low = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.124)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.142)
         } else {
             hsl_to_rgb(neutral_h, neutral_chroma, 0.962)
         };
         let surface_container = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.152)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.168)
         } else {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.944)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.948)
         };
         let surface_container_high = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.188)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.202)
         } else {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.922)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.928)
         };
         let surface_container_highest = if dark {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.228)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.238)
         } else {
-            hsl_to_rgb(neutral_h, neutral_chroma, 0.898)
+            hsl_to_rgb(neutral_h, neutral_chroma, 0.904)
         };
 
         let on_surface = if dark {
-            Color32::from_rgb(238, 241, 247)
+            Color32::from_rgb(236, 239, 244)
         } else {
-            Color32::from_rgb(24, 28, 34)
+            Color32::from_rgb(28, 32, 38)
         };
         let on_surface_variant = if dark {
-            Color32::from_rgb(196, 203, 216)
+            Color32::from_rgb(200, 206, 216)
         } else {
-            Color32::from_rgb(66, 72, 86)
+            Color32::from_rgb(74, 80, 92)
         };
         let outline = if dark {
-            hsl_to_rgb(neutral_h, nv_chroma * 0.75, 0.58)
+            hsl_to_rgb(neutral_h, nv_chroma * 0.70, 0.62)
         } else {
-            hsl_to_rgb(neutral_h, nv_chroma * 0.7, 0.52)
+            hsl_to_rgb(neutral_h, nv_chroma * 0.70, 0.54)
         };
         let outline_variant = if dark {
-            hsl_to_rgb(neutral_h, nv_chroma, 0.38)
+            hsl_to_rgb(neutral_h, nv_chroma, 0.40)
         } else {
-            hsl_to_rgb(neutral_h, nv_chroma * 0.85, 0.76)
+            hsl_to_rgb(neutral_h, nv_chroma * 0.80, 0.78)
         };
 
         let surface_tint = primary;
 
         let inverse_surface = if dark {
-            hsl_to_rgb(neutral_h, 0.06, 0.92)
+            hsl_to_rgb(neutral_h, 0.04, 0.92)
         } else {
-            hsl_to_rgb(neutral_h, 0.08, 0.20)
+            hsl_to_rgb(neutral_h, 0.05, 0.20)
         };
         let inverse_on_surface = if dark {
-            hsl_to_rgb(neutral_h, 0.06, 0.18)
+            hsl_to_rgb(neutral_h, 0.04, 0.20)
         } else {
-            hsl_to_rgb(neutral_h, 0.05, 0.95)
+            hsl_to_rgb(neutral_h, 0.03, 0.96)
         };
         let inverse_primary = if dark {
-            hsl_to_rgb(h, (sat * 0.72).clamp(0.18, 0.86), 0.42)
+            hsl_to_rgb(h, (sat * 0.70).clamp(0.16, 0.62), 0.44)
         } else {
-            hsl_to_rgb(h, (sat * 0.72).clamp(0.18, 0.86), 0.80)
+            hsl_to_rgb(h, (sat * 0.62).clamp(0.16, 0.60), 0.78)
         };
 
-        let scrim = Color32::from_rgba_unmultiplied(0, 0, 0, if dark { 150 } else { 96 });
-        let shadow = Color32::from_rgba_unmultiplied(0, 0, 0, if dark { 170 } else { 64 });
+        let scrim = Color32::from_rgba_unmultiplied(0, 0, 0, if dark { 140 } else { 90 });
+        let shadow = Color32::from_rgba_unmultiplied(0, 0, 0, if dark { 150 } else { 58 });
 
         // Liquid glass: translucent-tinted layers with a soft border/highlight.
         // Egui has no backdrop blur, so we simulate depth with layered alpha + tint.
         let glass_tint = if dark {
-            mix(surface_container_high, primary, 0.08)
+            mix(surface_container_high, primary, 0.05)
         } else {
-            mix(Color32::from_rgb(255, 255, 255), primary, 0.035)
+            mix(Color32::from_rgb(255, 255, 255), primary, 0.025)
         };
-        let glass = with_alpha(glass_tint, if dark { 182 } else { 210 });
+        let glass = with_alpha(glass_tint, if dark { 188 } else { 214 });
         let glass_border = if dark {
-            with_alpha(mix(outline, primary, 0.30), 96)
+            with_alpha(mix(outline_variant, primary, 0.18), 118)
         } else {
-            with_alpha(mix(outline, primary, 0.18), 96)
+            with_alpha(mix(outline_variant, primary, 0.10), 132)
         };
         let glass_highlight = if dark {
-            Color32::from_rgba_unmultiplied(255, 255, 255, 28)
+            Color32::from_rgba_unmultiplied(255, 255, 255, 20)
         } else {
-            Color32::from_rgba_unmultiplied(255, 255, 255, 185)
+            Color32::from_rgba_unmultiplied(255, 255, 255, 170)
         };
         let glass_shadow = if dark {
-            Color32::from_rgba_unmultiplied(0, 0, 0, 88)
+            Color32::from_rgba_unmultiplied(0, 0, 0, 76)
         } else {
-            Color32::from_rgba_unmultiplied(20, 24, 32, 28)
+            Color32::from_rgba_unmultiplied(24, 28, 36, 24)
         };
         let glass_panel = with_alpha(
-            mix(surface_container_high, glass_tint, 0.38),
-            if dark { 194 } else { 220 },
+            mix(surface_container_high, glass_tint, 0.30),
+            if dark { 202 } else { 226 },
         );
         let glass_panel_hover = with_alpha(
-            mix(glass_panel, primary, if dark { 0.12 } else { 0.07 }),
-            if dark { 214 } else { 232 },
+            mix(glass_panel, primary, if dark { 0.08 } else { 0.05 }),
+            if dark { 220 } else { 236 },
         );
         let glass_panel_active = with_alpha(
-            mix(glass_panel, primary, if dark { 0.20 } else { 0.12 }),
-            if dark { 232 } else { 242 },
+            mix(glass_panel, primary, if dark { 0.14 } else { 0.09 }),
+            if dark { 236 } else { 244 },
         );
 
         // Status roles with containers (readable in both themes).
         let ok = if dark {
-            Color32::from_rgb(141, 218, 166)
+            Color32::from_rgb(134, 196, 156)
         } else {
-            Color32::from_rgb(34, 134, 78)
+            Color32::from_rgb(46, 125, 82)
         };
         let on_ok = if dark {
-            Color32::from_rgb(10, 44, 24)
+            Color32::from_rgb(14, 42, 27)
         } else {
-            Color32::from_rgb(255, 255, 255)
+            Color32::from_rgb(248, 252, 249)
         };
         let ok_container = if dark {
-            Color32::from_rgb(28, 74, 50)
+            Color32::from_rgb(34, 72, 52)
         } else {
-            Color32::from_rgb(214, 246, 226)
+            Color32::from_rgb(220, 244, 230)
         };
 
         let warn = if dark {
-            Color32::from_rgb(248, 206, 128)
+            Color32::from_rgb(232, 196, 132)
         } else {
-            Color32::from_rgb(168, 104, 16)
+            Color32::from_rgb(156, 108, 28)
         };
         let on_warn = if dark {
-            Color32::from_rgb(52, 35, 8)
+            Color32::from_rgb(52, 37, 12)
         } else {
-            Color32::from_rgb(255, 255, 255)
+            Color32::from_rgb(255, 252, 246)
         };
         let warn_container = if dark {
-            Color32::from_rgb(84, 64, 28)
+            Color32::from_rgb(78, 60, 30)
         } else {
-            Color32::from_rgb(252, 238, 206)
+            Color32::from_rgb(250, 239, 214)
         };
 
         let error = if dark {
-            Color32::from_rgb(255, 140, 132)
+            Color32::from_rgb(242, 146, 140)
         } else {
-            Color32::from_rgb(180, 42, 42)
+            Color32::from_rgb(176, 58, 56)
         };
         let on_error = if dark {
-            Color32::from_rgb(64, 14, 14)
+            Color32::from_rgb(62, 18, 18)
         } else {
-            Color32::from_rgb(255, 255, 255)
+            Color32::from_rgb(255, 250, 249)
         };
         let error_container = if dark {
-            Color32::from_rgb(96, 38, 38)
+            Color32::from_rgb(92, 42, 42)
         } else {
-            Color32::from_rgb(255, 226, 224)
+            Color32::from_rgb(252, 228, 226)
         };
 
         // State layers (used as overlays/fills depending on widget).
         let state_base = if dark {
-            Color32::from_rgb(255, 255, 255)
+            mix(Color32::from_rgb(255, 255, 255), primary, 0.08)
         } else {
-            primary
+            mix(primary, on_surface, 0.10)
         };
-        let state_hover = with_alpha(state_base, if dark { 20 } else { 18 });
-        let state_pressed = with_alpha(state_base, if dark { 34 } else { 30 });
-        let state_focus = with_alpha(primary, if dark { 46 } else { 38 });
-        let state_dragged = with_alpha(state_base, if dark { 30 } else { 26 });
-        let state_selected = with_alpha(primary, if dark { 40 } else { 28 });
+        let state_hover = with_alpha(state_base, if dark { 16 } else { 14 });
+        let state_pressed = with_alpha(state_base, if dark { 30 } else { 24 });
+        let state_focus = with_alpha(primary, if dark { 44 } else { 34 });
+        let state_dragged = with_alpha(state_base, if dark { 26 } else { 22 });
+        let state_selected = with_alpha(primary, if dark { 36 } else { 26 });
 
-        let disabled_container = with_alpha(on_surface, if dark { 24 } else { 20 });
-        let disabled_content = with_alpha(on_surface, if dark { 120 } else { 128 });
+        let disabled_container = with_alpha(on_surface, if dark { 22 } else { 18 });
+        let disabled_content = with_alpha(on_surface, if dark { 145 } else { 140 });
 
         Self {
             dark,
@@ -402,7 +405,6 @@ impl MaterialTheme {
             disabled_content,
         }
     }
-
     /// Default CoreIDE seed (calm blue).
     pub fn coreide_default(dark: bool) -> Self {
         Self::from_seed([122, 162, 247], dark)
@@ -427,9 +429,9 @@ impl MaterialTheme {
         match level {
             SurfaceLevel::Overlay => self.glass_border,
             SurfaceLevel::ContainerHigh | SurfaceLevel::ContainerHighest => {
-                with_alpha(self.outline_variant, if self.dark { 220 } else { 235 })
+                with_alpha(self.outline_variant, if self.dark { 210 } else { 225 })
             }
-            _ => with_alpha(self.outline_variant, if self.dark { 185 } else { 215 }),
+            _ => with_alpha(self.outline_variant, if self.dark { 175 } else { 205 }),
         }
     }
 
@@ -451,9 +453,9 @@ impl MaterialTheme {
             bg,
             self.on_surface,
             if self.dark {
-                Color32::from_rgb(16, 18, 22)
+                Color32::from_rgb(18, 20, 24)
             } else {
-                Color32::from_rgb(250, 251, 253)
+                Color32::from_rgb(248, 250, 252)
             },
         )
     }
@@ -462,7 +464,7 @@ impl MaterialTheme {
     pub fn glass_style(&self, kind: GlassKind) -> GlassStyle {
         match kind {
             GlassKind::Sidebar => GlassStyle {
-                fill: with_alpha(self.glass_panel, if self.dark { 176 } else { 214 }),
+                fill: with_alpha(self.glass_panel, if self.dark { 184 } else { 218 }),
                 stroke: self.glass_border,
                 highlight: self.glass_highlight,
                 shadow: self.glass_shadow,
@@ -477,21 +479,21 @@ impl MaterialTheme {
             },
             GlassKind::Popover => GlassStyle {
                 fill: with_alpha(
-                    mix(self.glass_panel, self.surface_container_highest, 0.28),
-                    if self.dark { 224 } else { 238 },
+                    mix(self.glass_panel, self.surface_container_highest, 0.24),
+                    if self.dark { 228 } else { 240 },
                 ),
-                stroke: with_alpha(mix(self.glass_border, self.primary, 0.12), 120),
-                highlight: with_alpha(self.glass_highlight, if self.dark { 30 } else { 200 }),
+                stroke: with_alpha(mix(self.glass_border, self.primary, 0.10), 132),
+                highlight: with_alpha(self.glass_highlight, if self.dark { 24 } else { 185 }),
                 shadow: self.shadow,
                 radius: UiTokens::RADIUS.xl,
             },
             GlassKind::Modal => GlassStyle {
                 fill: with_alpha(
-                    mix(self.surface_container_high, self.background, 0.22),
-                    if self.dark { 238 } else { 246 },
+                    mix(self.surface_container_high, self.background, 0.18),
+                    if self.dark { 240 } else { 246 },
                 ),
-                stroke: with_alpha(self.outline_variant, if self.dark { 220 } else { 235 }),
-                highlight: with_alpha(self.glass_highlight, if self.dark { 22 } else { 170 }),
+                stroke: with_alpha(self.outline_variant, if self.dark { 210 } else { 225 }),
+                highlight: with_alpha(self.glass_highlight, if self.dark { 18 } else { 160 }),
                 shadow: self.shadow,
                 radius: UiTokens::RADIUS.xl,
             },
@@ -530,7 +532,7 @@ impl MaterialTheme {
 
     /// Focus ring/stroke color with enough visibility on layered surfaces.
     pub fn focus_ring(&self) -> Color32 {
-        with_alpha(self.primary, if self.dark { 210 } else { 190 })
+        with_alpha(self.primary, if self.dark { 190 } else { 170 })
     }
 }
 
@@ -591,6 +593,7 @@ pub struct GlassStyle {
 #[allow(dead_code)]
 pub struct UiTokens;
 
+#[allow(dead_code)]
 impl UiTokens {
     pub const SPACING: SpacingTokens = SpacingTokens {
         xxs: 2.0,
@@ -695,10 +698,12 @@ pub struct MotionTokens {
 // Color helpers
 // ---------------------------
 
+#[allow(dead_code)]
 pub fn with_alpha(color: Color32, alpha: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha)
 }
 
+#[allow(dead_code)]
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let t = t.clamp(0.0, 1.0);
     let inv = 1.0 - t;
@@ -712,17 +717,20 @@ pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     )
 }
 
+#[allow(dead_code)]
 pub fn lighten(color: Color32, amount: f32) -> Color32 {
     let (h, s, l) = rgb_to_hsl(color);
     let l = (l + amount).clamp(0.0, 1.0);
     with_alpha(hsl_to_rgb(h, s, l), color.a())
 }
 
+#[allow(dead_code)]
 pub fn darken(color: Color32, amount: f32) -> Color32 {
     lighten(color, -amount)
 }
 
 /// Relative luminance (sRGB) for quick contrast decisions.
+#[allow(dead_code)]
 pub fn luminance(color: Color32) -> f32 {
     fn channel(v: u8) -> f32 {
         let x = v as f32 / 255.0;
@@ -736,6 +744,7 @@ pub fn luminance(color: Color32) -> f32 {
 }
 
 /// WCAG contrast ratio between two colors (alpha ignored, treated as opaque).
+#[allow(dead_code)]
 pub fn contrast_ratio(a: Color32, b: Color32) -> f32 {
     let la = luminance(a);
     let lb = luminance(b);
@@ -744,6 +753,7 @@ pub fn contrast_ratio(a: Color32, b: Color32) -> f32 {
 }
 
 /// Pick light or dark foreground based on contrast, not just luminance threshold.
+#[allow(dead_code)]
 pub fn contrasting_on(bg: Color32, light: Color32, dark: Color32) -> Color32 {
     let light_cr = contrast_ratio(bg, light);
     let dark_cr = contrast_ratio(bg, dark);
@@ -755,6 +765,7 @@ pub fn contrasting_on(bg: Color32, light: Color32, dark: Color32) -> Color32 {
 }
 
 /// Compose a state overlay over a base color.
+#[allow(dead_code)]
 pub fn apply_state(base: Color32, overlay: Color32) -> Color32 {
     // Alpha blend overlay over base.
     let oa = overlay.a() as f32 / 255.0;

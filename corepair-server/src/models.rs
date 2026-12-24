@@ -40,10 +40,16 @@ pub struct InfoEndpoints {
     pub ws: String,
     pub mobile: String,
     pub auth_config: String,
+    pub auth_register: String,
+    pub auth_login: String,
+    pub auth_me: String,
+    pub auth_logout: String,
+    pub auth_refresh: String,
     pub pair_device_code: String,
     pub pair_confirm: String,
     pub pair_poll: String,
     pub agents: String,
+    pub agents_heartbeat: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
