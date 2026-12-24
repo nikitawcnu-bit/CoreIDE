@@ -3,38 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CoreIDE — локальная среда разработки на Rust</title>
-  <meta name="description" content="CoreIDE — локальная IDE на Rust с отдельным сервером CorePair для связки устройств, мобильной панели и MCP. Открытый исходный код, понятный запуск." />
+  <title>CoreIDE — настольная IDE на Rust</title>
+  <meta name="description" content="CoreIDE — настольная IDE на Rust. Редактор, проектные файлы, поиск и локальные настройки. CorePair — опциональный компаньон для доступа с телефона." />
   <meta name="theme-color" content="#f6f6f3" />
   <meta name="color-scheme" content="light" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <style>
     :root{
-      --bg:#f6f6f3;
-      --bg-alt:#efefeb;
-      --paper:#ffffff;
+      --bg:#eef2f3;
+      --bg-alt:#e7ecee;
+      --paper:rgba(255,255,255,.72);
+      --paper-solid:#ffffff;
       --ink:#1d232b;
       --muted:#5a6470;
       --muted-2:#6b7683;
-      --line:#d9ddd8;
-      --line-strong:#c4cbc6;
-      --accent:#2f5f57;
-      --accent-soft:#e8f0ee;
-      --accent-ink:#244a44;
+      --line:rgba(70, 90, 100, .14);
+      --line-strong:rgba(70, 90, 100, .24);
+      --accent:#2f6a62;
+      --accent-soft:rgba(47,106,98,.10);
+      --accent-ink:#214d47;
       --code-bg:#1a1f24;
       --code-ink:#e7ecef;
-      --radius:10px;
+      --radius:16px;
       --max:1120px;
+      --glass:rgba(255,255,255,.58);
+      --glass-strong:rgba(255,255,255,.78);
+      --glass-border:rgba(255,255,255,.72);
+      --shadow:0 10px 30px rgba(29,35,43,.06), 0 1px 2px rgba(29,35,43,.04);
     }
     *{box-sizing:border-box}
     html{scroll-behavior:smooth}
     body{
       margin:0;
       color:var(--ink);
-      background:var(--bg);
+      background:
+        radial-gradient(900px 420px at 8% -10%, rgba(120, 190, 180, .18), transparent 60%),
+        radial-gradient(700px 360px at 92% 0%, rgba(120, 160, 210, .14), transparent 58%),
+        linear-gradient(180deg, #f3f6f7 0%, var(--bg) 100%);
       font:16px/1.6 "Segoe UI","Noto Sans",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
       -webkit-font-smoothing:antialiased;
       text-rendering:optimizeLegibility;
+      min-height:100vh;
     }
     img,svg{display:block}
     a{color:inherit}
@@ -43,8 +52,8 @@
     .skip-link:focus{left:16px;top:16px;width:auto;height:auto;padding:10px 14px;z-index:1000;border-radius:6px;background:#1d232b;color:#fff;border:2px solid #fff}
     .wrap{max-width:var(--max);margin:0 auto;padding:0 24px 64px}
 
-    .site-header{border-bottom:1px solid var(--line);background:rgba(246,246,243,.95);position:sticky;top:0;z-index:40;backdrop-filter:saturate(110%) blur(6px);-webkit-backdrop-filter:saturate(110%) blur(6px)}
-    @supports not ((backdrop-filter: blur(1px))){.site-header{background:var(--bg)}}
+    .site-header{border-bottom:1px solid rgba(255,255,255,.65);background:rgba(248,250,251,.62);position:sticky;top:0;z-index:40;backdrop-filter:saturate(130%) blur(18px);-webkit-backdrop-filter:saturate(130%) blur(18px);box-shadow:0 1px 0 rgba(255,255,255,.7), 0 8px 24px rgba(29,35,43,.04)}
+    @supports not ((backdrop-filter: blur(1px))){.site-header{background:rgba(246,248,249,.96)}}
     .nav{max-width:var(--max);margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
     .brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;font-weight:700;font-size:18px;letter-spacing:-.01em;color:var(--ink)}
     .brand-mark{width:34px;height:34px;flex-shrink:0}
@@ -70,21 +79,21 @@
       transition:background-color .15s ease,border-color .15s ease,color .15s ease;
     }
     .btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-    .btn-primary{background:var(--accent);color:#f7faf9;border-color:var(--accent)}
-    .btn-primary:hover{background:#264e48;border-color:#264e48}
-    .btn-secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
-    .btn-secondary:hover{background:#eceeea;border-color:#9aa39d}
+    .btn-primary{background:linear-gradient(180deg, #3a7a71, var(--accent));color:#f7faf9;border-color:rgba(47,106,98,.9);box-shadow:0 8px 18px rgba(47,106,98,.18), inset 0 1px 0 rgba(255,255,255,.22)}
+    .btn-primary:hover{background:linear-gradient(180deg, #326d65, #264e48);border-color:#264e48}
+    .btn-secondary{background:rgba(255,255,255,.45);color:var(--ink);border-color:rgba(70,90,100,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.85)}
+    .btn-secondary:hover{background:rgba(255,255,255,.72);border-color:rgba(70,90,100,.28)}
 
     .hero{padding:56px 0 28px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:end}
-    .status-line{display:inline-flex;align-items:flex-start;gap:10px;margin-top:22px;padding:10px 12px;border:1px solid #d6ddd9;background:#f1f5f3;border-radius:6px;color:#41504d;font-size:13px;line-height:1.6;font-weight:500;max-width:660px}
+    .status-line{display:inline-flex;align-items:flex-start;gap:10px;margin-top:22px;padding:12px 14px;border:1px solid var(--glass-border);background:linear-gradient(180deg, rgba(255,255,255,.72), rgba(243,248,247,.62));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:12px;color:#41504d;font-size:13px;line-height:1.6;font-weight:500;max-width:660px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 6px 18px rgba(29,35,43,.04)}
     .status-dot{width:8px;height:8px;border-radius:50%;background:#5a8a6a;flex-shrink:0;margin-top:6px;box-shadow:0 0 0 3px rgba(90,138,106,.14)}
     .meta-row{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:22px;padding:0;list-style:none;color:var(--muted-2);font-size:13px}
     .meta-row li{display:inline-flex;align-items:center;gap:8px}
     .meta-row li+li::before{content:"";width:3px;height:3px;border-radius:50%;background:#b7bfba;margin-right:8px}
     .meta-row .k{color:var(--muted);font-weight:600}
 
-    .mockup{border:1px solid #cfd6d2;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(29,35,43,.04), 0 10px 28px rgba(29,35,43,.06);overflow:hidden;min-width:0}
-    .mockup-top{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid #dbe1dd;background:#f3f4f2;min-width:0}
+    .mockup{border:1px solid rgba(255,255,255,.75);border-radius:20px;background:linear-gradient(180deg, rgba(255,255,255,.62), rgba(246,249,250,.45));box-shadow:0 18px 48px rgba(29,35,43,.10), 0 1px 2px rgba(29,35,43,.04), inset 0 1px 0 rgba(255,255,255,.95);overflow:hidden;min-width:0;backdrop-filter:blur(14px) saturate(120%);-webkit-backdrop-filter:blur(14px) saturate(120%)}
+    .mockup-top{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid rgba(120,135,140,.16);background:linear-gradient(180deg, rgba(255,255,255,.72), rgba(242,246,247,.58));min-width:0}
     .dot{width:10px;height:10px;border-radius:50%;background:#c8ceca;border:1px solid #b9c1bc;flex-shrink:0}
     .mockup-title{margin-left:8px;font-size:12px;color:#5d6771;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:"Cascadia Mono","Consolas",ui-monospace,monospace}
     .mockup-badge{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#52615d;padding:4px 8px;border-radius:4px;background:#e9efed;border:1px solid #d2ddda;white-space:nowrap}
@@ -107,11 +116,11 @@
     .mock-status .ok{color:#8fb89a}
     .mockup-caption{margin-top:10px;font-size:12px;line-height:1.6;color:var(--muted-2)}
 
-    .section{padding:44px 0;border-top:1px solid var(--line)}
+    .section{padding:44px 0;border-top:1px solid rgba(70,90,100,.12)}
     .section-head{margin-bottom:24px;max-width:720px}
     .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
     .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px;min-width:0}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.76), rgba(246,249,250,.56));border:1px solid rgba(255,255,255,.75);border-radius:var(--radius);padding:24px;min-width:0;box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);backdrop-filter:blur(12px) saturate(115%);-webkit-backdrop-filter:blur(12px) saturate(115%)}
     .card p{margin:0;color:var(--muted);font-size:15px;line-height:1.75}
     .card-label{display:inline-block;margin-bottom:12px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2)}
     .card-label.live{color:var(--accent-ink)}
