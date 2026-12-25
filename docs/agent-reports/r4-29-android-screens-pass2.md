@@ -75,7 +75,7 @@
 - Автоматическая сборка/Gradle **не запускались** (в окружении нет `gradle`/`gradlew`, wrapper jar/bat в `android/` отсутствует; по ограничению задачи).
 - Ручная проверка синтаксиса/структуры:
   - Баланс скобок: `opens=231 closes=231` (совпадает).
-  - Проверка на mojibake-маркеры (`�/Ð/Ñ`): 0 совпадений.
+  - Проверка на mojibake-маркеры (`[U+FFFD]/Ð/Ñ`): 0 совпадений.
   - Сигнатуры экранов сохранены: `ConnectScreen/AccountScreen/PairingScreen/AgentsScreen/StatusScreen(state: AppUiState, vm: AppViewModel)`.
   - Вызовы VM сверены с `ui/AppViewModel.kt` (только существующие методы: `onServerUrlChange/saveServerAndCheck/onEmailChange/onPasswordChange/onDisplayNameChange/clearError/login/register/loadProfile/logout/createPairCode/pollPairStatus/refreshAgents/clearPairingSession` + чтение `vm.ui.value` для авто-опроса, как было).
   - Новые импорты соответствуют стандартному Compose/Foundation/Material3 (animation/core, BorderStroke через FQCN в месте использования).

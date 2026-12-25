@@ -35,7 +35,6 @@ impl ApiError {
         Self::new(StatusCode::UNAUTHORIZED, code, message)
     }
 
-    #[allow(dead_code)]
     pub fn forbidden(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(StatusCode::FORBIDDEN, code, message)
     }
@@ -52,43 +51,8 @@ impl ApiError {
         Self::new(StatusCode::GONE, code, message)
     }
 
-    #[allow(dead_code)]
-    pub fn unprocessable(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::UNPROCESSABLE_ENTITY, code, message)
-    }
-
-    #[allow(dead_code)]
     pub fn too_many_requests(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(StatusCode::TOO_MANY_REQUESTS, code, message)
-    }
-
-    #[allow(dead_code)]
-    pub fn internal(message: impl Into<String>) -> Self {
-        let message = message.into();
-        // Defensive: never expose internal details to clients.
-        // The concrete message is logged server-side by the caller when available.
-        if message.is_empty() {
-            return Self::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_error",
-                "Internal server error",
-            );
-        }
-        Self::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal_error",
-            "Internal server error",
-        )
-    }
-
-    #[allow(dead_code)]
-    pub fn bad_gateway(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::BAD_GATEWAY, code, message)
-    }
-
-    #[allow(dead_code)]
-    pub fn service_unavailable(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::SERVICE_UNAVAILABLE, code, message)
     }
 
     /// Map a known internal error code to a safe API error.

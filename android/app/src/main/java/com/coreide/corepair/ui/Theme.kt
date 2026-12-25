@@ -252,6 +252,57 @@ fun LiquidGlassBackground(modifier: Modifier = Modifier, content: @Composable Bo
 // Glass panel: translucent surface + gradient fill + border + soft shadow
 // ---------------------------------------------------------------------------
 
+/** Container color for glass surfaces (panels/cards). */
+val cpGlassContainer: Color
+    @Composable @ReadOnlyComposable
+    get() = if (CpGlassOnDark.current) Color(0x33FFFFFF) else Color(0xE6FFFFFF)
+
+/** Container color for top/bottom chrome bars (slightly denser for legibility). */
+val cpChromeContainer: Color
+    @Composable @ReadOnlyComposable
+    get() = if (CpGlassOnDark.current) Color(0x3D15263A) else Color(0xE6F7FAFF)
+
+/** Border brush for glass surfaces: bright top edge -> subtle sides -> accent tint. */
+val cpGlassBorderBrush: Brush
+    @Composable @ReadOnlyComposable
+    get() = if (CpGlassOnDark.current) {
+        Brush.linearGradient(
+            listOf(Color(0x9ADCF2FF), Color(0x38FFFFFF), Color(0x55A78BFA), Color(0x30D7EEFF))
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(Color(0xB3FFFFFF), Color(0x6693B4E8), Color(0x40A78BFA), Color(0x8093B4E8))
+        )
+    }
+
+/** Subtle specular highlight drawn at the top of a glass surface. */
+fun Modifier.glassSpecularHighlight(dark: Boolean): Modifier = this.drawBehind {
+    // Верхний «блик» — имитация светлой кромки Liquid Glass.
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = if (dark) {
+                listOf(Color(0x42FFFFFF), Color(0x0FFFFFFF), Color.Transparent)
+            } else {
+                listOf(Color(0xCCFFFFFF), Color(0x40FFFFFF), Color.Transparent)
+            },
+            startY = 0f,
+            endY = size.height * 0.55f
+        )
+    )
+    // Мягкое нижнее свечение для глубины.
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = if (dark) {
+                listOf(Color.Transparent, Color(0x0A7DD3FC))
+            } else {
+                listOf(Color.Transparent, Color(0x0D93B4E8))
+            },
+            startY = size.height * 0.55f,
+            endY = size.height
+        )
+    )
+}
+
 @Composable
 fun GlassPanel(
     title: String? = null,
@@ -260,27 +311,19 @@ fun GlassPanel(
 ) {
     val dark = CpGlassOnDark.current
     val shape = RoundedCornerShape(24.dp)
-    val container = if (dark) Color(0x2BFFFFFF) else Color(0xD9FFFFFF)
-    val borderBrush = if (dark) {
-        Brush.linearGradient(
-            listOf(Color(0x70D7EEFF), Color(0x28FFFFFF), Color(0x40A78BFA))
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(Color(0x80A8C8F0), Color(0x40FFFFFF), Color(0x6693B4E8))
-        )
-    }
+    val container = cpGlassContainer
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = container),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 2.dp else 4.dp),
-        border = BorderStroke(1.dp, borderBrush)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 3.dp else 5.dp),
+        border = BorderStroke(1.dp, cpGlassBorderBrush)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(CpPanelGradient)
+                .glassSpecularHighlight(dark)
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 if (title != null) {

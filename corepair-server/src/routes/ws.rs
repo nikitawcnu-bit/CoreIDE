@@ -1,4 +1,4 @@
-﻿use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
 use axum::response::IntoResponse;
 use chrono::Utc;
@@ -31,11 +31,7 @@ async fn handle_socket(mut socket: WebSocket) {
         "message": "CorePair WebSocket connected"
     });
 
-    if socket
-        .send(Message::Text(hello.to_string()))
-        .await
-        .is_err()
-    {
+    if socket.send(Message::Text(hello.to_string())).await.is_err() {
         return;
     }
 
@@ -63,7 +59,7 @@ async fn handle_socket(mut socket: WebSocket) {
                 .await;
                 let _ = socket
                     .send(Message::Close(Some(CloseFrame {
-                        code: 1001u16.into(),
+                        code: 1001u16,
                         reason: Cow::Borrowed("idle timeout"),
                     })))
                     .await;
@@ -86,7 +82,7 @@ async fn handle_socket(mut socket: WebSocket) {
             .await;
             let _ = socket
                 .send(Message::Close(Some(CloseFrame {
-                    code: 1008u16.into(),
+                    code: 1008u16,
                     reason: Cow::Borrowed("message limit exceeded"),
                 })))
                 .await;

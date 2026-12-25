@@ -126,6 +126,7 @@ Android-приложение в `android/` — лёгкий companion для Cor
 ## Документация
 
 - [docs/PRODUCT_SPEC.md](https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/PRODUCT_SPEC.md) — продуктовая спецификация и roadmap
+- [docs/CHANGELOG.md](https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/CHANGELOG.md) — журнал изменений
 - [docs/ARCHITECTURE.md](https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/ARCHITECTURE.md) — архитектура
 - [docs/COREPAIR.md](https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/COREPAIR.md) — CorePair API/протокол
 - [docs/BRAND.md](https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/BRAND.md) — бренд

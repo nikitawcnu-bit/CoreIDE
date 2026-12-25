@@ -15,21 +15,15 @@ const ONLINE_WINDOW_SECONDS: i64 = 90;
 #[derive(Debug, Clone)]
 pub struct Session {
     pub user_id: Uuid,
-    #[allow(dead_code)]
-    pub created_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone)]
 pub struct PendingDeviceCode {
     pub device_code: String,
-    #[allow(dead_code)]
-    pub user_code: String,
     pub device_name: String,
     pub platform: String,
     pub client_version: Option<String>,
     pub capabilities: Option<Vec<String>>,
-    #[allow(dead_code)]
-    pub created_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
     pub confirmed: bool,
     pub confirmed_agent_id: Option<Uuid>,
@@ -42,31 +36,16 @@ pub struct AgentRecord {
     pub access_token: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct InnerState {
     pub users: HashMap<Uuid, User>,
     pub users_by_email: HashMap<String, Uuid>,
     pub passwords: HashMap<Uuid, String>, // stub only: plaintext in-memory
     pub sessions: HashMap<String, Session>,
     pub pending_device_codes: HashMap<String, PendingDeviceCode>, // key: normalized user_code
-    pub device_code_index: HashMap<String, String>,              // device_code -> user_code key
+    pub device_code_index: HashMap<String, String>,               // device_code -> user_code key
     pub agents: HashMap<Uuid, AgentRecord>,
     pub agent_tokens: HashMap<String, Uuid>, // agent access token -> agent id
-}
-
-impl Default for InnerState {
-    fn default() -> Self {
-        Self {
-            users: HashMap::new(),
-            users_by_email: HashMap::new(),
-            passwords: HashMap::new(),
-            sessions: HashMap::new(),
-            pending_device_codes: HashMap::new(),
-            device_code_index: HashMap::new(),
-            agents: HashMap::new(),
-            agent_tokens: HashMap::new(),
-        }
-    }
 }
 
 #[derive(Clone)]
@@ -138,13 +117,9 @@ impl AppState {
 
         state.users_by_email.insert(email_key, user.id);
         state.passwords.insert(user.id, password);
-        state.sessions.insert(
-            token.clone(),
-            Session {
-                user_id: user.id,
-                created_at: Utc::now(),
-            },
-        );
+        state
+            .sessions
+            .insert(token.clone(), Session { user_id: user.id });
         state.users.insert(user.id, user.clone());
 
         Ok((user, token))
@@ -175,13 +150,7 @@ impl AppState {
             .ok_or_else(|| "user_not_found".to_string())?;
 
         let token = format!("cp_sess_{}", Uuid::new_v4().simple());
-        state.sessions.insert(
-            token.clone(),
-            Session {
-                user_id,
-                created_at: Utc::now(),
-            },
-        );
+        state.sessions.insert(token.clone(), Session { user_id });
 
         Ok((user, token))
     }
@@ -222,12 +191,10 @@ impl AppState {
             user_code_key.clone(),
             PendingDeviceCode {
                 device_code: device_code.clone(),
-                user_code: user_code.clone(),
                 device_name,
                 platform,
                 client_version,
                 capabilities,
-                created_at: now,
                 expires_at,
                 confirmed: false,
                 confirmed_agent_id: None,
@@ -370,12 +337,9 @@ impl AppState {
     pub async fn list_agents(&self) -> Vec<AgentDevice> {
         let mut state = self.inner.write().await;
         refresh_agent_online_flags(&mut state);
-        let mut agents: Vec<AgentDevice> = state
-            .agents
-            .values()
-            .map(|r| r.device.clone())
-            .collect();
-        agents.sort_by(|a, b| b.paired_at.cmp(&a.paired_at));
+        let mut agents: Vec<AgentDevice> =
+            state.agents.values().map(|r| r.device.clone()).collect();
+        agents.sort_by_key(|a| std::cmp::Reverse(a.paired_at));
         agents
     }
 
@@ -391,8 +355,6 @@ impl AppState {
         let id = state.agent_tokens.get(token).copied()?;
         state.agents.get(&id).map(|r| r.device.clone())
     }
-
-
 
     pub async fn heartbeat_agent(
         &self,
@@ -510,7 +472,11 @@ fn clean_opt(value: Option<String>, max_chars: usize) -> Option<String> {
     Some(truncate_chars(&cleaned, max_chars))
 }
 
-fn clean_caps(value: Option<Vec<String>>, max_items: usize, max_chars: usize) -> Option<Vec<String>> {
+fn clean_caps(
+    value: Option<Vec<String>>,
+    max_items: usize,
+    max_chars: usize,
+) -> Option<Vec<String>> {
     let items = value?;
     let mut out: Vec<String> = Vec::new();
     for item in items {
@@ -523,7 +489,11 @@ fn clean_caps(value: Option<Vec<String>>, max_items: usize, max_chars: usize) ->
             break;
         }
     }
-    if out.is_empty() { None } else { Some(out) }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 fn truncate_chars(value: &str, max_chars: usize) -> String {

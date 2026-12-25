@@ -1,4 +1,4 @@
-﻿use axum::extract::State;
+use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
 use chrono::Utc;
@@ -16,9 +16,6 @@ const MAX_STRING_ARG_LEN: usize = 256;
 
 #[derive(Debug, Deserialize)]
 pub struct RpcRequest {
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub jsonrpc: Option<String>,
     #[serde(default)]
     pub id: Option<Value>,
     pub method: String,
@@ -79,11 +76,17 @@ pub async fn handle_mcp(
     // JSON-RPC notifications (no id) are acknowledged with a null-id success payload.
     // This keeps the endpoint simple for curl/mobile clients while remaining tolerant.
     let is_notification = req.id.is_none();
-    debug!("mcp.request method={} notification={}", method, is_notification);
+    debug!(
+        "mcp.request method={} notification={}",
+        method, is_notification
+    );
 
     if let Err(msg) = validate_method(&method) {
         let resp = if is_notification {
-            RpcResponse::success(Value::Null, json!({ "ok": true, "ignored": "invalid_method" }))
+            RpcResponse::success(
+                Value::Null,
+                json!({ "ok": true, "ignored": "invalid_method" }),
+            )
         } else {
             RpcResponse::failure(id, -32600, msg, None)
         };
@@ -118,10 +121,7 @@ pub async fn handle_mcp(
             }),
         ),
         "notifications/initialized" => RpcResponse::success(id, json!({ "ok": true })),
-        "ping" => RpcResponse::success(
-            id,
-            json!({ "ok": true, "pong": true, "time": Utc::now() }),
-        ),
+        "ping" => RpcResponse::success(id, json!({ "ok": true, "pong": true, "time": Utc::now() })),
         "tools/list" => RpcResponse::success(id, tools_list()),
         "tools/call" => handle_tools_call(id.clone(), req.params.clone(), &state, caller).await,
         _ => {
@@ -249,7 +249,12 @@ async fn resolve_caller(state: &AppState, headers: &HeaderMap) -> Result<Caller,
     ))
 }
 
-async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState, caller: Caller) -> RpcResponse {
+async fn handle_tools_call(
+    id: Value,
+    params: Option<Value>,
+    state: &AppState,
+    caller: Caller,
+) -> RpcResponse {
     let params = match params {
         Some(Value::Object(map)) => Value::Object(map),
         Some(Value::Null) | None => json!({}),
@@ -276,14 +281,20 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState, c
     if !arguments.is_object() && !arguments.is_null() {
         return RpcResponse::failure(id, -32602, "params.arguments must be an object", None);
     }
-    let arguments = if arguments.is_null() { &empty_args } else { arguments };
+    let arguments = if arguments.is_null() {
+        &empty_args
+    } else {
+        arguments
+    };
 
     // Owner-only tools.
     match tool_name.as_str() {
-        "list_agents" | "get_agent" | "revoke_agent" => {
-            if caller != Caller::User {
-                return tool_error(id, "unauthorized", "Owner Authorization token is required for this tool");
-            }
+        "list_agents" | "get_agent" | "revoke_agent" if caller != Caller::User => {
+            return tool_error(
+                id,
+                "unauthorized",
+                "Owner Authorization token is required for this tool",
+            );
         }
         _ => {}
     }
@@ -369,7 +380,8 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState, c
                 return tool_error(id, "invalid_argument", &msg);
             }
             let platform = platform.trim().to_lowercase();
-            let client_version = optional_string_arg(arguments, "client_version").map(|v| truncate_chars(&v, 64));
+            let client_version =
+                optional_string_arg(arguments, "client_version").map(|v| truncate_chars(&v, 64));
             let capabilities = optional_string_array_arg(arguments, "capabilities", 32, 64);
             let pair = state
                 .create_device_code(device_name, platform, client_version, capabilities)
@@ -475,11 +487,18 @@ fn optional_string_arg(args: &Value, key: &str) -> Option<String> {
         .map(|s| truncate_chars(&s, MAX_STRING_ARG_LEN))
 }
 
-fn optional_string_array_arg(args: &Value, key: &str, max_items: usize, max_chars: usize) -> Option<Vec<String>> {
+fn optional_string_array_arg(
+    args: &Value,
+    key: &str,
+    max_items: usize,
+    max_chars: usize,
+) -> Option<Vec<String>> {
     let arr = args.get(key)?.as_array()?;
     let mut out: Vec<String> = Vec::new();
     for item in arr {
-        let Some(s) = item.as_str() else { continue; };
+        let Some(s) = item.as_str() else {
+            continue;
+        };
         let trimmed = s.trim();
         if trimmed.is_empty() {
             continue;
@@ -489,7 +508,11 @@ fn optional_string_array_arg(args: &Value, key: &str, max_items: usize, max_char
             break;
         }
     }
-    if out.is_empty() { None } else { Some(out) }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 fn parse_uuid_arg(args: &Value, key: &str) -> Option<Uuid> {
@@ -515,7 +538,10 @@ fn validate_platform(value: &str) -> Result<(), String> {
     if p.chars().count() > 40 {
         return Err("platform is too long (max 40 chars)".to_string());
     }
-    if !p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
+    if !p
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    {
         return Err("platform contains invalid characters".to_string());
     }
     Ok(())
@@ -586,4 +612,3 @@ fn tool_error(id: Value, code: &str, message: &str) -> RpcResponse {
         }),
     )
 }
-

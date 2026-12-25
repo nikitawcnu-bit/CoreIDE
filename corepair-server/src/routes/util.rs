@@ -1,4 +1,4 @@
-﻿use axum::extract::rejection::JsonRejection;
+use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRequest, Request};
 use axum::http::HeaderMap;
 use serde::de::DeserializeOwned;
@@ -120,7 +120,11 @@ pub fn clean_opt_string(value: Option<String>, max_chars: usize) -> Option<Strin
     Some(truncate_chars(&cleaned, max_chars))
 }
 
-pub fn clean_string_list(value: Option<Vec<String>>, max_items: usize, max_chars: usize) -> Option<Vec<String>> {
+pub fn clean_string_list(
+    value: Option<Vec<String>>,
+    max_items: usize,
+    max_chars: usize,
+) -> Option<Vec<String>> {
     let items = value?;
     let mut out: Vec<String> = Vec::new();
     for item in items {
@@ -133,7 +137,11 @@ pub fn clean_string_list(value: Option<Vec<String>>, max_items: usize, max_chars
             break;
         }
     }
-    if out.is_empty() { None } else { Some(out) }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 pub fn truncate_chars(value: &str, max_chars: usize) -> String {

@@ -1,4 +1,4 @@
-﻿use axum::extract::{Path, State};
+use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::Json;
 use tracing::{info, warn};
@@ -6,9 +6,9 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::models::{
-    AgentHeartbeatRequest, AgentHeartbeatResponse, AgentResponse, AgentsResponse, DeleteAgentResponse,
-    DeviceCodeRequest, DeviceCodeResponse, PairConfirmRequest, PairConfirmResponse, PairPollRequest,
-    PairPollResponse,
+    AgentHeartbeatRequest, AgentHeartbeatResponse, AgentResponse, AgentsResponse,
+    DeleteAgentResponse, DeviceCodeRequest, DeviceCodeResponse, PairConfirmRequest,
+    PairConfirmResponse, PairPollRequest, PairPollResponse,
 };
 use crate::routes::util::{bearer_token, clean_opt_string, clean_string_list, AppJson};
 use crate::state::AppState;
@@ -23,7 +23,12 @@ pub async fn create_device_code(
     let capabilities = clean_string_list(payload.capabilities, 32, 64);
 
     let response = state
-        .create_device_code(device_name.clone(), platform.clone(), client_version, capabilities)
+        .create_device_code(
+            device_name.clone(),
+            platform.clone(),
+            client_version,
+            capabilities,
+        )
         .await;
     info!(
         "pair.device_code.created platform={} expires_in={}s",

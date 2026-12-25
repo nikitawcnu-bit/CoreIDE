@@ -1,4 +1,4 @@
-﻿pub mod auth;
+pub mod auth;
 pub mod health;
 pub mod mcp;
 pub mod mobile;
@@ -32,7 +32,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/auth/me", get(auth::me))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/refresh", post(auth::refresh))
-        .route("/api/v1/pair/device-code", post(pairing::create_device_code))
+        .route(
+            "/api/v1/pair/device-code",
+            post(pairing::create_device_code),
+        )
         .route("/api/v1/pair/confirm", post(pairing::confirm_pairing))
         .route("/api/v1/pair/poll", post(pairing::poll_pairing))
         .route("/api/v1/agents", get(pairing::list_agents))

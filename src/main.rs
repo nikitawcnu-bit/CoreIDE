@@ -5,12 +5,23 @@ use egui::{Color32, FontId, RichText, Stroke, Vec2};
 use rfd::FileDialog;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use syntect::easy::HighlightLines;
 use syntect::highlighting::{FontStyle, ThemeSet};
 use syntect::parsing::SyntaxSet;
 use syntect::util::LinesWithEndings;
+
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 const MAX_HIGHLIGHT_BYTES: usize = 200_000;
 const MAX_HIGHLIGHT_LINES: usize = 4_000;
@@ -167,6 +178,59 @@ impl EditorTab {
 enum BottomTab { Terminal, Problems, Output }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RunStatus { Idle, Running, Success, Failed, Stopped }
+
+#[derive(Debug, Clone)]
+struct OutputLink {
+    path: PathBuf,
+    line: usize,
+    col: usize,
+}
+
+#[derive(Debug, Clone)]
+struct OutputLine {
+    text: String,
+    link: Option<OutputLink>,
+}
+
+#[derive(Debug)]
+enum RunEvent {
+    Line(String),
+    Finished(Option<i32>),
+    SpawnError(String),
+}
+
+struct RunTask {
+    status: RunStatus,
+    command: String,
+    cwd: PathBuf,
+    output: Vec<OutputLine>,
+    exit_code: Option<i32>,
+    started_at: Option<Instant>,
+    finished_at: Option<Instant>,
+    receiver: Option<mpsc::Receiver<RunEvent>>,
+    child: Arc<Mutex<Option<std::process::Child>>>,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Default for RunTask {
+    fn default() -> Self {
+        Self {
+            status: RunStatus::Idle,
+            command: String::new(),
+            cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+            output: Vec::new(),
+            exit_code: None,
+            started_at: None,
+            finished_at: None,
+            receiver: None,
+            child: Arc::new(Mutex::new(None)),
+            cancel: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SidebarTab { Explorer, Settings, Account }
 
 #[derive(Debug, Clone)]
@@ -188,6 +252,10 @@ fn command_actions() -> &'static [CommandAction] {
         CommandAction { id: "next_tab", label: "Следующая вкладка", detail: "Ctrl+Tab" },
         CommandAction { id: "prev_tab", label: "Предыдущая вкладка", detail: "Ctrl+Shift+Tab" },
         CommandAction { id: "find", label: "Найти в файле", detail: "Ctrl+F" },
+        CommandAction { id: "build", label: "Собрать проект", detail: "cargo build в папке проекта" },
+        CommandAction { id: "run", label: "Запустить проект", detail: "cargo run в папке проекта" },
+        CommandAction { id: "stop_task", label: "Остановить задачу", detail: "Остановить текущую сборку/запуск" },
+        CommandAction { id: "clear_output", label: "Очистить вывод", detail: "Очистить панель вывода сборки" },
         CommandAction { id: "toggle_sidebar", label: "Показать/скрыть боковую панель", detail: "Проводник / настройки / аккаунт" },
         CommandAction { id: "toggle_panel", label: "Показать/скрыть нижнюю панель", detail: "Терминал / проблемы / вывод" },
         CommandAction { id: "toggle_wrap", label: "Переключить перенос строк", detail: "Визуальный перенос длинных строк" },
@@ -233,6 +301,7 @@ struct CoreIdeApp {
     find_focus_next: bool,
     action_log: Vec<String>,
     pending_close_tab: Option<usize>,
+    run_task: RunTask,
 }
 
 impl CoreIdeApp {
@@ -255,7 +324,7 @@ impl CoreIdeApp {
             bottom_tab: BottomTab::Output,
             sidebar_tab: SidebarTab::Explorer,
             command_input: String::new(),
-            command_hint: String::from("Подсказка: Ctrl+P палитра, Ctrl+F поиск, Ctrl+S сохранить, Ctrl+, настройки"),
+            command_hint: String::from("Подсказка: Ctrl+P палитра, Ctrl+F поиск, build/run — сборка и запуск, help — команды"),
             settings_dirty: false,
             last_settings_save_ms: now_ms(),
             explorer_entries: Vec::new(),
@@ -273,7 +342,9 @@ impl CoreIdeApp {
             find_focus_next: false,
             action_log: Vec::new(),
             pending_close_tab: None,
+            run_task: RunTask::default(),
         };
+        app.run_task.cwd = app.explorer_dir.clone();
         app.log(settings_msg);
 
         if let Ok(tab) = EditorTab::from_path(PathBuf::from("README.md")) {
@@ -623,13 +694,320 @@ impl CoreIdeApp {
         self.log("Синхронизация завершена (локальный режим)");
     }
 
+    fn parse_output_link(line: &str, cwd: &Path) -> Option<OutputLink> {
+        // Matches common rustc/cargo forms:
+        //  --> src/main.rs:10:5
+        // src/main.rs:10:5: error...
+        let trimmed = line.trim();
+        let candidates = [trimmed, trimmed.strip_prefix("-->").unwrap_or(trimmed).trim()];
+        for cand in candidates {
+            if let Some(link) = Self::parse_path_line_col(cand, cwd) {
+                return Some(link);
+            }
+        }
+        None
+    }
+
+    fn parse_path_line_col(s: &str, cwd: &Path) -> Option<OutputLink> {
+        // scan for pattern <path>:<line>:<col>
+        // path may contain ':'? on windows drive letters; handle basic case
+        let bytes = s.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            // find a colon followed by digits
+            if bytes[i] == b':' {
+                // try parse line:col after this colon
+                let rest = &s[i + 1..];
+                let mut parts = rest.splitn(3, ':');
+                let line_s = parts.next().unwrap_or("");
+                let col_s = parts.next().unwrap_or("");
+                if !line_s.is_empty() && line_s.chars().all(|c| c.is_ascii_digit()) {
+                    let col_ok = !col_s.is_empty() && col_s.chars().take_while(|c| c.is_ascii_digit()).count() > 0;
+                    if col_ok {
+                        let line_n: usize = line_s.parse().ok()?;
+                        let col_n: usize = col_s.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()?;
+                        if line_n == 0 { i += 1; continue; }
+                        let path_str = s[..i].trim();
+                        let path_str = path_str.trim_start_matches("-->").trim();
+                        let path_str = path_str.trim_matches(|c: char| c == '"' || c == '\'' || c == '(' || c == ')');
+                        if path_str.is_empty() { i += 1; continue; }
+                        // ignore obvious non-path prefixes like "error"
+                        if path_str.eq_ignore_ascii_case("error") || path_str.eq_ignore_ascii_case("warning") || path_str.eq_ignore_ascii_case("note") || path_str.eq_ignore_ascii_case("help") {
+                            i += 1; continue;
+                        }
+                        let mut p = PathBuf::from(path_str);
+                        if p.is_relative() {
+                            p = cwd.join(&p);
+                        }
+                        // Basic sanity: must have extension or exist-like segment
+                        let has_ext = p.extension().is_some();
+                        let looks_like_path = has_ext || path_str.contains('/') || path_str.contains('\\');
+                        if looks_like_path {
+                            return Some(OutputLink { path: p, line: line_n, col: col_n.max(1) });
+                        }
+                    }
+                }
+            }
+            i += 1;
+        }
+        None
+    }
+
+    fn push_run_output(&mut self, text: String) {
+        let link = Self::parse_output_link(&text, &self.run_task.cwd);
+        self.run_task.output.push(OutputLine { text, link });
+        if self.run_task.output.len() > 5000 {
+            let drop_n = self.run_task.output.len() - 5000;
+            self.run_task.output.drain(0..drop_n);
+        }
+    }
+
+    fn poll_run_task(&mut self) {
+        let mut events: Vec<RunEvent> = Vec::new();
+        if let Some(rx) = &self.run_task.receiver {
+            while let Ok(ev) = rx.try_recv() {
+                events.push(ev);
+            }
+        }
+        if events.is_empty() { return; }
+        let mut finished = false;
+        for ev in events {
+            match ev {
+                RunEvent::Line(line) => {
+                    self.push_run_output(line);
+                }
+                RunEvent::SpawnError(msg) => {
+                    self.push_run_output(format!("[ошибка запуска] {msg}"));
+                    self.run_task.status = RunStatus::Failed;
+                    self.run_task.exit_code = None;
+                    self.run_task.finished_at = Some(Instant::now());
+                    self.status = "Не удалось запустить команду".to_string();
+                    self.log("Ошибка запуска задачи");
+                    finished = true;
+                }
+                RunEvent::Finished(code) => {
+                    self.run_task.exit_code = code;
+                    self.run_task.finished_at = Some(Instant::now());
+                    let was_cancelled = self.run_task.cancel.load(Ordering::SeqCst);
+                    if was_cancelled {
+                        self.run_task.status = RunStatus::Stopped;
+                        self.push_run_output("[процесс остановлен]".to_string());
+                        self.status = "Задача остановлена".to_string();
+                        self.log("Задача остановлена");
+                    } else if code == Some(0) {
+                        self.run_task.status = RunStatus::Success;
+                        self.push_run_output("[завершено: код 0]".to_string());
+                        self.status = "Сборка/запуск завершены успешно".to_string();
+                        self.log("Задача завершена успешно (код 0)");
+                    } else {
+                        self.run_task.status = RunStatus::Failed;
+                        let code_text = code.map(|c| c.to_string()).unwrap_or_else(|| "?".to_string());
+                        self.push_run_output(format!("[завершено с ошибкой: код {code_text}]"));
+                        self.status = format!("Задача завершилась с ошибкой (код {code_text})");
+                        self.log(format!("Задача завершилась с ошибкой (код {code_text})"));
+                    }
+                    finished = true;
+                }
+            }
+        }
+        if finished {
+            self.run_task.receiver = None;
+            if let Ok(mut guard) = self.run_task.child.lock() {
+                *guard = None;
+            }
+        }
+    }
+
+    fn start_run_task(&mut self, program: &str, args: &[&str], label: &str) {
+        if matches!(self.run_task.status, RunStatus::Running) {
+            self.log("Задача уже выполняется. Сначала остановите её.");
+            self.status = "Задача уже выполняется".to_string();
+            return;
+        }
+        let cwd = if self.explorer_dir.exists() { self.explorer_dir.clone() } else { std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")) };
+        self.run_task.status = RunStatus::Running;
+        self.run_task.command = if args.is_empty() { program.to_string() } else { format!("{} {}", program, args.join(" ")) };
+        self.run_task.cwd = cwd.clone();
+        self.run_task.output.clear();
+        self.run_task.exit_code = None;
+        self.run_task.started_at = Some(Instant::now());
+        self.run_task.finished_at = None;
+        self.run_task.cancel = Arc::new(AtomicBool::new(false));
+        let (tx, rx) = mpsc::channel::<RunEvent>();
+        self.run_task.receiver = Some(rx);
+        self.run_task.child = Arc::new(Mutex::new(None));
+
+        let child_slot = Arc::clone(&self.run_task.child);
+        let cancel = Arc::clone(&self.run_task.cancel);
+        let program = program.to_string();
+        let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        let label = label.to_string();
+
+        self.bottom_tab = BottomTab::Output;
+        self.settings.show_bottom_panel = true;
+        self.push_run_output(format!("> {}", self.run_task.command));
+        self.push_run_output(format!("[папка] {}", cwd.display()));
+        self.log(format!("Запуск: {label}"));
+        self.status = format!("Выполняется: {label}");
+
+        thread::spawn(move || {
+            let mut cmd = Command::new(&program);
+            cmd.args(&args)
+                .current_dir(&cwd)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            #[cfg(windows)]
+            {
+                cmd.creation_flags(CREATE_NO_WINDOW);
+            }
+            let mut child = match cmd.spawn() {
+                Ok(c) => c,
+                Err(e) => {
+                    let msg = if e.kind() == std::io::ErrorKind::NotFound {
+                        format!("Команда '{}' не найдена. Установите Cargo/Rust и убедитесь, что она доступна в PATH.", program)
+                    } else {
+                        format!("Не удалось запустить '{}': {}", program, e)
+                    };
+                    let _ = tx.send(RunEvent::SpawnError(msg));
+                    return;
+                }
+            };
+
+            let stdout = child.stdout.take();
+            let stderr = child.stderr.take();
+            if let Ok(mut guard) = child_slot.lock() {
+                *guard = Some(child);
+            }
+
+            let tx_out = tx.clone();
+            let handle_out = stdout.map(|out| {
+                thread::spawn(move || {
+                    let reader = BufReader::new(out);
+                    for line in reader.lines() {
+                        match line {
+                            Ok(l) => { let _ = tx_out.send(RunEvent::Line(l)); }
+                            Err(_) => break,
+                        }
+                    }
+                })
+            });
+            let tx_err = tx.clone();
+            let handle_err = stderr.map(|err| {
+                thread::spawn(move || {
+                    let reader = BufReader::new(err);
+                    for line in reader.lines() {
+                        match line {
+                            Ok(l) => { let _ = tx_err.send(RunEvent::Line(l)); }
+                            Err(_) => break,
+                        }
+                    }
+                })
+            });
+
+            // wait loop
+            let code = loop {
+                let mut done: Option<Option<i32>> = None;
+                if let Ok(mut guard) = child_slot.lock() {
+                    if let Some(child) = guard.as_mut() {
+                        match child.try_wait() {
+                            Ok(Some(status)) => {
+                                done = Some(status.code());
+                            }
+                            Ok(None) => {}
+                            Err(_) => { done = Some(None); }
+                        }
+                    } else {
+                        done = Some(None);
+                    }
+                }
+                if let Some(c) = done { break c; }
+                if cancel.load(Ordering::SeqCst) {
+                    if let Ok(mut guard) = child_slot.lock() {
+                        if let Some(child) = guard.as_mut() {
+                            let _ = child.kill();
+                        }
+                    }
+                }
+                thread::sleep(Duration::from_millis(30));
+            };
+
+            if let Some(h) = handle_out { let _ = h.join(); }
+            if let Some(h) = handle_err { let _ = h.join(); }
+            let _ = tx.send(RunEvent::Finished(code));
+        });
+    }
+
+    fn stop_run_task(&mut self) {
+        if !matches!(self.run_task.status, RunStatus::Running) {
+            self.log("Нет выполняющейся задачи");
+            return;
+        }
+        self.run_task.cancel.store(true, Ordering::SeqCst);
+        if let Ok(mut guard) = self.run_task.child.lock() {
+            if let Some(child) = guard.as_mut() {
+                let _ = child.kill();
+            }
+        }
+        self.log("Запрошена остановка задачи...");
+        self.status = "Остановка задачи...".to_string();
+    }
+
+    fn clear_run_output(&mut self) {
+        self.run_task.output.clear();
+        self.run_task.exit_code = None;
+        if !matches!(self.run_task.status, RunStatus::Running) {
+            self.run_task.status = RunStatus::Idle;
+        }
+        self.log("Вывод очищен");
+    }
+
+    fn goto_file_line(&mut self, path: PathBuf, line: usize, col: usize) {
+        // Open file if needed
+        let target = if path.is_absolute() { path } else { self.run_task.cwd.join(&path) };
+        if !target.exists() {
+            self.log(format!("Файл не найден: {}", target.display()));
+            return;
+        }
+        let already_open = self.tabs.iter().position(|t| t.path.as_ref() == Some(&target));
+        if let Some(idx) = already_open {
+            self.active_tab = idx;
+        } else {
+            match EditorTab::from_path(target.clone()) {
+                Ok(tab) => {
+                    self.tabs.push(tab);
+                    self.active_tab = self.tabs.len() - 1;
+                }
+                Err(e) => {
+                    self.log(format!("Не удалось открыть файл {}: {e}", target.display()));
+                    return;
+                }
+            }
+        }
+        // set cursor to line/col
+        if let Some(tab) = self.tabs.get_mut(self.active_tab) {
+            let char_idx = char_index_from_line_col(&tab.content, line.max(1), col.max(1));
+            tab.cursor_line = line.max(1);
+            tab.cursor_col = col.max(1);
+            self.find_jump = Some(char_idx);
+            self.status = format!("Переход: {}:{}:{}", target.display(), line, col);
+        }
+    }
+
+    fn run_build(&mut self) {
+        self.start_run_task("cargo", &["build"], "Сборка (cargo build)");
+    }
+
+    fn run_project(&mut self) {
+        self.start_run_task("cargo", &["run"], "Запуск (cargo run)");
+    }
+
     fn execute_command(&mut self, raw: &str) {
         let cmd = raw.trim();
         if cmd.is_empty() { return; }
         let lower = cmd.to_lowercase();
         match lower.as_str() {
             "help" | "?" => {
-                self.log("Команды: open, open folder, save, save as, new, close, next, prev, find, settings, account, explorer, theme dark/light, font +/-, wrap, sidebar, panel, sync, clear recent");
+                self.log("Команды: open, open folder, save, save as, new, close, next, prev, find, build, run, stop, clear output, settings, account, explorer, theme dark/light, font +/-, wrap, sidebar, panel, sync, clear recent");
             }
             "settings" => { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; self.log("Открыты настройки"); }
             "account" => { self.sidebar_tab = SidebarTab::Account; self.settings.show_sidebar = true; self.log("Открыт аккаунт"); }
@@ -644,16 +1022,20 @@ impl CoreIdeApp {
             "next" | "next tab" => self.next_tab(),
             "prev" | "previous" | "prev tab" => self.prev_tab(),
             "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); self.log("Открыта панель поиска"); }
-            "theme dark" | "dark" => { self.settings.dark_mode = true; self.refresh_theme(); self.mark_settings_dirty(); self.log("Theme: dark"); }
-            "theme light" | "light" => { self.settings.dark_mode = false; self.refresh_theme(); self.mark_settings_dirty(); self.log("Theme: light"); }
+            "build" | "cargo build" => self.run_build(),
+            "run" | "cargo run" => self.run_project(),
+            "stop" | "cancel" | "stop task" => self.stop_run_task(),
+            "clear output" | "clear" => self.clear_run_output(),
+            "theme dark" | "dark" => { self.settings.dark_mode = true; self.refresh_theme(); self.mark_settings_dirty(); self.log("Тема: тёмная"); }
+            "theme light" | "light" => { self.settings.dark_mode = false; self.refresh_theme(); self.mark_settings_dirty(); self.log("Тема: светлая"); }
             "theme" | "toggle theme" => self.toggle_theme(),
-            "font +" | "font+" | "zoom in" => { self.settings.font_size = (self.settings.font_size + 1.0).min(28.0); self.mark_settings_dirty(); self.log(format!("Font size: {}", self.settings.font_size as i32)); }
-            "font -" | "font-" | "zoom out" => { self.settings.font_size = (self.settings.font_size - 1.0).max(10.0); self.mark_settings_dirty(); self.log(format!("Font size: {}", self.settings.font_size as i32)); }
-            "wrap" => { self.settings.word_wrap = !self.settings.word_wrap; self.mark_settings_dirty(); self.log(format!("Word wrap: {}", on_off(self.settings.word_wrap))); }
-            "sidebar" => { self.settings.show_sidebar = !self.settings.show_sidebar; self.mark_settings_dirty(); self.log(format!("Sidebar: {}", on_off(self.settings.show_sidebar))); }
-            "panel" => { self.settings.show_bottom_panel = !self.settings.show_bottom_panel; self.mark_settings_dirty(); self.log(format!("Bottom panel: {}", on_off(self.settings.show_bottom_panel))); }
+            "font +" | "font+" | "zoom in" => { self.settings.font_size = (self.settings.font_size + 1.0).min(28.0); self.mark_settings_dirty(); self.log(format!("Размер шрифта: {}", self.settings.font_size as i32)); }
+            "font -" | "font-" | "zoom out" => { self.settings.font_size = (self.settings.font_size - 1.0).max(10.0); self.mark_settings_dirty(); self.log(format!("Размер шрифта: {}", self.settings.font_size as i32)); }
+            "wrap" => { self.settings.word_wrap = !self.settings.word_wrap; self.mark_settings_dirty(); self.log(format!("Перенос строк: {}", on_off(self.settings.word_wrap))); }
+            "sidebar" => { self.settings.show_sidebar = !self.settings.show_sidebar; self.mark_settings_dirty(); self.log(format!("Боковая панель: {}", on_off(self.settings.show_sidebar))); }
+            "panel" => { self.settings.show_bottom_panel = !self.settings.show_bottom_panel; self.mark_settings_dirty(); self.log(format!("Нижняя панель: {}", on_off(self.settings.show_bottom_panel))); }
             "sync" => self.sync_account_stub(),
-            "clear recent" => { self.settings.recent_files.clear(); self.mark_settings_dirty(); self.log("Recent files cleared"); }
+            "clear recent" => { self.settings.recent_files.clear(); self.mark_settings_dirty(); self.log("Список недавних файлов очищен"); }
             _ => {
                 // quick open by path
                 let pb = PathBuf::from(cmd);
@@ -679,6 +1061,10 @@ impl CoreIdeApp {
             "next_tab" => self.next_tab(),
             "prev_tab" => self.prev_tab(),
             "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
+            "build" => self.run_build(),
+            "run" => self.run_project(),
+            "stop_task" => self.stop_run_task(),
+            "clear_output" => self.clear_run_output(),
             "toggle_sidebar" => { self.settings.show_sidebar = !self.settings.show_sidebar; self.mark_settings_dirty(); self.log(format!("Sidebar: {}", on_off(self.settings.show_sidebar))); }
             "toggle_panel" => { self.settings.show_bottom_panel = !self.settings.show_bottom_panel; self.mark_settings_dirty(); self.log(format!("Bottom panel: {}", on_off(self.settings.show_bottom_panel))); }
             "toggle_wrap" => { self.settings.word_wrap = !self.settings.word_wrap; self.mark_settings_dirty(); self.log(format!("Word wrap: {}", on_off(self.settings.word_wrap))); }
@@ -743,6 +1129,10 @@ impl eframe::App for CoreIdeApp {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.poll_run_task();
+        if matches!(self.run_task.status, RunStatus::Running) {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
         self.refresh_theme();
         let t = self.theme().clone();
         let style_key = (self.settings.font_size.to_bits(), self.settings.dark_mode, self.settings.seed_color);
@@ -804,8 +1194,15 @@ impl eframe::App for CoreIdeApp {
                     ui.add_space(8.0);
                     ui.separator();
                     ui.add_space(8.0);
+                    let build_label = if matches!(self.run_task.status, RunStatus::Running) { "Сборка..." } else { "Собрать" };
+                    if material_button(ui, build_label, &t, false).clicked() { self.run_build(); }
+                    if material_button(ui, "Запуск", &t, false).clicked() { self.run_project(); }
+
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.add_space(8.0);
                     ui.label(RichText::new("Команда").small().color(t.on_surface_variant));
-                    let cmd_resp = ui.add(egui::TextEdit::singleline(&mut self.command_input).desired_width(260.0).hint_text("help / open / save / theme dark / font +"));
+                    let cmd_resp = ui.add(egui::TextEdit::singleline(&mut self.command_input).desired_width(260.0).hint_text("help / build / run / open / save / ..."));
                     let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if cmd_resp.lost_focus() && enter_pressed {
                         let cmd = self.command_input.clone();
@@ -886,7 +1283,7 @@ impl eframe::App for CoreIdeApp {
                         ui.selectable_value(&mut self.bottom_tab, BottomTab::Problems, "Проблемы");
                         ui.selectable_value(&mut self.bottom_tab, BottomTab::Output, "Вывод");
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("Скрыть").clicked() { self.settings.show_bottom_panel = false; self.mark_settings_dirty(); }
+                            if ui.small_button("Скрыть панель").clicked() { self.settings.show_bottom_panel = false; self.mark_settings_dirty(); }
                         });
                     });
                     ui.add_space(4.0);
@@ -894,10 +1291,12 @@ impl eframe::App for CoreIdeApp {
                     ui.add_space(4.0);
                     match self.bottom_tab {
                         BottomTab::Terminal => {
-                            ui.label(RichText::new("Встроенный терминал пока не подключён.").color(t.on_surface_variant));
+                            ui.label(RichText::new("Встроенный терминал пока в разработке.").color(t.on_surface_variant));
                             ui.add_space(4.0);
-                            ui.label(RichText::new("Запустите системный терминал в папке проекта, например:").small().color(t.on_surface_variant));
-                            ui.monospace("cargo check");
+                            ui.label(RichText::new("Для сборки и запуска используйте кнопки \"Собрать\" / \"Запуск\" или команды build / run.").small().color(t.on_surface_variant));
+                            ui.add_space(4.0);
+                            ui.monospace("cargo build");
+                            ui.monospace("cargo run");
                         }
                         BottomTab::Problems => {
                             let dirty_count = self.tabs.iter().filter(|tab| tab.dirty).count();
@@ -927,19 +1326,63 @@ impl eframe::App for CoreIdeApp {
                             }
                         }
                         BottomTab::Output => {
-                            ui.label(RichText::new("Журнал действий").strong().color(t.on_surface));
-                            ui.monospace(format!(
-                                "Тема: {} | Шрифт: {} | Автоопределение языка: {}",
-                                if self.settings.dark_mode { "тёмная" } else { "светлая" },
-                                self.settings.font_size as i32,
-                                yes_no(self.settings.auto_detect_language)
-                            ));
-                            ui.add_space(4.0);
-                            egui::ScrollArea::vertical().max_height(120.0).stick_to_bottom(true).show(ui, |ui| {
-                                for line in self.action_log.iter().rev().take(60).rev() {
-                                    ui.monospace(line);
+                            ui.horizontal_wrapped(|ui| {
+                                let running = matches!(self.run_task.status, RunStatus::Running);
+                                if material_button(ui, "Собрать", &t, !running).clicked() { self.run_build(); }
+                                if material_button(ui, "Запуск", &t, !running).clicked() { self.run_project(); }
+                                if material_button(ui, "Стоп", &t, running).clicked() { self.stop_run_task(); }
+                                if material_button(ui, "Очистить", &t, false).clicked() { self.clear_run_output(); }
+                                ui.separator();
+                                let (status_text, status_color) = match self.run_task.status {
+                                    RunStatus::Idle => ("Ожидание".to_string(), t.on_surface_variant),
+                                    RunStatus::Running => ("Выполняется...".to_string(), t.warn),
+                                    RunStatus::Success => (format!("Успешно (код {})", self.run_task.exit_code.unwrap_or(0)), t.ok),
+                                    RunStatus::Failed => {
+                                        let code = self.run_task.exit_code.map(|c| c.to_string()).unwrap_or_else(|| "?".to_string());
+                                        (format!("Ошибка (код {})", code), Color32::from_rgb(220, 100, 100))
+                                    }
+                                    RunStatus::Stopped => ("Остановлено".to_string(), t.warn),
+                                };
+                                ui.label(RichText::new(status_text).small().color(status_color));
+                                if let Some(started) = self.run_task.started_at {
+                                    let elapsed = if let Some(done) = self.run_task.finished_at {
+                                        done.duration_since(started)
+                                    } else {
+                                        started.elapsed()
+                                    };
+                                    ui.label(RichText::new(format!("{:.1} с", elapsed.as_secs_f32())).small().color(t.on_surface_variant));
                                 }
                             });
+                            ui.add_space(4.0);
+                            if !self.run_task.command.is_empty() {
+                                ui.label(RichText::new(format!("Команда: {}  •  Папка: {}", self.run_task.command, self.run_task.cwd.display())).small().color(t.on_surface_variant));
+                                ui.add_space(2.0);
+                            }
+                            let mut goto: Option<(PathBuf, usize, usize)> = None;
+                            egui::ScrollArea::vertical().max_height(160.0).stick_to_bottom(true).show(ui, |ui| {
+                                if self.run_task.output.is_empty() {
+                                    ui.label(RichText::new("Вывод сборки/запуска появится здесь. Нажмите «Собрать» или «Запуск».").small().color(t.on_surface_variant));
+                                    ui.add_space(6.0);
+                                    ui.label(RichText::new("Журнал действий:").small().color(t.on_surface_variant));
+                                    for line in self.action_log.iter().rev().take(20).rev() {
+                                        ui.monospace(line);
+                                    }
+                                } else {
+                                    for line in &self.run_task.output {
+                                        if let Some(link) = &line.link {
+                                            let resp = ui.add(egui::Label::new(RichText::new(&line.text).monospace().color(t.primary)).sense(egui::Sense::click()));
+                                            if resp.on_hover_text(format!("Открыть {}:{}:{}", link.path.display(), link.line, link.col)).clicked() {
+                                                goto = Some((link.path.clone(), link.line, link.col));
+                                            }
+                                        } else {
+                                            ui.monospace(&line.text);
+                                        }
+                                    }
+                                }
+                            });
+                            if let Some((p, l, c)) = goto {
+                                self.goto_file_line(p, l, c);
+                            }
                         }
                     }
                 });
@@ -1029,10 +1472,13 @@ impl eframe::App for CoreIdeApp {
                             ui.horizontal_wrapped(|ui| {
                                 let path_text = tab.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "(не сохранён на диск)".to_string());
                                 ui.label(RichText::new(path_text.as_str()).small().color(tclone.on_surface_variant));
-                                if tab.path.is_some() {
-                                    if ui.small_button("Копировать путь").on_hover_text("Скопировать путь к файлу").clicked() {
-                                        ui.ctx().copy_text(path_text.clone());
-                                    }
+                                if tab.path.is_some()
+                                    && ui
+                                        .small_button("Копировать путь")
+                                        .on_hover_text("Скопировать путь к файлу")
+                                        .clicked()
+                                {
+                                    ui.ctx().copy_text(path_text.clone());
                                 }
                                 ui.separator();
                                 ui.label(RichText::new("Язык").small().color(tclone.on_surface_variant));
@@ -1826,7 +2272,7 @@ impl CoreIdeApp {
 
 fn shadow_from_spec(spec: theme::ShadowSpec) -> egui::epaint::Shadow {
     egui::epaint::Shadow {
-        offset: [0, spec.offset_y as i8],
+        offset: [0, spec.offset_y],
         blur: spec.blur,
         spread: spec.spread,
         color: spec.color,
@@ -2176,6 +2622,37 @@ fn char_to_byte_index(text: &str, char_idx: usize) -> usize {
     text.len()
 }
 
+fn char_index_from_line_col(text: &str, line: usize, col: usize) -> usize {
+    let mut current_line = 1usize;
+    let mut line_start_byte = 0usize;
+    for (i, b) in text.bytes().enumerate() {
+        if current_line == line {
+            break;
+        }
+        if b == b'\n' {
+            current_line += 1;
+            line_start_byte = i + 1;
+        }
+    }
+    if current_line < line {
+        // clamp to end
+        return text.chars().count();
+    }
+    let line_slice = &text[line_start_byte..];
+    let mut col_chars = col.saturating_sub(1);
+    let mut byte_in_line = 0usize;
+    for (bi, ch) in line_slice.char_indices() {
+        if col_chars == 0 { byte_in_line = bi; break; }
+        if ch == '\n' { byte_in_line = bi; break; }
+        col_chars -= 1;
+        byte_in_line = bi + ch.len_utf8();
+        if col_chars == 0 { break; }
+    }
+    // if col was beyond end of line, byte_in_line is at end of line
+    let target_byte = (line_start_byte + byte_in_line).min(text.len());
+    byte_to_char_index(text, target_byte)
+}
+
 fn settings_path() -> PathBuf {
     if let Ok(appdata) = std::env::var("APPDATA") {
         PathBuf::from(appdata).join("CoreIDE").join("settings.json")
@@ -2220,4 +2697,3 @@ fn now_human_timestamp() -> String {
 }
 
 fn on_off(v: bool) -> &'static str { if v { "вкл" } else { "выкл" } }
-fn yes_no(v: bool) -> &'static str { if v { "да" } else { "нет" } }

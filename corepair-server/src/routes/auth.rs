@@ -1,4 +1,4 @@
-﻿use axum::extract::State;
+use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
 use serde_json::json;
@@ -6,8 +6,8 @@ use tracing::{info, warn};
 
 use crate::error::ApiError;
 use crate::models::{
-    AuthConfigResponse, AuthResponse, LoginRequest, LogoutResponse, RefreshRequest, RegisterRequest,
-    UserPublic,
+    AuthConfigResponse, AuthResponse, LoginRequest, LogoutResponse, RefreshRequest,
+    RegisterRequest, UserPublic,
 };
 use crate::routes::util::{bearer_token, optional_bearer_token, AppJson};
 use crate::state::AppState;
@@ -39,7 +39,10 @@ pub async fn register(
         .register_user(email.clone(), payload.password, display_name)
         .await
         .map_err(|code| {
-            warn!("auth.register failed mode=local email={} code={}", email, code);
+            warn!(
+                "auth.register failed mode=local email={} code={}",
+                email, code
+            );
             ApiError::from_code(&code)
         })?;
 
@@ -119,7 +122,11 @@ pub async fn logout(
         // Best-effort: if Supabase says token is already invalid, treat as logged out.
         if let Err((status, err)) = sb.logout(&token).await {
             if status != 401 && status != 403 {
-                warn!("auth.logout supabase error status={} code={}", status, err.code());
+                warn!(
+                    "auth.logout supabase error status={} code={}",
+                    status,
+                    err.code()
+                );
                 return Err(map_supabase_err((status, err)));
             }
         }
@@ -170,10 +177,7 @@ pub async fn refresh(
     }
 
     if let Some(sb) = &state.supabase {
-        let session = sb
-            .refresh(refresh_token)
-            .await
-            .map_err(map_supabase_err)?;
+        let session = sb.refresh(refresh_token).await.map_err(map_supabase_err)?;
         info!("auth.refresh success mode=supabase");
         return Ok(Json(session_to_auth_response(session, "supabase", None)?));
     }
@@ -368,12 +372,11 @@ fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) ->
         axum::http::StatusCode::UNAUTHORIZED => {
             ApiError::unauthorized("invalid_credentials", "Invalid email or password")
         }
-        axum::http::StatusCode::FORBIDDEN => {
-            ApiError::forbidden("forbidden", "Access denied")
-        }
-        axum::http::StatusCode::TOO_MANY_REQUESTS => {
-            ApiError::too_many_requests("rate_limited", "Too many requests. Please try again later.")
-        }
+        axum::http::StatusCode::FORBIDDEN => ApiError::forbidden("forbidden", "Access denied"),
+        axum::http::StatusCode::TOO_MANY_REQUESTS => ApiError::too_many_requests(
+            "rate_limited",
+            "Too many requests. Please try again later.",
+        ),
         axum::http::StatusCode::BAD_REQUEST | axum::http::StatusCode::UNPROCESSABLE_ENTITY => {
             let code = sanitize_supabase_code(&upstream_code, "invalid_request");
             let message = match code.as_str() {
@@ -382,7 +385,9 @@ fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) ->
                 "weak_password" => "Password is too weak".to_string(),
                 "invalid_grant" => "Invalid email or password".to_string(),
                 "email_not_confirmed" => "Email is not confirmed".to_string(),
-                "over_email_send_rate_limit" => "Too many requests. Please try again later.".to_string(),
+                "over_email_send_rate_limit" => {
+                    "Too many requests. Please try again later.".to_string()
+                }
                 _ => "Invalid request".to_string(),
             };
             let public_code = match code.as_str() {

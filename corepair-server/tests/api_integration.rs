@@ -1,4 +1,4 @@
-﻿use std::net::TcpListener;
+use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
@@ -104,8 +104,14 @@ fn assert_error_shape(json: &Value) {
     assert!(err.is_string(), "'error' must be a string");
     assert!(msg.is_string(), "'message' must be a string");
     // No internal leakage / stable minimal contract.
-    assert!(!err.as_str().unwrap().is_empty(), "'error' must not be empty");
-    assert!(!msg.as_str().unwrap().is_empty(), "'message' must not be empty");
+    assert!(
+        !err.as_str().unwrap().is_empty(),
+        "'error' must not be empty"
+    );
+    assert!(
+        !msg.as_str().unwrap().is_empty(),
+        "'message' must not be empty"
+    );
 }
 
 #[tokio::test]
@@ -140,7 +146,14 @@ async fn info_returns_expected_shape_and_local_auth_mode() {
     assert!(body["stats"]["agents_total"].is_number());
 
     // Also exposed under /api/v1/info and /api/info per router.
-    let (s2, b2) = read_json(client().get(server.url("/api/v1/info")).send().await.unwrap()).await;
+    let (s2, b2) = read_json(
+        client()
+            .get(server.url("/api/v1/info"))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
     assert_eq!(s2, StatusCode::OK);
     assert_eq!(b2["name"], "corepair-server");
 
@@ -461,7 +474,9 @@ async fn register_login_and_access_protected_flow_local_mode() {
     // Create device code (public endpoint per current API)
     let (s, dc) = read_json(
         c.post(server.url("/api/v1/pair/device-code"))
-            .json(&json!({"device_name":"My Agent", "platform":"windows", "client_version":"1.0.0"}))
+            .json(
+                &json!({"device_name":"My Agent", "platform":"windows", "client_version":"1.0.0"}),
+            )
             .send()
             .await
             .unwrap(),
@@ -568,8 +583,7 @@ async fn request_body_over_limit_is_rejected() {
 
     // The server must reject the oversized body (not 2xx).
     assert!(
-        status == StatusCode::PAYLOAD_TOO_LARGE
-            || status == StatusCode::BAD_REQUEST,
+        status == StatusCode::PAYLOAD_TOO_LARGE || status == StatusCode::BAD_REQUEST,
         "expected 413/400 for oversized body, got {status}; body={body_text}"
     );
 
@@ -591,7 +605,10 @@ async fn cors_default_permissive_allows_origin() {
         .request(Method::OPTIONS, server.url("/api/v1/auth/login"))
         .header(ORIGIN, "https://example.com")
         .header("Access-Control-Request-Method", "POST")
-        .header("Access-Control-Request-Headers", "content-type,authorization")
+        .header(
+            "Access-Control-Request-Headers",
+            "content-type,authorization",
+        )
         .send()
         .await
         .unwrap();
@@ -615,8 +632,14 @@ async fn cors_default_permissive_allows_origin() {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_uppercase();
-    assert!(allow_methods.contains("POST"), "allowed methods should include POST");
-    assert!(allow_methods.contains("GET"), "allowed methods should include GET");
+    assert!(
+        allow_methods.contains("POST"),
+        "allowed methods should include POST"
+    );
+    assert!(
+        allow_methods.contains("GET"),
+        "allowed methods should include GET"
+    );
 
     // Actual request should also carry CORS header.
     let resp = c
@@ -636,7 +659,8 @@ async fn cors_default_permissive_allows_origin() {
 
 #[tokio::test]
 async fn cors_allowlist_restricts_to_configured_origin() {
-    let server = TestServer::start_with_env(&[("COREPAIR_CORS_ORIGINS", "https://allowed.example")]).await;
+    let server =
+        TestServer::start_with_env(&[("COREPAIR_CORS_ORIGINS", "https://allowed.example")]).await;
     let c = client();
 
     // Allowed origin gets echoed back.
@@ -673,5 +697,3 @@ async fn cors_allowlist_restricts_to_configured_origin() {
         "disallowed origin must not be reflected"
     );
 }
-
-

@@ -1,4 +1,4 @@
-﻿use reqwest::Client;
+use reqwest::Client;
 use serde::Deserialize;
 use serde_json::json;
 use std::time::Duration;
@@ -124,9 +124,6 @@ pub struct SupabaseSession {
     #[serde(default)]
     pub access_token: Option<String>,
     pub refresh_token: Option<String>,
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub token_type: Option<String>,
     pub expires_in: Option<i64>,
     pub user: Option<SupabaseUser>,
     // When email confirmation is enabled, GoTrue may return user at top-level without session fields.
@@ -257,7 +254,8 @@ impl SupabaseClient {
 
                     let text = resp.text().await.unwrap_or_default();
                     if is_success {
-                        let parsed: T = serde_json::from_str(&text).map_err(|_| self.parse_failed())?;
+                        let parsed: T =
+                            serde_json::from_str(&text).map_err(|_| self.parse_failed())?;
                         return Ok(parsed);
                     }
 
@@ -429,5 +427,3 @@ impl SupabaseClient {
         .await
     }
 }
-
-
