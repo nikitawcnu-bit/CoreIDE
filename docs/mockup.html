@@ -1,1193 +1,780 @@
-<!-- Визуальный мокап CoreIDE (статический дизайн-артефакт). Откройте этот файл в браузере. -->
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CoreIDE — Мокап IDE</title>
-  <meta name="description" content="Статический визуальный мокап IDE CoreIDE — быстрой, сфокусированной IDE на Rust." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <title>CoreIDE — визуальный макет UI (актуальный)</title>
+  <meta name="description" content="Статический визуальный референс интерфейса CoreIDE: реальная компоновка и стиль Material You + Liquid Glass." />
   <style>
-    /* ============================================================
-       CoreIDE mockup — brand tokens (from docs/BRAND.md)
-       ============================================================ */
     :root {
-      --bg: #12141A;
-      --surface: #1A1D26;
-      --surface-2: #232733;
-      --surface-3: #2A2F3D;
-      --border: #2E3445;
-      --border-subtle: #252A36;
-      --text: #E6E8EF;
-      --muted: #9AA3B2;
-      --muted-2: #6B7485;
-      --accent: #7AA2F7;
-      --accent-2: #8BD5A0;
-      --warn: #E0AF68;
-      --danger: #F7768E;
-      --purple: #BB9AF7;
-      --cyan: #7DCFFF;
-
-      --radius: 6px;
-      --radius-lg: 10px;
-      --font-ui: 'Inter', system-ui, -apple-system, Segoe UI, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
-
-      --activity-w: 52px;
-      --sidebar-w: 260px;
-      --titlebar-h: 40px;
-      --tabbar-h: 38px;
-      --statusbar-h: 26px;
-      --panel-h: 170px;
+      /* Тёмная тема по умолчанию (соответствует src/theme.rs, seed #7AA2F7) */
+      --bg: #12151b;
+      --bg-2: #171b23;
+      --surface: #1a1f29;
+      --surface-low: #1d2330;
+      --surface-high: #242b3a;
+      --glass: rgba(34, 40, 52, 0.62);
+      --glass-panel: rgba(32, 38, 50, 0.78);
+      --glass-hover: rgba(46, 54, 70, 0.82);
+      --glass-active: rgba(54, 70, 102, 0.84);
+      --glass-border: rgba(154, 170, 198, 0.24);
+      --glass-highlight: rgba(255, 255, 255, 0.10);
+      --text: #ecf0f5;
+      --muted: #b7c0ce;
+      --muted-2: #8d97a8;
+      --primary: #9bb8fb;
+      --primary-container: #30486f;
+      --on-primary-container: #dce8ff;
+      --ok: #8bd5a0;
+      --warn: #e0af68;
+      --danger: #f7768e;
+      --accent: #7aa2f7;
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      --shadow-soft: 0 4px 14px rgba(0, 0, 0, 0.20);
+      --font-ui: "Segoe UI", "Noto Sans", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Liberation Mono", ui-monospace, monospace;
     }
 
     * { box-sizing: border-box; }
     html, body { height: 100%; }
     body {
       margin: 0;
-      font-family: var(--font-ui);
-      font-size: 13px;
-      line-height: 1.4;
       color: var(--text);
-      background: #0B0D12;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      overflow: hidden;
-    }
-
-    /* Desktop backdrop (just to frame the window) */
-    .desktop {
-      height: 100%;
-      padding: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      font: 14px/1.45 var(--font-ui);
       background:
-        radial-gradient(ellipse 900px 500px at 20% 10%, rgba(122,162,247,0.10), transparent 70%),
-        radial-gradient(ellipse 700px 500px at 80% 90%, rgba(187,154,247,0.08), transparent 70%),
-        #0B0D12;
+        radial-gradient(900px 520px at 8% -10%, rgba(122, 162, 247, 0.28), transparent 60%),
+        radial-gradient(700px 420px at 92% 0%, rgba(139, 213, 160, 0.12), transparent 62%),
+        radial-gradient(700px 500px at 70% 85%, rgba(187, 154, 247, 0.10), transparent 65%),
+        linear-gradient(180deg, #101319 0%, #12151b 45%, #0f1319 100%);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* ============================================================
-       Window shell
-       ============================================================ */
-    .window {
-      width: min(1440px, 100%);
-      height: min(900px, 100%);
-      background: var(--bg);
-      border: 1px solid #3A4155;
-      border-radius: 10px;
-      box-shadow:
-        0 24px 80px rgba(0,0,0,0.55),
-        0 2px 8px rgba(0,0,0,0.35),
-        0 0 0 1px rgba(122,162,247,0.06);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      min-width: 980px;
-      min-height: 640px;
+    /* Фоновые декоративные элементы (liquid glass) */
+    .bg-orb {
+      position: fixed;
+      border-radius: 999px;
+      filter: blur(40px);
+      pointer-events: none;
+      opacity: 0.55;
+      z-index: 0;
+    }
+    .bg-orb.a { width: 420px; height: 420px; left: -120px; top: 120px; background: rgba(122,162,247,.30); }
+    .bg-orb.b { width: 340px; height: 340px; right: -80px; top: 40px; background: rgba(125, 207, 255, .18); }
+    .bg-orb.c { width: 300px; height: 300px; right: 18%; bottom: 8%; background: rgba(187, 154, 247, .14); }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 20px 20px 28px;
     }
 
-    /* ============================================================
-       Title bar
-       ============================================================ */
-    .titlebar {
-      height: var(--titlebar-h);
-      background: linear-gradient(to bottom, #1E2230, var(--surface));
-      border-bottom: 1px solid var(--border);
+    .intro {
+      margin: 4px 4px 14px;
       display: flex;
-      align-items: center;
-      padding: 0 12px;
-      gap: 12px;
-      flex-shrink: 0;
-      user-select: none;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-end;
+      flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 200px;
-    }
-    .brand-icon {
-      width: 20px;
-      height: 20px;
-      flex-shrink: 0;
-      display: block;
-    }
-    .brand-name {
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.2px;
-      color: var(--text);
-    }
-    .brand-name span {
-      color: var(--muted);
-      font-weight: 500;
-      margin-left: 8px;
-      font-size: 12px;
-    }
-
-    .menu {
-      display: flex;
-      gap: 14px;
-      color: var(--muted);
-      font-size: 12px;
-      margin-left: 6px;
-    }
-    .menu span {
-      padding: 4px 2px;
-      border-radius: 4px;
-      cursor: default;
-    }
-    .menu span:hover { color: var(--text); }
-
-    .title-center {
-      flex: 1;
-      display: flex;
-      justify-content: center;
-    }
-    .command-pill {
+    .eyebrow {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 5px 14px;
-      min-width: 340px;
-      justify-content: center;
-      background: rgba(18, 20, 26, 0.6);
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: #c9d8f7;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.10);
+      backdrop-filter: blur(8px);
+    }
+    .eyebrow::before {
+      content: "";
+      width: 16px; height: 2px; border-radius: 2px;
+      background: var(--accent);
+    }
+    h1 {
+      margin: 10px 0 4px;
+      font-size: clamp(22px, 3.2vw, 34px);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .intro p {
+      margin: 0;
       color: var(--muted);
-      font-size: 12px;
+      max-width: 860px;
     }
-    .command-pill .kbd-hint {
-      margin-left: auto;
-      font-family: var(--font-ui);
-      font-size: 10px;
+    .meta {
       color: var(--muted-2);
-      border: 1px solid #3A4152;
-      border-bottom-color: #2C3140;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: #1A1E28;
-    }
-    .command-pill .search-icon {
-      width: 13px;
-      height: 13px;
-      opacity: 0.8;
-      flex-shrink: 0;
+      font-size: 12px;
+      padding-bottom: 4px;
     }
 
-    .window-controls {
-      display: flex;
-      gap: 8px;
-      margin-left: auto;
-      padding-left: 12px;
-    }
-    .win-btn {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 1px solid rgba(0,0,0,0.25);
-    }
-    .win-btn.min { background: #E0AF68; }
-    .win-btn.max { background: #8BD5A0; }
-    .win-btn.close { background: #F7768E; }
-
-    /* ============================================================
-       Main layout
-       ============================================================ */
-    .main {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-    }
-
-    /* Панель активности */
-    .activity-bar {
-      width: var(--activity-w);
-      background: #161922;
-      border-right: 1px solid var(--border);
+    /* Окно приложения */
+    .window {
+      border-radius: 18px;
+      border: 1px solid rgba(170, 188, 220, 0.28);
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)), var(--bg);
+      box-shadow: 0 28px 80px rgba(0,0,0,.42), 0 0 0 1px rgba(122,162,247,.08);
+      overflow: hidden;
+      min-height: 860px;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      padding: 10px 0;
-      gap: 4px;
-      flex-shrink: 0;
+      backdrop-filter: blur(8px);
     }
-    .activity-icon {
-      width: 36px;
-      height: 36px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--muted-2);
-      border-radius: 8px;
+
+    /* Общие glass-утилиты */
+    .glass {
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015)), var(--glass-panel);
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.16), var(--shadow-soft);
+      backdrop-filter: blur(14px) saturate(120%);
+      -webkit-backdrop-filter: blur(14px) saturate(120%);
+    }
+    .sheen {
       position: relative;
-      cursor: default;
+      overflow: hidden;
     }
-    .activity-icon:hover {
-      color: var(--text);
-      background: rgba(255,255,255,0.04);
-    }
-    .activity-icon.active {
-      color: var(--text);
-    }
-    .activity-icon.active::before {
+    .sheen::before {
       content: "";
       position: absolute;
-      left: -8px;
-      top: 7px;
-      bottom: 7px;
-      width: 2px;
-      background: var(--accent);
-      border-radius: 2px;
+      left: 10px; right: 10px; top: 1px; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), rgba(155,184,251,.45), transparent);
+      pointer-events: none;
+      opacity: .9;
     }
-    .activity-icon svg {
-      width: 20px;
-      height: 20px;
-      display: block;
+
+    /* Верхняя панель */
+    .topbar {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
-    .activity-spacer { flex: 1; }
-    .activity-icon .badge {
-      position: absolute;
-      top: 4px;
-      right: 4px;
-      min-width: 14px;
-      height: 14px;
-      padding: 0 3px;
-      background: var(--accent);
-      color: #0F1117;
-      font-size: 9px;
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-right: 8px;
+    }
+    .brand-name {
+      font-size: 22px;
       font-weight: 700;
-      line-height: 14px;
-      text-align: center;
-      border-radius: 7px;
-      border: 1px solid #161922;
+      color: var(--primary);
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted-2);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      padding: 6px 14px;
+      border-radius: 18px;
+      border: 1px solid var(--glass-border);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)), rgba(45, 52, 68, 0.62);
+      color: var(--text);
+      font: 500 13px/1 var(--font-ui);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+      white-space: nowrap;
+    }
+    .btn.primary {
+      background: linear-gradient(180deg, rgba(155,184,251,.28), rgba(155,184,251,.10)), rgba(48, 72, 111, .75);
+      color: var(--on-primary-container);
+      border-color: rgba(155,184,251,.35);
+    }
+    .btn.ghost { background: rgba(255,255,255,.03); }
+    .sep {
+      width: 1px; height: 24px; background: rgba(255,255,255,.10);
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+    .command-label {
+      color: var(--muted-2);
+      font-size: 12px;
+      margin-left: 2px;
+    }
+    .command-input {
+      min-width: 280px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid rgba(154,170,198,.22);
+      background: rgba(10, 13, 19, .35);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 12px;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,.25);
+    }
+    .spacer { flex: 1; }
+    .topbar-hint {
+      color: var(--muted-2);
+      font-size: 12px;
+      padding: 0 2px;
+    }
+
+    /* Рабочая область */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 0;
     }
 
     /* Sidebar */
     .sidebar {
-      width: var(--sidebar-w);
-      background: var(--surface);
-      border-right: 1px solid var(--border);
+      border-right: 1px solid var(--glass-border);
+      padding: 12px;
       display: flex;
       flex-direction: column;
       min-width: 0;
-      flex-shrink: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01)), rgba(24, 29, 39, 0.72);
     }
-    .sidebar-header {
-      height: 34px;
-      padding: 0 14px;
+    .side-tabs {
+      display: flex;
+      gap: 6px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      margin-bottom: 10px;
+    }
+    .side-tab {
+      padding: 7px 10px;
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      border: 1px solid transparent;
+    }
+    .side-tab.active {
+      color: var(--text);
+      background: rgba(122,162,247,.14);
+      border-color: rgba(122,162,247,.22);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+    }
+    .side-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .side-title { font-size: 15px; font-weight: 700; }
+    .small-btn {
       font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.8px;
       color: var(--muted);
-      text-transform: uppercase;
-      border-bottom: 1px solid transparent;
-      flex-shrink: 0;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
     }
-    .sidebar-header .dots {
+    .path {
       color: var(--muted-2);
-      font-size: 14px;
-      letter-spacing: 1px;
-      line-height: 1;
+      font-size: 11px;
+      line-height: 1.5;
+      margin-bottom: 10px;
+      word-break: break-all;
     }
-    .sidebar-section {
-      padding: 4px 0 10px;
-    }
-    .section-title {
+    .side-actions {
       display: flex;
-      align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
-      padding: 6px 10px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text);
-      letter-spacing: 0.2px;
+      margin-bottom: 10px;
     }
-    .section-title .chev {
-      width: 14px;
-      height: 14px;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
-    .section-title .label { flex: 1; }
-    .section-title .section-meta {
-      color: var(--muted-2);
-      font-weight: 500;
-      font-size: 10px;
-    }
-
-    .tree {
+    .file-list {
       list-style: none;
       margin: 0;
       padding: 0;
-      font-size: 12px;
-    }
-    .tree-row {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      height: 26px;
-      padding-right: 10px;
-      color: #C8CEDA;
-      cursor: default;
-      white-space: nowrap;
-    }
-    .tree-row:hover { background: rgba(255,255,255,0.04); }
-    .tree-row.active {
-      background: rgba(122,162,247,0.14);
-      color: var(--text);
-      box-shadow: inset 2px 0 0 var(--accent);
-    }
-    .tree-row.muted { color: var(--muted); }
-    .indent-1 { padding-left: 22px; }
-    .indent-2 { padding-left: 38px; }
-    .indent-3 { padding-left: 54px; }
-    .tree-icon {
-      width: 15px;
-      height: 15px;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 500;
-      color: var(--muted);
-    }
-    .tree-icon.folder { color: #8AA6D8; }
-    .tree-icon.rust { color: #DEA584; }
-    .tree-icon.toml { color: #8BD5A0; }
-    .tree-icon.md { color: #7AA2F7; }
-    .tree-icon.svg { color: #BB9AF7; }
-    .tree-icon.git { color: #F7768E; }
-    .tree-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    .tree-badge {
-      font-size: 10px;
-      color: var(--accent-2);
-      margin-left: auto;
-      font-family: var(--font-mono);
-    }
-    .tree-badge.modified { color: var(--warn); }
-
-    .sidebar-footer {
-      margin-top: auto;
-      border-top: 1px solid var(--border);
-      padding: 10px 12px;
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .sidebar-footer .outline-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 0;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: #B9C2D3;
-    }
-    .outline-kind {
-      color: var(--purple);
-      font-size: 10px;
-      width: 22px;
-      flex-shrink: 0;
-    }
-    .outline-kind.fn { color: var(--accent); }
-    .outline-kind.st { color: #7DCFFF; }    .outline-kind.impl { color: var(--warn); }
-
-    /* ============================================================
-       Editor area
-       ============================================================ */
-    .editor-area {
-      flex: 1;
-      min-width: 0;
       display: flex;
       flex-direction: column;
-      background: var(--bg);
+      gap: 2px;
+      overflow: auto;
+      min-height: 0;
+      flex: 1;
     }
-
-    /* Tab bar */
-    .tabbar {
-      height: var(--tabbar-h);
-      background: #161922;
-      border-bottom: 1px solid var(--border);
+    .file-row {
       display: flex;
-      align-items: flex-end;
-      padding: 0 8px 0 0;
-      gap: 1px;
-      flex-shrink: 0;
-      overflow: hidden;
-    }
-    .tab {
-      height: 34px;
-      display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 0 14px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      color: #d5dbe6;
       font-size: 12px;
-      color: var(--muted);
-      background: transparent;
       border: 1px solid transparent;
-      border-bottom: none;
-      border-top-left-radius: 6px;
-      border-top-right-radius: 6px;
-      margin-bottom: -1px;
-      cursor: default;
-      white-space: nowrap;
-      position: relative;
     }
-    .tab:hover { color: var(--text); background: rgba(255,255,255,0.03); }
-    .tab.active {
+    .file-row:hover { background: rgba(255,255,255,.04); }
+    .file-row.active {
+      background: rgba(122,162,247,.14);
+      border-color: rgba(122,162,247,.18);
       color: var(--text);
-      background: var(--bg);
-      border-color: var(--border);
-      border-top-color: var(--accent);
-      box-shadow: inset 0 1px 0 var(--accent);
     }
-    .tab .tab-icon {
-      width: 14px;
-      height: 14px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+    .tag {
+      width: 28px;
+      flex-shrink: 0;
+      color: var(--muted-2);
       font-family: var(--font-mono);
       font-size: 10px;
-      color: #DEA584;
-      flex-shrink: 0;
     }
-    .tab .tab-icon.rs { color: #DEA584; }
-    .tab .tab-icon.toml { color: #8BD5A0; }
-    .tab .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--text);
-      margin-left: 2px;
-      opacity: 0.9;
+    .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .side-section {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,.08);
     }
-    .tab .close-x {
-      margin-left: 4px;
+    .side-section h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .recent {
+      margin: 0; padding: 0; list-style: none;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .recent li {
+      color: var(--muted);
+      font-size: 11px;
+      padding: 4px 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Центральная часть */
+    .editor-pane {
+      min-width: 0;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(122,162,247,.04), transparent 18%);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 2px 0;
+    }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 38px;
+      padding: 7px 10px 7px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: rgba(43, 49, 62, 0.58);
+      color: var(--muted);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+    }
+    .tab.active {
+      color: var(--text);
+      background: linear-gradient(180deg, rgba(155,184,251,.22), rgba(48,72,111,.35)), rgba(54, 70, 102, 0.72);
+      border-color: rgba(155,184,251,.42);
+      box-shadow: 0 8px 20px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.18);
+      position: relative;
+    }
+    .tab.active::after {
+      content: "";
+      position: absolute;
+      left: 12px; right: 12px; bottom: 2px; height: 2px;
+      border-radius: 2px;
+      background: rgba(155,184,251,.85);
+    }
+    .tab .x {
       color: var(--muted-2);
-      font-size: 14px;
-      line-height: 1;
-      font-weight: 400;
+      font-size: 12px;
+      padding: 2px 4px;
+      border-radius: 6px;
     }
-    .tab.active .close-x { color: var(--muted); }
-    .tabbar-actions {
+    .tab-plus {
+      width: 34px; height: 34px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(43,49,62,.55);
+      color: var(--primary);
+      font-size: 18px;
+      margin-left: 2px;
+    }
+
+    /* Editor header */
+    .editor-header {
+      padding: 8px 10px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .editor-header .pathline {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 52%;
+    }
+    .chip {
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .chip strong { color: var(--text); font-weight: 600; }
+
+    /* Editor body */
+    .editor-card {
+      flex: 1;
+      min-height: 430px;
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .editor-scroll {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 56px 1px 1fr;
+      gap: 0;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .gutter {
+      padding: 10px 10px 10px 6px;
+      text-align: right;
+      color: #7f8a9d;
+      user-select: none;
+    }
+    .gutter div { padding: 0 2px; }
+    .gutter .active-ln { color: #d7deea; background: rgba(122,162,247,.08); border-radius: 4px; }
+    .vsep { background: rgba(255,255,255,.10); margin: 4px 0; }
+    .code {
+      padding: 10px 14px;
+      color: #d7dce7;
+      white-space: pre;
+      overflow: visible;
+    }
+    .code-line { display: block; min-height: 1.65em; }
+    .code-line.active { background: rgba(122,162,247,.08); border-radius: 4px; }
+    .kw { color: #bb9af7; }
+    .fn { color: #7aa2f7; }
+    .ty { color: #7dcfff; }
+    .str { color: #9ece6a; }
+    .cm { color: #6f7a90; font-style: italic; }
+    .mac { color: #e0af68; }
+    .num { color: #ff9e64; }
+    .caret {
+      display: inline-block;
+      width: 2px; height: 1.1em;
+      background: #dbe5ff;
+      vertical-align: text-bottom;
+      margin-left: 1px;
+      box-shadow: 0 0 6px rgba(155,184,251,.55);
+    }
+
+    /* Bottom panel */
+    .bottom {
+      margin-top: 0;
+      border-top: 1px solid var(--glass-border);
+      min-height: 170px;
+      display: flex;
+      flex-direction: column;
+    }
+    .bottom-head {
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .btab {
+      padding: 6px 8px;
+      font-size: 13px;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+    .btab.active { color: var(--text); border-bottom-color: var(--primary); }
+    .bottom-body {
+      padding: 10px 12px;
+      color: var(--muted);
+      font-size: 12px;
+      display: grid;
+      gap: 6px;
+      align-content: start;
+    }
+    .bottom-body .ok { color: #9bd3aa; }
+    .log {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.7;
+      color: #aeb8c9;
+      background: rgba(0,0,0,.16);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 10px;
+      padding: 8px 10px;
+      max-height: 96px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    /* Status bar */
+    .statusbar {
+      padding: 7px 14px;
+      border-top: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      min-height: 36px;
+    }
+    .status-left { color: #9fd3ad; }
+    .status-right {
       margin-left: auto;
       display: flex;
       align-items: center;
       gap: 10px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .status-right .sep-dot { color: #5f6a7d; }
+    .status-right .accent { color: var(--primary); }
+    .status-right .ok { color: #9bd3aa; }
+
+    .note {
+      margin: 12px 4px 0;
       color: var(--muted-2);
       font-size: 12px;
-      padding-bottom: 4px;
-      align-self: center;
+      line-height: 1.6;
     }
-    .tabbar-actions span:hover { color: var(--text); }
+    .note strong { color: #d7deea; }
 
-    /* Навигационная цепочка */
-    .breadcrumbs {
-      height: 28px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 0 16px;
-      font-size: 11px;
-      color: var(--muted);
-      border-bottom: 1px solid #1C202B;
-      background: #13161E;
-      flex-shrink: 0;
+    @media (max-width: 1100px) {
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--glass-border); max-height: 320px; }
+      .editor-header .pathline { max-width: 100%; }
     }
-    .breadcrumbs .crumb { color: var(--muted); }
-    .breadcrumbs .crumb.current { color: #C9D1DE; }
-    .breadcrumbs .sep { color: var(--muted-2); font-size: 10px; }
-
-    /* Editor + minimap */
-    .editor-body {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      overflow: hidden;
+    @media (max-width: 700px) {
+      .page { padding: 12px; }
+      .command-input { min-width: 160px; width: 100%; }
+      .editor-scroll { grid-template-columns: 44px 1px 1fr; font-size: 12px; }
     }
-    .gutter {
-      width: 58px;
-      padding: 14px 0;
-      text-align: right;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 22px;
-      color: #4E566A;
-      background: var(--bg);
-      border-right: 1px solid #1A1E28;
-      user-select: none;
-      flex-shrink: 0;
-    }
-    .gutter .ln { padding-right: 14px; }
-    .gutter .ln.active-ln {
-      color: #C0CAF5;
-      background: rgba(122,162,247,0.06);
-      display: block;
-    }
-
-    .code {
-      flex: 1;
-      min-width: 0;
-      padding: 14px 0 14px 16px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 22px;
-      overflow: auto;
-      white-space: pre;
-      color: #C8D0E0;
-      background: var(--bg);
-      position: relative;
-    }
-    .code-line { display: block; padding: 0 16px 0 0; }
-    .code-line.active-line {
-      background: rgba(122,162,247,0.07);
-      box-shadow: inset 3px 0 0 rgba(122,162,247,0.0);
-    }
-
-    /* Syntax tokens */
-    .tok-kw { color: #BB9AF7; }
-    .tok-fn { color: #7AA2F7; }
-    .tok-type { color: #7DCFFF; }
-    .tok-str { color: #9ECE6A; }
-    .tok-num { color: #FF9E64; }
-    .tok-comment { color: #6B748D; font-style: italic; }
-    .tok-macro { color: #E0AF68; }
-    .tok-attr { color: #E0AF68; }
-    .tok-prop { color: #C8D0E0; }
-    .tok-punc { color: #A9B4CC; }
-    .tok-op { color: #89DDFF; }
-    .tok-self { color: #F7768E; }
-    .tok-const { color: #FF9E64; }
-
-    .caret {
-      display: inline-block;
-      width: 2px;
-      height: 1.15em;
-      background: #C0CAF5;
-      vertical-align: text-bottom;
-      margin-left: 1px;
-      border-radius: 1px;
-      box-shadow: 0 0 6px rgba(192,202,245,0.35);
-    }
-    .indent-guide {
-      color: #2A3040;
-    }
-
-    /* Minimap */
-    .minimap {
-      width: 92px;
-      background: #10131A;
-      border-left: 1px solid #1A1E28;
-      padding: 10px 10px;
-      flex-shrink: 0;
-      position: relative;
-    }
-    .minimap-lines {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      opacity: 0.55;
-    }
-    .mm-line {
-      height: 2px;
-      border-radius: 2px;
-      background: #5A647A;
-    }
-    .mm-line.kw { background: #8B7BB8; }
-    .mm-line.fn { background: #5E82C9; }
-    .mm-line.str { background: #6F9950; }
-    .mm-line.cm { background: #4A5263; }
-    .mm-line.short { width: 35%; }
-    .mm-line.med { width: 60%; }
-    .mm-line.long { width: 85%; }
-    .mm-line.full { width: 100%; }
-    .minimap-viewport {
-      position: absolute;
-      top: 8px;
-      left: 4px;
-      right: 4px;
-      height: 78px;
-      background: rgba(122,162,247,0.08);
-      border: 1px solid rgba(122,162,247,0.18);
-      border-radius: 2px;
-    }
-    /* ============================================================
-       Нижняя панель
-       ============================================================ */
-    .panel {
-      height: var(--panel-h);
-      border-top: 1px solid var(--border);
-      background: #141720;
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-    .panel-header {
-      height: 34px;
-      display: flex;
-      align-items: center;
-      padding: 0 12px 0 14px;
-      gap: 18px;
-      border-bottom: 1px solid #1E2330;
-      font-size: 11px;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
-    .panel-tab {
-      padding: 8px 0;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      font-weight: 600;
-      border-bottom: 1px solid transparent;
-      margin-bottom: -1px;
-      cursor: default;
-    }
-    .panel-tab:hover { color: var(--text); }
-    .panel-tab.active {
-      color: var(--text);
-      border-bottom-color: var(--accent);
-    }
-    .panel-tab .count {
-      color: var(--muted-2);
-      margin-left: 4px;
-      font-weight: 500;
-    }
-    .panel-actions {
-      margin-left: auto;
-      display: flex;
-      gap: 12px;
-      color: var(--muted-2);
-      font-size: 12px;
-      align-items: center;
-    }
-    .panel-actions span:hover { color: var(--text); }
-    .panel-body {
-      flex: 1;
-      min-height: 0;
-      padding: 10px 14px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 20px;
-      overflow: auto;
-      color: #C5CDD8;
-    }
-    .term-line { white-space: pre; }
-    .term-prompt { color: #8BD5A0; }
-    .term-path { color: #7AA2F7; }
-    .term-cmd { color: #E6E8EF; }
-    .term-dim { color: #7C869A; }
-    .term-ok { color: #8BD5A0; }
-    .term-warn { color: #E0AF68; }
-    .term-info { color: #7DCFFF; }
-
-    /* ============================================================
-       Строка состояния
-       ============================================================ */
-    .statusbar {
-      height: var(--statusbar-h);
-      background: #181C26;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 10px;
-      font-size: 11px;
-      color: var(--muted);
-      flex-shrink: 0;
-      user-select: none;
-    }
-    .status-left, .status-right {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-    }
-    .status-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 0 8px;
-      height: 26px;
-      border-radius: 4px;
-      cursor: default;
-      white-space: nowrap;
-    }
-    .status-item:hover { background: rgba(255,255,255,0.05); color: var(--text); }
-    .status-item.branch {
-      background: rgba(122,162,247,0.12);
-      color: #AFC6F5;
-      margin-left: -4px;
-      padding-left: 10px;
-      padding-right: 10px;
-    }
-    .status-item.branch:hover { background: rgba(122,162,247,0.18); color: #D0DFFF; }
-    .status-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent-2);
-      box-shadow: 0 0 0 2px rgba(139,213,160,0.15);
-    }
-    .status-sep {
-      width: 1px;
-      height: 14px;
-      background: #2A3040;
-      margin: 0 4px;
-    }
-    .status-icon {
-      width: 13px;
-      height: 13px;
-      display: inline-block;
-      vertical-align: middle;
-    }
-
-    /* Small utility */
-    .ico { display: inline-flex; align-items: center; justify-content: center; }
-    svg { display: block; }
-
-    /* Scrollbar styling (webkit) for a nicer look */
-    ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb {
-      background: #3A4154;
-      border-radius: 5px;
-      border: 2px solid transparent;
-      background-clip: content-box;
-    }
-    ::-webkit-scrollbar-thumb:hover { background: #4A5470; background-clip: content-box; border: 2px solid transparent; }
-    ::-webkit-scrollbar-corner { background: transparent; }
   </style>
 </head>
 <body>
-  <div class="desktop">
-    <div class="window" role="application" aria-label="Мокап IDE CoreIDE">
-      <!-- ======================================================
-           Title bar
-           ====================================================== -->
-      <header class="titlebar">
-        <div class="brand" aria-label="CoreIDE">
-          <svg class="brand-icon" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#7AA2F7"/>
-                <stop offset="100%" stop-color="#BB9AF7"/>
-              </linearGradient>
-              <linearGradient id="coreg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#8BD5A0"/>
-                <stop offset="100%" stop-color="#7AA2F7"/>
-              </linearGradient>
-            </defs>
-            <rect width="512" height="512" rx="112" fill="#12141A"/>
-            <rect x="96" y="96" width="320" height="320" rx="88" fill="#1A1D26" stroke="url(#lg)" stroke-width="10"/>
-            <circle cx="256" cy="256" r="118" fill="none" stroke="url(#lg)" stroke-width="10"/>
-            <circle cx="256" cy="256" r="98" fill="#12141A" stroke="#2E3445" stroke-width="4"/>
-            <g fill="none" stroke="#E6E8EF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="214,206 170,256 214,306"/>
-              <line x1="282" y1="196" x2="230" y2="316"/>
-              <polyline points="298,206 342,256 298,306"/>
-            </g>
-            <circle cx="256" cy="352" r="10" fill="url(#coreg)"/>
-          </svg>
-          <div class="brand-name">CoreIDE <span>coreide</span></div>
-        </div>
+  <div class="bg-orb a" aria-hidden="true"></div>
+  <div class="bg-orb b" aria-hidden="true"></div>
+  <div class="bg-orb c" aria-hidden="true"></div>
 
-        <nav class="menu" aria-label="Главное меню">
-          <span>Файл</span>
-          <span>Правка</span>
-          <span>Вид</span>
-          <span>Запуск</span>
-          <span>Терминал</span>
-          <span>Справка</span>
-        </nav>
+  <div class="page">
+    <div class="intro">
+      <div>
+        <div class="eyebrow">CoreIDE · визуальный референс</div>
+        <h1>Реальный UI в стиле Material You + Liquid Glass</h1>
+        <p>Макет отражает фактическую компоновку текущей сборки: верхняя панель, проводник/настройки/аккаунт, вкладки, редактор, нижняя панель и строка состояния. Без вымышленных функций (нет LSP, терминала-эмулятора, minimap).</p>
+      </div>
+      <div class="meta">Источник: <code>src/main.rs</code>, <code>src/theme.rs</code></div>
+    </div>
 
-        <div class="title-center">
-          <div class="command-pill" title="Палитра команд (Ctrl+P)">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="6.5"></circle>
-              <line x1="16.2" y1="16.2" x2="20" y2="20"></line>
-            </svg>
-            <span>Поиск файлов или команды...</span>
-            <span class="kbd-hint">Ctrl+P</span>
+    <div class="window" role="img" aria-label="Макет окна CoreIDE">
+      <!-- Top bar -->
+      <header class="topbar glass sheen">
+        <div class="topbar-row">
+          <div class="brand">
+            <div class="brand-name">CoreIDE</div>
+            <div class="brand-sub">local text editor</div>
           </div>
-        </div>
 
-        <div class="window-controls" aria-hidden="true">
-          <span class="win-btn min"></span>
-          <span class="win-btn max"></span>
-          <span class="win-btn close"></span>
+          <button class="btn primary" type="button">New</button>
+          <button class="btn" type="button">Open</button>
+          <button class="btn" type="button">Save</button>
+          <button class="btn" type="button">Save As</button>
+
+          <span class="sep" aria-hidden="true"></span>
+          <span class="command-label">Command</span>
+          <div class="command-input">help / open / theme dark / font +</div>
+
+          <span class="spacer"></span>
+
+          <button class="btn ghost" type="button">Dark</button>
+          <button class="btn ghost" type="button">Palette</button>
+          <button class="btn ghost" type="button">Settings</button>
+          <button class="btn ghost" type="button">Account</button>
         </div>
+        <div class="topbar-hint">Tip: Ctrl+P command palette, Ctrl+F find, Ctrl+S save</div>
       </header>
-      <!-- ======================================================
-           Main рабочее пространство
-           ====================================================== -->
-      <div class="main">
-        <!-- Панель активности -->
-        <aside class="activity-bar" aria-label="Панель активности">
-          <div class="activity-icon active" title="Проводник">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10z"/>
-              <path d="M3 9h18"/>
-            </svg>
-          </div>
-          <div class="activity-icon" title="Поиск">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="6.5"></circle>
-              <line x1="16.2" y1="16.2" x2="20.5" y2="20.5"></line>
-            </svg>
-          </div>
-          <div class="activity-icon" title="Контроль версий">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="7" cy="6" r="2"/>
-              <circle cx="17" cy="6" r="2"/>
-              <circle cx="7" cy="18" r="2"/>
-              <path d="M7 8v8"/>
-              <path d="M17 8c0 4-2 6-6 8"/>
-            </svg>
-            <span class="badge">2</span>
-          </div>
-          <div class="activity-icon" title="Расширения">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/>
-              <rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/>
-              <rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/>
-              <path d="M17 13.5v7M13.5 17h7"/>
-            </svg>
+
+      <div class="workspace">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+          <div class="side-tabs">
+            <div class="side-tab active">Explorer</div>
+            <div class="side-tab">Settings</div>
+            <div class="side-tab">Account</div>
           </div>
 
-          <div class="activity-spacer"></div>
-
-          <div class="activity-icon" title="Настройки">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19 12a7 7 0 0 0-.1-1l2.1-1.6-1.8-3.1-2.5 1a7 7 0 0 0-1.7-1l-.4-2.6h-3.6l-.4 2.6a7 7 0 0 0-1.7 1l-2.5-1-1.8 3.1L5.1 11a7 7 0 0 0 0 2l-2.1 1.6 1.8 3.1 2.5-1c.5.4 1.1.8 1.7 1l.4 2.6h3.6l.4-2.6c.6-.2 1.2-.6 1.7-1l2.5 1 1.8-3.1L18.9 13c.1-.3.1-.7.1-1z"/>
-            </svg>
+          <div class="side-head">
+            <div class="side-title">Explorer</div>
+            <span class="small-btn">Refresh</span>
           </div>
-        </aside>
+          <div class="path">D:\Users\wcnu8\Desktop\CoreIDE</div>
 
-        <!-- Sidebar / Explorer -->
-        <aside class="sidebar" aria-label="Боковая панель проводника">
-          <div class="sidebar-header">
-            <span>Проводник</span>
-            <span class="dots" aria-hidden="true">···</span>
+          <div class="side-actions">
+            <span class="small-btn">Up</span>
+            <span class="small-btn">Open folder...</span>
+            <span class="small-btn">Open file...</span>
+            <span class="small-btn">Locate active</span>
           </div>
 
-          <div class="sidebar-section">
-            <div class="section-title">
-              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-              <span class="label">COREIDE</span>
-              <span class="section-meta">рабочее пространство</span>
+          <ul class="file-list" aria-label="Список файлов">
+            <li class="file-row"><span class="tag">[D]</span><span class="file-name">.github</span></li>
+            <li class="file-row"><span class="tag">[D]</span><span class="file-name">docs</span></li>
+            <li class="file-row active"><span class="tag">[D]</span><span class="file-name">src</span></li>
+            <li class="file-row"><span class="tag">[F]</span><span class="file-name">.gitignore</span></li>
+            <li class="file-row"><span class="tag">[F]</span><span class="file-name">Cargo.lock</span></li>
+            <li class="file-row"><span class="tag">[F]</span><span class="file-name">Cargo.toml</span></li>
+            <li class="file-row"><span class="tag">[F]</span><span class="file-name">README.md</span></li>
+          </ul>
+
+          <div class="side-section">
+            <div class="side-head">
+              <h3>Recent files</h3>
+              <span class="small-btn">Clear</span>
             </div>
-
-            <ul class="tree" aria-label="Дерево файлов">
-              <li class="tree-row indent-1">
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="6 9 12 15 18 9"/></svg>
-                </span>
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" opacity="0.9"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10z"/></svg>
-                </span>
-                <span class="tree-label">src</span>
-              </li>
-              <li class="tree-row indent-2 active">
-                <span class="tree-icon" aria-hidden="true"></span>
-                <span class="tree-icon rust" aria-hidden="true">rs</span>
-                <span class="tree-label">main.rs</span>
-                <span class="tree-badge modified" title="Изменён">●</span>
-              </li>
-              <li class="tree-row indent-2">
-                <span class="tree-icon" aria-hidden="true"></span>
-                <span class="tree-icon rust" aria-hidden="true">rs</span>
-                <span class="tree-label">app.rs</span>
-              </li>
-              <li class="tree-row indent-2">
-                <span class="tree-icon" aria-hidden="true"></span>
-                <span class="tree-icon rust" aria-hidden="true">rs</span>
-                <span class="tree-label">ui.rs</span>
-              </li>
-              <li class="tree-row indent-2">
-                <span class="tree-icon" aria-hidden="true"></span>
-                <span class="tree-icon rust" aria-hidden="true">rs</span>
-                <span class="tree-label">editor.rs</span>
-              </li>
-
-              <li class="tree-row indent-1">
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="9 6 15 12 9 18"/></svg>
-                </span>
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" opacity="0.75"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10z"/></svg>
-                </span>
-                <span class="tree-label">crates</span>
-              </li>
-              <li class="tree-row indent-1">
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="9 6 15 12 9 18"/></svg>
-                </span>
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" opacity="0.75"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10z"/></svg>
-                </span>
-                <span class="tree-label">docs</span>
-              </li>
-              <li class="tree-row indent-1">
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="9 6 15 12 9 18"/></svg>
-                </span>
-                <span class="tree-icon folder" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" opacity="0.75"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10z"/></svg>
-                </span>
-                <span class="tree-label">assets</span>
-              </li>
-
-              <li class="tree-row indent-1">
-                <span class="tree-icon" aria-hidden="true"></span>
-                <span class="tree-icon toml" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>
-                </span>
-                <span class="tree-label">Cargo.toml</span>
-              </li>
-              <li class="tree-row indent-1">
-                <span class="tree-icon" aria-hidden="true"></span>
-                <span class="tree-icon md" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>
-                </span>
-                <span class="tree-label">README.md</span>
-              </li>
-              <li class="tree-row indent-1 muted">
-                <span class="tree-icon" aria-hidden="true"></span>
-                <span class="tree-icon git" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>
-                </span>
-                <span class="tree-label">.gitignore</span>
-              </li>
+            <ul class="recent">
+              <li>src\main.rs</li>
+              <li>src\theme.rs</li>
+              <li>docs\UI_LAYOUT.md</li>
             </ul>
           </div>
-
-          <div class="sidebar-section" style="padding-top:0;">
-            <div class="section-title" style="border-top:1px solid #232836; padding-top:10px; margin-top:2px;">
-              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-              <span class="label">СТРУКТУРА</span>
-            </div>
-            <div style="padding: 2px 14px 0 26px;">
-              <div class="outline-item"><span class="outline-kind st">st</span><span>App</span></div>
-              <div class="outline-item"><span class="outline-kind impl">im</span><span>App</span></div>
-              <div class="outline-item"><span class="outline-kind fn">fn</span><span>main</span></div>
-            </div>
-          </div>
-
-          <div class="sidebar-footer">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
-              <span style="font-weight:600; font-size:10px; letter-spacing:0.6px; text-transform:uppercase; color:#8A93A5;">Пространство</span>
-              <span style="color:#6F7A8D;">Rust</span>
-            </div>
-            <div style="color:#7F889A;">coreide · фаза дизайна</div>
-          </div>
         </aside>
-        <!-- Editor column -->
-        <section class="editor-area" aria-label="Editor">
-          <div class="tabbar" aria-label="Открытые файлы">
-            <div class="tab active" title="src/main.rs">
-              <span class="tab-icon rs">rs</span>
-              <span class="tab-label">main.rs</span>
-              <span class="dot" aria-label="Несохранённые изменения"></span>
-            </div>
-            <div class="tab" title="src/app.rs">
-              <span class="tab-icon rs">rs</span>
-              <span class="tab-label">app.rs</span>
-              <span class="close-x" aria-hidden="true">×</span>
-            </div>
-            <div class="tab" title="Cargo.toml">
-              <span class="tab-icon toml" style="color:#8BD5A0;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>
-              </span>
-              <span class="tab-label">Cargo.toml</span>
-              <span class="close-x" aria-hidden="true">×</span>
-            </div>
-            <div class="tabbar-actions" aria-hidden="true">
-              <span title="Разделить редактор">◫</span>
-              <span title="Другие действия">···</span>
-            </div>
+
+        <!-- Editor pane -->
+        <main class="editor-pane">
+          <div class="tabs" aria-label="Вкладки">
+            <div class="tab active"><span>* main.rs</span><span class="x">x</span></div>
+            <div class="tab"><span>theme.rs</span><span class="x">x</span></div>
+            <div class="tab"><span>README.md</span><span class="x">x</span></div>
+            <div class="tab-plus" title="Новая вкладка (Ctrl+N)">+</div>
           </div>
 
-          <div class="breadcrumbs" aria-label="Навигационная цепочка">
-            <span class="crumb">coreide</span>
-            <span class="sep">›</span>
-            <span class="crumb">src</span>
-            <span class="sep">›</span>
-            <span class="crumb current">main.rs</span>
-            <span class="sep" style="margin-left:auto; margin-right:0;"></span>
+          <div class="editor-header glass sheen">
+            <span class="pathline">D:\Users\wcnu8\Desktop\CoreIDE\src\main.rs</span>
+            <span class="chip">Copy path</span>
+            <span class="chip">Language: <strong>Rust</strong></span>
+            <span class="chip">Auto</span>
+            <span class="spacer"></span>
+            <span class="chip">Spaces: 4</span>
+            <span class="chip">Bytes: 12 480</span>
           </div>
 
-          <div class="editor-body">
-            <div class="gutter" aria-hidden="true">
-              <span class="ln">1</span>
-              <span class="ln">2</span>
-              <span class="ln">3</span>
-              <span class="ln">4</span>
-              <span class="ln">5</span>
-              <span class="ln">6</span>
-              <span class="ln">7</span>
-              <span class="ln">8</span>
-              <span class="ln">9</span>
-              <span class="ln">10</span>
-              <span class="ln">11</span>
-              <span class="ln">12</span>
-              <span class="ln">13</span>
-              <span class="ln">14</span>
-              <span class="ln">15</span>
-              <span class="ln">16</span>
-              <span class="ln">17</span>
-              <span class="ln">18</span>
-              <span class="ln">19</span>
-              <span class="ln active-ln">20</span>
-              <span class="ln">21</span>
-              <span class="ln">22</span>
-              <span class="ln">23</span>
-              <span class="ln">24</span>
-              <span class="ln">25</span>
-              <span class="ln">26</span>
-              <span class="ln">27</span>
-              <span class="ln">28</span>
-            </div>
-
-            <div class="code" aria-label="Исходный код Rust">
-<span class="code-line"><span class="tok-kw">use</span> <span class="tok-type">anyhow</span><span class="tok-punc">::</span><span class="tok-type">Result</span><span class="tok-punc">;</span></span>
-<span class="code-line"><span class="tok-kw">use</span> <span class="tok-type">coreide_core</span><span class="tok-punc">::</span><span class="tok-type">app</span><span class="tok-punc">::</span><span class="tok-type">App</span><span class="tok-punc">;</span></span>
-<span class="code-line"><span class="tok-kw">use</span> <span class="tok-type">coreide_ui</span><span class="tok-punc">::</span><span class="tok-type">window</span><span class="tok-punc">::</span><span class="tok-type">Window</span><span class="tok-punc">;</span></span>
+          <section class="editor-card glass sheen" aria-label="Редактор">
+            <div class="editor-scroll">
+              <div class="gutter" aria-hidden="true">
+                <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div><div class="active-ln">18</div><div>19</div><div>20</div><div>21</div><div>22</div>
+              </div>
+              <div class="vsep" aria-hidden="true"></div>
+              <div class="code">
+<span class="code-line"><span class="kw">mod</span> theme;</span>
 <span class="code-line"></span>
-<span class="code-line"><span class="tok-comment">/// CoreIDE entry point.</span></span>
-<span class="code-line"><span class="tok-comment">/// Boots the native shell and opens the main рабочее пространство window.</span></span>
-<span class="code-line"><span class="tok-kw">fn</span> <span class="tok-fn">main</span><span class="tok-punc">()</span> <span class="tok-op">-&gt;</span> <span class="tok-type">Result</span><span class="tok-punc">&lt;()&gt;</span> <span class="tok-punc">{</span></span>
-<span class="code-line">    <span class="tok-type">tracing_subscriber</span><span class="tok-punc">::</span><span class="tok-type">fmt</span><span class="tok-punc">::</span><span class="tok-fn">init</span><span class="tok-punc">();</span></span>
+<span class="code-line"><span class="kw">use</span> eframe::egui;</span>
+<span class="code-line"><span class="kw">use</span> egui::{Color32, FontId, RichText, Stroke, Vec2};</span>
+<span class="code-line"><span class="kw">use</span> rfd::FileDialog;</span>
+<span class="code-line"><span class="kw">use</span> std::path::{Path, PathBuf};</span>
 <span class="code-line"></span>
-<span class="code-line">    <span class="tok-kw">let</span> app <span class="tok-op">=</span> <span class="tok-type">App</span><span class="tok-punc">::</span><span class="tok-fn">builder</span><span class="tok-punc">()</span></span>
-<span class="code-line">        <span class="tok-punc">.</span><span class="tok-fn">name</span><span class="tok-punc">(</span><span class="tok-str">&quot;CoreIDE&quot;</span><span class="tok-punc">)</span></span>
-<span class="code-line">        <span class="tok-punc">.</span><span class="tok-fn">theme</span><span class="tok-punc">(</span><span class="tok-str">&quot;CoreIDE Dark&quot;</span><span class="tok-punc">)</span></span>
-<span class="code-line">        <span class="tok-punc">.</span><span class="tok-fn">build</span><span class="tok-punc">();</span></span>
-<span class="code-line"></span>
-<span class="code-line">    <span class="tok-kw">let</span> window <span class="tok-op">=</span> <span class="tok-type">Window</span><span class="tok-punc">::</span><span class="tok-fn">builder</span><span class="tok-punc">()</span></span>
-<span class="code-line">        <span class="tok-punc">.</span><span class="tok-fn">title</span><span class="tok-punc">(</span><span class="tok-str">&quot;CoreIDE&quot;</span><span class="tok-punc">)</span></span>
-<span class="code-line">        <span class="tok-punc">.</span><span class="tok-fn">size</span><span class="tok-punc">(</span><span class="tok-num">1440</span><span class="tok-punc">,</span> <span class="tok-num">900</span><span class="tok-punc">)</span></span>
-<span class="code-line">        <span class="tok-punc">.</span><span class="tok-fn">рабочее пространство</span><span class="tok-punc">(</span><span class="tok-str">&quot;.&quot;</span><span class="tok-punc">)</span></span>
-<span class="code-line">        <span class="tok-punc">.</span><span class="tok-fn">build</span><span class="tok-punc">(</span><span class="tok-op">&amp;</span>app<span class="tok-punc">)</span><span class="tok-op">?</span><span class="tok-punc">;</span></span>
-<span class="code-line active-line"></span>
-<span class="code-line">    <span class="tok-macro">tracing::info!</span><span class="tok-punc">(</span><span class="tok-str">&quot;coreide ready&quot;</span><span class="tok-punc">);</span><span class="caret" aria-hidden="true"></span></span>
-<span class="code-line">    window<span class="tok-punc">.</span><span class="tok-fn">run</span><span class="tok-punc">()</span></span>
-<span class="code-line"><span class="tok-punc">}</span></span>
-<span class="code-line"></span>
-<span class="code-line"><span class="tok-attr">#[cfg(test)]</span></span>
-<span class="code-line"><span class="tok-kw">mod</span> <span class="tok-type">tests</span> <span class="tok-punc">{</span></span>
-<span class="code-line">    <span class="tok-kw">use</span> <span class="tok-kw">super</span><span class="tok-punc">::</span><span class="tok-op">*</span><span class="tok-punc">;</span></span>
-<span class="code-line"></span>
-            </div>
-
-            <div class="minimap" aria-hidden="true">
-              <div class="minimap-viewport"></div>
-              <div class="minimap-lines">
-                <div class="mm-line kw med"></div>
-                <div class="mm-line kw long"></div>
-                <div class="mm-line kw long"></div>
-                <div class="mm-line short" style="opacity:0;"></div>
-                <div class="mm-line cm long"></div>
-                <div class="mm-line cm full"></div>
-                <div class="mm-line fn med"></div>
-                <div class="mm-line fn short"></div>
-                <div class="mm-line short" style="opacity:0;"></div>
-                <div class="mm-line kw med"></div>
-                <div class="mm-line str med"></div>
-                <div class="mm-line str med"></div>
-                <div class="mm-line fn short"></div>
-                <div class="mm-line short" style="opacity:0;"></div>
-                <div class="mm-line kw med"></div>
-                <div class="mm-line str short"></div>
-                <div class="mm-line fn med"></div>
-                <div class="mm-line str short"></div>
-                <div class="mm-line fn short"></div>
-                <div class="mm-line short" style="opacity:0;"></div>
-                <div class="mm-line fn long"></div>
-                <div class="mm-line fn short"></div>
-                <div class="mm-line short" style="opacity:0;"></div>
-                <div class="mm-line cm med"></div>
-                <div class="mm-line kw short"></div>
-                <div class="mm-line kw med"></div>
-                <div class="mm-line short" style="opacity:0;"></div>
-                <div class="mm-line short"></div>
+<span class="code-line"><span class="cm">// CoreIDE — локальный текстовый редактор (MVP)</span></span>
+<span class="code-line"><span class="kw">fn</span> <span class="fn">main</span>() -&gt; eframe::Result&lt;()&gt; {</span>
+<span class="code-line">    <span class="kw">let</span> options = eframe::NativeOptions {</span>
+<span class="code-line">        viewport: egui::ViewportBuilder::default()</span>
+<span class="code-line">            .with_inner_size([<span class="num">1400.0</span>, <span class="num">900.0</span>])</span>
+<span class="code-line">            .with_min_inner_size([<span class="num">980.0</span>, <span class="num">640.0</span>])</span>
+<span class="code-line">            .with_title(<span class="str">"CoreIDE"</span>),</span>
+<span class="code-line">        ..Default::default()</span>
+<span class="code-line">    };</span>
+<span class="code-line">    eframe::run_native(</span>
+<span class="code-line active">        <span class="str">"CoreIDE"</span>,<span class="caret" aria-hidden="true"></span></span>
+<span class="code-line">        options,</span>
+<span class="code-line">        Box::new(|cc| Ok(Box::new(CoreIdeApp::new(cc)))),</span>
+<span class="code-line">    )</span>
+<span class="code-line">}</span>
               </div>
             </div>
-          </div>
-
-          <!-- Нижняя панель -->
-          <div class="panel" aria-label="Нижняя панель">
-            <div class="panel-header">
-              <span class="panel-tab active">Терминал</span>
-              <span class="panel-tab">Проблемы <span class="count">0</span></span>
-              <span class="panel-tab">Вывод</span>
-              <div class="panel-actions" aria-hidden="true">
-                <span>＋</span>
-                <span>⌄</span>
-                <span>×</span>
-              </div>
-            </div>
-            <div class="panel-body" aria-label="Вывод терминала">
-              <div class="term-line"><span class="term-prompt">❯</span> <span class="term-path">~/coreide</span> <span class="term-cmd">cargo run</span></div>
-              <div class="term-line"><span class="term-dim">   Compiling</span> coreide-core v0.1.0 <span class="term-dim">(D:\Users\wcnu8\Desktop\coreide\crates\core)</span></div>
-              <div class="term-line"><span class="term-dim">   Compiling</span> coreide-ui   v0.1.0 <span class="term-dim">(D:\Users\wcnu8\Desktop\coreide\crates\ui)</span></div>
-              <div class="term-line"><span class="term-dim">   Compiling</span> coreide      v0.1.0 <span class="term-dim">(D:\Users\wcnu8\Desktop\coreide)</span></div>
-              <div class="term-line"><span class="term-ok">    Finished</span> <span class="term-dim">`dev` profile [unoptimized + debuginfo] target(s) in 1.84s</span></div>
-              <div class="term-line"><span class="term-ok">     Running</span> <span class="term-dim">`target\debug\coreide.exe`</span></div>
-              <div class="term-line"><span class="term-info">2026-12-21T10:24:08Z</span> <span class="term-ok">INFO</span>  coreide: coreide ready</div>
-              <div class="term-line"><span class="term-prompt">❯</span> <span class="term-path">~/coreide</span> <span class="caret" aria-hidden="true" style="height:1em; vertical-align:-2px;"></span></div>
-            </div>
-          </div>
-        </section>
+          </section>
+        </main>
       </div>
 
-      <!-- ======================================================
-           Строка состояния
-           ====================================================== -->
-      <footer class="statusbar" aria-label="Строка состояния">
-        <div class="status-left">
-          <span class="status-item branch" title="Текущая ветка">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block; vertical-align:-2px;">
-              <circle cx="7" cy="6" r="2"/><circle cx="17" cy="6" r="2"/><circle cx="7" cy="18" r="2"/>
-              <path d="M7 8v8"/><path d="M17 8c0 4-2 6-6 8"/>
-            </svg>
-            main
-          </span>
-          <span class="status-item" title="Нет проблем">
-            <span style="color:#8BD5A0;">✓</span> 0
-            <span style="color:#6F7A8D; margin-left:4px;">⚠</span> 0
-          </span>
-          <span class="status-sep"></span>
-          <span class="status-item">coreide</span>
+      <!-- Bottom panel -->
+      <section class="bottom glass" aria-label="Нижняя панель">
+        <div class="bottom-head">
+          <div class="btab">Terminal</div>
+          <div class="btab">Problems</div>
+          <div class="btab active">Output</div>
+          <span class="spacer"></span>
+          <span class="small-btn">Hide</span>
         </div>
+        <div class="bottom-body">
+          <div><strong style="color:#dbe3f0;">Activity log</strong></div>
+          <div>Theme: dark | Font: 14 | Auto language: on</div>
+          <div class="log">[12:40:15] Settings loaded
+[12:40:15] Opened: D:\Users\wcnu8\Desktop\CoreIDE\README.md
+[12:41:02] Opened: D:\Users\wcnu8\Desktop\CoreIDE\src\main.rs
+[12:41:10] Find bar opened</div>
+          <div class="ok">Problems (пример): No problems detected.</div>
+        </div>
+      </section>
+
+      <!-- Status bar -->
+      <footer class="statusbar glass sheen">
+        <div class="status-left">Opened: D:\Users\wcnu8\Desktop\CoreIDE\src\main.rs</div>
         <div class="status-right">
-          <span class="status-item">Ln 20, Col 1</span>
-          <span class="status-item">Пробелы: 4</span>
-          <span class="status-item">UTF-8</span>
-          <span class="status-item">LF</span>
-          <span class="status-item">Rust</span>
-          <span class="status-item" title="Rust Analyzer готов">
-            <span class="status-dot" aria-hidden="true"></span>
-            rust-analyzer
-          </span>
-          <span class="status-item" title="Уведомления">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/>
-              <path d="M13.7 19a2 2 0 0 1-3.4 0"/>
-            </svg>
-          </span>
+          <span>* main.rs</span>
+          <span class="sep-dot">|</span>
+          <span>Rust</span>
+          <span class="sep-dot">|</span>
+          <span class="ok">Unsaved</span>
+          <span class="sep-dot">|</span>
+          <span class="accent">Ln 18, Col 18</span>
+          <span class="sep-dot">|</span>
+          <span>Lines: 1540</span>
+          <span class="sep-dot">|</span>
+          <span>Spaces: 4</span>
+          <span class="sep-dot">|</span>
+          <span>UTF-8</span>
+          <span class="sep-dot">|</span>
+          <span>CoreIDE 0.1.0</span>
         </div>
       </footer>
     </div>
+
+    <p class="note"><strong>Примечание.</strong> Это статический макет для документации. В реальном приложении layout строится через eframe/egui, а тема/стеклянные эффекты вычисляются в <code>src/theme.rs</code> (MaterialTheme + glass-панели/блики/тени). Макет намеренно показывает только реализованные элементы.</p>
   </div>
 </body>
 </html>

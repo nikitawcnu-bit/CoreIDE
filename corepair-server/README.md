@@ -1,101 +1,165 @@
-# CorePair Server
+﻿# CorePair Server
 
-`corepair-server` is the MVP backend for CorePair (device/agent pairing for CoreIDE).
-It provides:
+`corepair-server` — MVP-бэкенд CorePair (pairing устройств/агентов для CoreIDE) на Rust (`axum` + `tokio`).
 
-- Auth (Supabase GoTrue proxy) with local in-memory fallback
-- Device-code pairing flow (create / confirm / poll)
-- Agent registry (list / get / heartbeat / revoke)
-- MCP-style JSON-RPC endpoint for tool discovery and calls
-- Mobile web page (`/mobile`) for quick manual testing
-- WebSocket endpoint for lightweight realtime experiments
+Что умеет сейчас:
+- HTTP API для health/info/auth/pairing/agents.
+- Auth в двух режимах: local in-memory (по умолчанию) или Supabase GoTrue proxy (если заданы env).
+- Pairing по device code (`create` / `confirm` / `poll`) и in-memory реестр агентов.
+- MCP JSON-RPC endpoint (`POST /mcp`) для базовых инструментов CorePair.
+- Мобильная веб-панель (`/`, `/mobile`) для ручной проверки.
+- WebSocket stub (`/ws`) для простых realtime-проверок.
 
-Current storage is in-memory (no database yet). This is intentional for MVP iteration.
+Хранилище сейчас in-memory: пользователи, сессии, pairing codes и агенты теряются при перезапуске.
 
-## Run
+## Запуск
 
-Requirements: Rust toolchain (stable).
+Требования: установленный Rust toolchain (stable).
 
 ```bash
 cd corepair-server
 cargo run
 ```
 
-Default listen address: `0.0.0.0:8787`.
+По умолчанию сервер слушает `0.0.0.0:8787` (порт меняется через `COREPAIR_PORT`).
 
-Quick check:
+Быстрая проверка:
 
 ```bash
 curl http://127.0.0.1:8787/health
 curl http://127.0.0.1:8787/info
 ```
 
-Mobile test page:
+Мобильная веб-панель:
+- локально: `http://127.0.0.1:8787/mobile`
+- с телефона в той же LAN: `http://<PC_IP>:8787/mobile`
 
-- Local: `http://127.0.0.1:8787/mobile`
-- From phone on same LAN: `http://<PC_IP>:8787/mobile`
+## Конфигурация (env)
 
-## Configuration
+Используются только имена переменных (значения/секреты не храните в репозитории):
 
-Environment variables:
+- `COREPAIR_PORT` — порт HTTP (по умолчанию `8787`).
+- `RUST_LOG` — фильтр логов tracing (по умолчанию `info,tower_http=info,axum::rejection=trace,corepair_server=debug`).
+- `COREPAIR_CORS_ORIGINS` — опциональный CSV allowlist origins для CORS.
+  - если не задано или содержит `*` — permissive CORS;
+  - если задан список, используются только валидные origins; при пустом/невалидном списке сервер уходит в permissive fallback с warning.
+- `SUPABASE_URL` — URL проекта Supabase (включает Supabase auth mode при наличии пары).
+- `SUPABASE_ANON_KEY` — anon/publishable key Supabase.
 
-- `COREPAIR_PORT` - HTTP port (default: `8787`)
-- `RUST_LOG` - tracing filter (default: `info,tower_http=info,axum::rejection=trace,corepair_server=debug`)
-- `COREPAIR_CORS_ORIGINS` - optional comma-separated allowed origins (default: permissive `*`)
-- `SUPABASE_URL` - Supabase project URL (enables Supabase auth mode)
-- `SUPABASE_ANON_KEY` - Supabase anon/publishable key
+Режим auth:
+- `supabase` — если заданы и `SUPABASE_URL`, и `SUPABASE_ANON_KEY`;
+- `local` — если чего-то из пары нет (in-memory stub).
 
-If both `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set, auth endpoints proxy to Supabase.
-Otherwise the server uses local in-memory auth (stub).
+Пример запуска с env (PowerShell):
 
-## HTTP API
+```powershell
+$env:COREPAIR_PORT="8787"
+$env:RUST_LOG="info"
+$env:SUPABASE_URL="https://<project>.supabase.co"
+$env:SUPABASE_ANON_KEY="<anon-or-publishable-key>"
+cargo run
+```
+
+## HTTP API (фактические маршруты)
 
 ### System
-- `GET /health` - health/status + uptime + auth mode
-- `GET /version` - service name/version
-- `GET /info` - server info, endpoints, MCP metadata, runtime stats
-- `GET /mobile` (and `/`) - mobile web test page
-- `GET /ws` - WebSocket endpoint (hello/ack/ping JSON messages)
+- `GET /health` — статус, версия, время, uptime, `auth_mode`.
+- `GET /version` — имя/версия.
+- `GET /info` (также `/api/v1/info`, `/api/info`) — runtime info, endpoints, MCP metadata, stats.
+- `GET /` и `GET /mobile` — мобильная веб-панель.
+- `GET /ws` — WebSocket endpoint (stub).
 
 ### Auth
-- `GET /api/v1/auth/config` - auth mode/config (no secrets)
-- `POST /api/v1/auth/register` - register (Supabase or local fallback)
-- `POST /api/v1/auth/login` - login (Supabase or local fallback)
-- `GET /api/v1/auth/me` - current user (Bearer token)
-- `POST /api/v1/auth/logout` - logout (Supabase revoke / local session revoke)
-- `POST /api/v1/auth/refresh` - refresh token (Supabase mode only)
+- `GET /api/v1/auth/config` — режим auth (`mode`, `supabase_configured`, `supabase_url` при наличии).
+- `POST /api/v1/auth/register` — регистрация.
+- `POST /api/v1/auth/login` — логин.
+- `GET /api/v1/auth/me` — текущий пользователь (требует `Authorization: Bearer <token>`).
+- `POST /api/v1/auth/logout` — logout.
+  - Supabase mode: Bearer обязателен.
+  - Local mode: Bearer опционален; если передан валидный локальный токен сессии — он отзывается.
+- `POST /api/v1/auth/refresh` — refresh (только Supabase mode).
 
 ### Pairing / Agents
-- `POST /api/v1/pair/device-code` - create device code for a client
-- `POST /api/v1/pair/confirm` - confirm user code and pair an agent
-- `POST /api/v1/pair/poll` - poll pairing status by `device_code`
-- `GET /api/v1/agents` - list paired agents
-- `GET /api/v1/agents/:id` - get one agent
-- `DELETE /api/v1/agents/:id` - revoke/delete agent
-- `POST /api/v1/agents/heartbeat` - agent heartbeat (Bearer agent token)
+- `POST /api/v1/pair/device-code` — создать device code (без auth).
+- `POST /api/v1/pair/confirm` — подтвердить user code и создать/вернуть агента (**требует owner Bearer token пользователя**).
+- `POST /api/v1/pair/poll` — опрос статуса по `device_code` (без auth).
+- `GET /api/v1/agents` — список агентов (**требует owner Bearer token пользователя**).
+- `GET /api/v1/agents/:id` — получить агента (**требует owner Bearer token пользователя**).
+- `DELETE /api/v1/agents/:id` — отозвать/удалить агента (**требует owner Bearer token пользователя**).
+- `POST /api/v1/agents/heartbeat` — heartbeat агента (**требует `Authorization: Bearer <agent_access_token>`**).
+
+## Форматы и валидация (кратко)
+
+### Auth
+- `POST /api/v1/auth/register` тело: `{ "email": string, "password": string, "display_name"?: string }`
+- `POST /api/v1/auth/login` тело: `{ "email": string, "password": string }`
+- `POST /api/v1/auth/refresh` тело: `{ "refresh_token": string }`
+- Валидация:
+  - `email`: trim, непустой, содержит `@`, домен с `.`, длина до 254, без пробелов/control chars.
+  - `password`: 6..=256 символов.
+  - `display_name`: trim; если пусто — берётся часть email до `@` (fallback `CorePair User`), обрезается до 64 символов.
+
+Ответ auth (`AuthResponse`): `token`, `refresh_token?`, `expires_in?`, `user { id, email, display_name }`, `mode`.
+- В local mode `refresh_token/expires_in` обычно отсутствуют.
+- В supabase mode при включённом email confirmation signup может вернуть пустой `token` (сессия ещё не выдана).
+
+### Pairing
+- `POST /api/v1/pair/device-code` тело:
+  - `device_name` (обяз., trim, max 80)
+  - `platform` (обяз., trim+lowercase, max 40, `[a-z0-9_.-]`)
+  - `client_version` (опц., trim, max 64)
+  - `capabilities` (опц. массив строк, max 32 элемента, каждый до 64 символов)
+- Ответ: `device_code` (`dc_*`), `user_code` (`XXXX-XXXX`), `verification_uri` (placeholder), `expires_in_seconds` (600), `interval_seconds` (5).
+- `POST /api/v1/pair/confirm` тело: `{ "user_code": string, "device_name"?: string, "platform"?: string }`
+  - `user_code`: trim+uppercase, max 32, допустимы `[A-Z0-9_-]`.
+  - при подтверждении можно переопределить `device_name/platform` (валидируются теми же правилами).
+- `POST /api/v1/pair/poll` тело: `{ "device_code": string }`
+  - `device_code`: trim, max 128, допустимы `[A-Za-z0-9_-]`.
+  - ответ: `status: "pending" | "confirmed"` (+ `retry_in_seconds` или `agent` + `access_token`).
+
+### Agents
+- `AgentDevice`: `id`, `name`, `platform`, `paired_at`, `last_seen_at`, `status`, `last_heartbeat_at?`, `client_version?`, `capabilities?`.
+- `POST /api/v1/agents/heartbeat` тело (все поля опциональны): `{ "status"?: string, "client_version"?: string, "capabilities"?: string[] }`
+  - статус нормализуется (`online/offline/paired/busy/idle`, неизвестное -> `online`).
+  - `client_version`/`capabilities` очищаются и обрезаются по тем же лимитам.
+
+### Ошибки
+Ошибки API возвращаются как JSON:
+
+```json
+{ "error": "code", "message": "Human readable message" }
+```
+
+Частые коды: `invalid_credentials`, `invalid_token`, `missing_authorization`, `invalid_authorization`, `invalid_agent_token`, `user_already_exists`, `device_code_not_found`, `device_code_expired`, `agent_not_found`, `invalid_json`, `unsupported_media_type`, `refresh_not_supported`, `supabase_*`.
 
 ## MCP (JSON-RPC over HTTP)
 
-`POST /mcp` accepts JSON-RPC requests.
+`POST /mcp` принимает JSON-RPC payload.
 
-Supported methods:
+Поддерживаемые методы:
 - `initialize`
 - `ping`
 - `tools/list`
 - `tools/call`
-- `notifications/initialized` (tolerated)
+- `notifications/initialized`
 
-Supported tools (`tools/call`):
+Инструменты (`tools/list` / `tools/call`):
 - `ping`
 - `get_server_info`
 - `server_status`
-- `list_agents`
-- `get_agent`
+- `list_agents` (требует owner Bearer token пользователя)
+- `get_agent` (требует owner Bearer token пользователя)
 - `create_pair_code`
 - `get_pair_status`
-- `revoke_agent`
+- `revoke_agent` (требует owner Bearer token пользователя)
 
-Example: list tools
+Особенности поведения MCP:
+- Если передан `Authorization: Bearer ...`, токен должен быть валидным (пользователь или агент). Иначе ошибка.
+- Owner-only tools (`list_agents`, `get_agent`, `revoke_agent`) требуют именно пользовательский токен.
+- Ошибки выполнения инструментов обычно возвращаются как tool-result с `isError: true` и `structuredContent.error/message`.
+- JSON-RPC ошибки (`-32600/-32601/-32602/-32001`) используются для невалидного запроса/метода/параметров/невалидного bearer.
+
+Примеры:
 
 ```bash
 curl -X POST http://127.0.0.1:8787/mcp \
@@ -103,42 +167,41 @@ curl -X POST http://127.0.0.1:8787/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
-Example: create pair code
-
 ```bash
 curl -X POST http://127.0.0.1:8787/mcp \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"create_pair_code","arguments":{"device_name":"My Phone","platform":"android"}}}'
 ```
 
-Example: poll pair status
+## WebSocket (`/ws`)
 
-```bash
-curl -X POST http://127.0.0.1:8787/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_pair_status","arguments":{"device_code":"dc_xxx"}}}'
-```
+Текущий WS — лёгкий stub для проверки соединения:
+- при подключении отправляет `hello`;
+- принимает текст/JSON;
+- JSON `{ "type": "ping" }` -> `pong`;
+- JSON `{ "type": "hello" }` -> `hello_ack`;
+- JSON `{ "type": "close" }` -> `bye`;
+- неизвестный JSON type -> ошибка;
+- plain text -> `ack`;
+- binary -> ошибка `unsupported_binary`.
 
-## Mobile pairing flow (MVP)
+Ограничения WS: idle timeout 120s, max 256 сообщений на соединение, лимит размера текстового сообщения 16KB.
 
-1. Client calls `POST /api/v1/pair/device-code` with `device_name` and `platform`.
-2. Server returns `device_code`, `user_code`, and polling interval.
-3. User confirms code via `POST /api/v1/pair/confirm` (or via UI flow later).
-4. Client polls `POST /api/v1/pair/poll` with `device_code` until status is `confirmed`.
-5. Client receives `access_token` (agent token) and uses it for heartbeat.
+## Ограничения (важно)
 
-## Notes / Limitations
+- In-memory storage (без БД, без персистентности).
+- Local auth — MVP stub: пароли хранятся в памяти в plaintext, нет восстановления/хеширования/lockout.
+- Нет RBAC/мультитенантности и нет привязки агентов к конкретному пользователю-владельцу в модели данных (owner-check сейчас проверяет валидность user token, а не ownership записи агента).
+- Подтверждение pairing доступно любому валидному user token (не только "владельцу устройства" в product-смысле).
+- Нет rate limiting / audit log / полноценной security-политики.
+- CORS по умолчанию permissive (`*`), если не настроен allowlist.
+- `verification_uri` в pairing — placeholder.
+- WS не является production event-bus и не имеет auth/подписок.
 
-- In-memory storage only (restart clears users/sessions/agents/pair codes)
-- Local auth is a stub (no password hashing, no real account recovery)
-- No RBAC / multi-tenant separation yet
-- No persistent audit log yet
-- WebSocket is a minimal echo/ack transport, not a full agent protocol
+## Следующие шаги
 
-## Next steps
-
-1. Add persistent storage (SQLite/Postgres)
-2. Move local auth to secure password hashing + real session lifecycle
-3. Add user-bound agent ownership and authorization checks
-4. Expand MCP tool surface for real CoreIDE actions
-5. Add rate limiting, audit events, and production CORS/TLS deployment profile
+1. Персистентное хранилище (SQLite/Postgres) + миграции.
+2. Нормальный auth lifecycle (hashing паролей, expiry/rotation/revocation, rate limits).
+3. Owner-bound модель данных (agents/pairing привязаны к user/tenant) + строгая authZ.
+4. Auth для MCP/WS и ограничение чувствительных операций.
+5. Audit log, наблюдаемость, production CORS/TLS профиль.

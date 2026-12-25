@@ -385,13 +385,14 @@ impl AppState {
         state.agents.get(&agent_id).map(|r| r.device.clone())
     }
 
-    #[allow(dead_code)]
     pub async fn get_agent_by_token(&self, token: &str) -> Option<AgentDevice> {
         let mut state = self.inner.write().await;
         refresh_agent_online_flags(&mut state);
         let id = state.agent_tokens.get(token).copied()?;
         state.agents.get(&id).map(|r| r.device.clone())
     }
+
+
 
     pub async fn heartbeat_agent(
         &self,

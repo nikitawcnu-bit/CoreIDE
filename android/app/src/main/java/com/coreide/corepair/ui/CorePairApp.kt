@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
@@ -64,17 +67,24 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
     val currentRoute = backStack?.destination?.route ?: "connect"
 
     CorePairTheme {
+        val danger = cpDangerColor
         LiquidGlassBackground {
             Scaffold(
                 containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
                     Surface(color = Color.Transparent) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
                             Text(
                                 text = "CorePair",
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = CpText
+                                color = cpTextPrimary
                             )
                             Spacer(Modifier.height(2.dp))
                             Row(
@@ -85,7 +95,7 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
                                 Text(
                                     text = "Android companion",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = CpTextMuted
+                                    color = cpTextSecondary
                                 )
                                 StatusPill(state = state)
                             }
@@ -94,7 +104,7 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
                 },
                 bottomBar = {
                     NavigationBar(
-                        containerColor = Color(0xCC0C1A2C),
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (CpGlassOnDark.current) 0.82f else 0.92f),
                         tonalElevation = 0.dp
                     ) {
                         DESTINATIONS.forEach { dest ->
@@ -113,11 +123,11 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
                                 icon = { Icon(dest.icon, contentDescription = dest.label) },
                                 label = { Text(dest.label, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CpAccent,
-                                    selectedTextColor = CpAccent,
-                                    indicatorColor = Color(0x334CC9FF),
-                                    unselectedIconColor = CpTextMuted,
-                                    unselectedTextColor = CpTextMuted
+                                    selectedIconColor = cpAccent,
+                                    selectedTextColor = cpAccent,
+                                    indicatorColor = cpAccent.copy(alpha = 0.18f),
+                                    unselectedIconColor = cpTextSecondary,
+                                    unselectedTextColor = cpTextSecondary
                                 )
                             )
                         }
@@ -132,7 +142,7 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
                 ) {
                     if (state.lastError.isNotBlank()) {
                         Surface(
-                            color = Color(0x33FCA5A5),
+                            color = danger.copy(alpha = 0.14f),
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
                         ) {
@@ -143,21 +153,21 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
                                 Icon(
                                     Icons.Default.WarningAmber,
                                     contentDescription = null,
-                                    tint = Color(0xFFFFD6D6),
+                                    tint = danger,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.size(8.dp))
                                 Text(
                                     text = state.lastError,
-                                    color = Color(0xFFFFD6D6),
+                                    color = danger,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(onClick = vm::clearError, modifier = Modifier.size(32.dp)) {
+                                IconButton(onClick = vm::clearError, modifier = Modifier.cpTouchTarget) {
                                     Icon(
                                         Icons.Default.Close,
                                         contentDescription = "Dismiss error",
-                                        tint = Color(0xFFFFD6D6),
+                                        tint = danger,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -185,12 +195,12 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
 @Composable
 private fun StatusPill(state: AppUiState) {
     val (label, color) = when {
-        state.busy -> "Busy" to CpWarn
-        state.lastError.isNotBlank() -> "Error" to CpDanger
-        state.pairStatus == "pending" && state.pairCode.isNotBlank() -> "Pairing" to CpAccent2
-        state.token.isNotBlank() -> "Signed in" to CpSuccess
-        state.config != null || state.health != null -> "Connected" to CpAccent
-        else -> "Idle" to CpTextMuted
+        state.busy -> "Busy" to cpWarnColor
+        state.lastError.isNotBlank() -> "Error" to cpDangerColor
+        state.pairStatus == "pending" && state.pairCode.isNotBlank() -> "Pairing" to cpAccentSecondary
+        state.token.isNotBlank() -> "Signed in" to cpSuccessColor
+        state.config != null || state.health != null -> "Connected" to cpAccent
+        else -> "Idle" to cpTextSecondary
     }
     Surface(
         color = color.copy(alpha = 0.16f),

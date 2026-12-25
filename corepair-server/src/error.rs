@@ -1,9 +1,16 @@
 ﻿use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use tracing::warn;
 
 use crate::models::ErrorResponse;
 
+/// Unified API error type.
+///
+/// Invariants:
+/// - `code` is a stable machine-readable identifier.
+/// - `message` is safe to show to clients and must not contain secrets or internal details.
+/// - Internal/unexpected errors are logged server-side and mapped to a generic public message.
 #[derive(Debug, Clone)]
 pub struct ApiError {
     pub status: StatusCode,
@@ -55,11 +62,22 @@ impl ApiError {
         Self::new(StatusCode::TOO_MANY_REQUESTS, code, message)
     }
 
+    #[allow(dead_code)]
     pub fn internal(message: impl Into<String>) -> Self {
+        let message = message.into();
+        // Defensive: never expose internal details to clients.
+        // The concrete message is logged server-side by the caller when available.
+        if message.is_empty() {
+            return Self::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                "Internal server error",
+            );
+        }
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_error",
-            message,
+            "Internal server error",
         )
     }
 
@@ -73,6 +91,9 @@ impl ApiError {
         Self::new(StatusCode::SERVICE_UNAVAILABLE, code, message)
     }
 
+    /// Map a known internal error code to a safe API error.
+    ///
+    /// Unknown codes are treated as internal errors (logged, not leaked to clients).
     pub fn from_code(code: &str) -> Self {
         match code {
             "invalid_credentials" => Self::unauthorized(code, "Invalid email or password"),
@@ -93,7 +114,14 @@ impl ApiError {
                 code,
                 "Refresh is only available when Supabase auth is configured",
             ),
-            _ => Self::internal(format!("Unhandled error code: {code}")),
+            _ => {
+                warn!("api.error.unhandled_code code={}", code);
+                Self::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_error",
+                    "Internal server error",
+                )
+            }
         }
     }
 }

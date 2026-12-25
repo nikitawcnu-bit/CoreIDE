@@ -20,7 +20,7 @@ pub async fn register(
     validate_email(&payload.email)?;
     validate_password(&payload.password)?;
     let email = payload.email.trim().to_lowercase();
-    let display_name = normalize_display_name(payload.display_name, &email);
+    let display_name = normalize_display_name(payload.display_name, &email)?;
 
     if let Some(sb) = &state.supabase {
         let session = sb
@@ -153,9 +153,27 @@ pub async fn refresh(
             "refresh_token is required",
         ));
     }
+    if refresh_token.chars().count() > 4096 {
+        return Err(ApiError::bad_request(
+            "invalid_refresh_token",
+            "refresh_token is invalid",
+        ));
+    }
+    if refresh_token
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(ApiError::bad_request(
+            "invalid_refresh_token",
+            "refresh_token is invalid",
+        ));
+    }
 
     if let Some(sb) = &state.supabase {
-        let session = sb.refresh(refresh_token).await.map_err(map_supabase_err)?;
+        let session = sb
+            .refresh(refresh_token)
+            .await
+            .map_err(map_supabase_err)?;
         info!("auth.refresh success mode=supabase");
         return Ok(Json(session_to_auth_response(session, "supabase", None)?));
     }
@@ -224,19 +242,38 @@ fn validate_password(password: &str) -> Result<(), ApiError> {
             "Password is too long",
         ));
     }
+    if password.chars().any(|c| c.is_control()) {
+        return Err(ApiError::bad_request(
+            "weak_password",
+            "Password contains invalid characters",
+        ));
+    }
     Ok(())
 }
 
-fn normalize_display_name(display_name: Option<String>, email: &str) -> String {
+fn normalize_display_name(display_name: Option<String>, email: &str) -> Result<String, ApiError> {
     let name = display_name
         .map(|v| v.trim().to_string())
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| default_display_name(email));
-    let mut out = name;
-    if out.chars().count() > 64 {
-        out = out.chars().take(64).collect();
-    }
-    out
+        .filter(|v| !v.is_empty());
+    let name = match name {
+        Some(v) => {
+            if v.chars().count() > 64 {
+                return Err(ApiError::bad_request(
+                    "invalid_display_name",
+                    "display_name is too long (max 64 chars)",
+                ));
+            }
+            if v.chars().any(|c| c.is_control()) {
+                return Err(ApiError::bad_request(
+                    "invalid_display_name",
+                    "display_name contains invalid characters",
+                ));
+            }
+            v
+        }
+        None => default_display_name(email),
+    };
+    Ok(name)
 }
 
 fn default_display_name(email: &str) -> String {
@@ -322,9 +359,66 @@ fn session_to_auth_response(
 }
 
 fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) -> ApiError {
-    let code = err.code();
-    let message = err.message();
     let status_code =
         axum::http::StatusCode::from_u16(status).unwrap_or(axum::http::StatusCode::BAD_GATEWAY);
-    ApiError::new(status_code, code, message)
+    let upstream_code = err.code();
+
+    // Never leak upstream details for auth failures.
+    match status_code {
+        axum::http::StatusCode::UNAUTHORIZED => {
+            ApiError::unauthorized("invalid_credentials", "Invalid email or password")
+        }
+        axum::http::StatusCode::FORBIDDEN => {
+            ApiError::forbidden("forbidden", "Access denied")
+        }
+        axum::http::StatusCode::TOO_MANY_REQUESTS => {
+            ApiError::too_many_requests("rate_limited", "Too many requests. Please try again later.")
+        }
+        axum::http::StatusCode::BAD_REQUEST | axum::http::StatusCode::UNPROCESSABLE_ENTITY => {
+            let code = sanitize_supabase_code(&upstream_code, "invalid_request");
+            let message = match code.as_str() {
+                "invalid_credentials" => "Invalid email or password".to_string(),
+                "user_already_exists" => "User with this email already exists".to_string(),
+                "weak_password" => "Password is too weak".to_string(),
+                "invalid_grant" => "Invalid email or password".to_string(),
+                "email_not_confirmed" => "Email is not confirmed".to_string(),
+                "over_email_send_rate_limit" => "Too many requests. Please try again later.".to_string(),
+                _ => "Invalid request".to_string(),
+            };
+            let public_code = match code.as_str() {
+                "invalid_grant" => "invalid_credentials".to_string(),
+                other => other.to_string(),
+            };
+            ApiError::new(status_code, public_code, message)
+        }
+        axum::http::StatusCode::CONFLICT => {
+            ApiError::conflict("user_already_exists", "User with this email already exists")
+        }
+        axum::http::StatusCode::NOT_FOUND => ApiError::not_found("not_found", "Resource not found"),
+        _ => ApiError::new(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "upstream_auth_error",
+            "Authentication service is temporarily unavailable",
+        ),
+    }
+}
+
+fn sanitize_supabase_code(raw: &str, fallback: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > 64 {
+        return fallback.to_string();
+    }
+    let mut out = String::with_capacity(trimmed.len());
+    for c in trimmed.chars() {
+        if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.') {
+            out.push(c.to_ascii_lowercase());
+        } else {
+            return fallback.to_string();
+        }
+    }
+    if out.is_empty() {
+        fallback.to_string()
+    } else {
+        out
+    }
 }

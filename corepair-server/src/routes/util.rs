@@ -5,6 +5,8 @@ use serde::de::DeserializeOwned;
 
 use crate::error::ApiError;
 
+const MAX_BEARER_TOKEN_LEN: usize = 4096;
+
 /// JSON extractor that maps parse/validation rejections into ApiError responses.
 pub struct AppJson<T>(pub T);
 
@@ -74,10 +76,16 @@ pub fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
         ));
     }
     let token = token.trim();
-    if token.is_empty() {
+    if token.is_empty() || token.chars().count() > MAX_BEARER_TOKEN_LEN {
         return Err(ApiError::unauthorized(
             "invalid_authorization",
-            "Authorization header must use Bearer scheme",
+            "Authorization header must be a valid Bearer token",
+        ));
+    }
+    if token.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(ApiError::unauthorized(
+            "invalid_authorization",
+            "Authorization header must be a valid Bearer token",
         ));
     }
     Ok(token.to_string())
@@ -95,11 +103,13 @@ pub fn optional_bearer_token(headers: &HeaderMap) -> Option<String> {
         return None;
     }
     let token = token.trim();
-    if token.is_empty() {
-        None
-    } else {
-        Some(token.to_string())
+    if token.is_empty() || token.chars().count() > MAX_BEARER_TOKEN_LEN {
+        return None;
     }
+    if token.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return None;
+    }
+    Some(token.to_string())
 }
 
 pub fn clean_opt_string(value: Option<String>, max_chars: usize) -> Option<String> {

@@ -274,9 +274,9 @@ impl MaterialTheme {
         };
         let glass = with_alpha(glass_tint, if dark { 188 } else { 214 });
         let glass_border = if dark {
-            with_alpha(mix(outline_variant, primary, 0.18), 118)
+            with_alpha(mix(outline_variant, primary, 0.18), 132)
         } else {
-            with_alpha(mix(outline_variant, primary, 0.10), 132)
+            with_alpha(mix(outline_variant, primary, 0.12), 155)
         };
         let glass_highlight = if dark {
             Color32::from_rgba_unmultiplied(255, 255, 255, 20)
@@ -403,14 +403,16 @@ impl MaterialTheme {
         } else {
             mix(primary, on_surface, 0.10)
         };
-        let state_hover = with_alpha(state_base, if dark { 16 } else { 14 });
-        let state_pressed = with_alpha(state_base, if dark { 30 } else { 24 });
-        let state_focus = with_alpha(primary, if dark { 44 } else { 34 });
-        let state_dragged = with_alpha(state_base, if dark { 26 } else { 22 });
-        let state_selected = with_alpha(primary, if dark { 36 } else { 26 });
+        let state_hover = with_alpha(state_base, if dark { 18 } else { 16 });
+        let state_pressed = with_alpha(state_base, if dark { 32 } else { 28 });
+        let state_focus = with_alpha(primary, if dark { 52 } else { 42 });
+        let state_dragged = with_alpha(state_base, if dark { 28 } else { 24 });
+        let state_selected = with_alpha(primary, if dark { 40 } else { 30 });
 
-        let disabled_container = with_alpha(on_surface, if dark { 22 } else { 18 });
-        let disabled_content = with_alpha(on_surface, if dark { 145 } else { 140 });
+        // Disabled: muted but still legible (WCAG exempts inactive controls,
+        // but we keep them discernible on glass/surface layers).
+        let disabled_container = with_alpha(on_surface, if dark { 24 } else { 20 });
+        let disabled_content = with_alpha(on_surface, if dark { 168 } else { 158 });
 
         Self {
             dark,
@@ -534,6 +536,45 @@ impl MaterialTheme {
         )
     }
 
+    /// Primary text color for a glass layer (composited over a typical backdrop),
+    /// chosen by contrast ratio so it stays readable in both themes.
+    pub fn on_glass(&self, kind: GlassKind) -> Color32 {
+        let bg = self.effective_glass_bg(kind);
+        let preferred = self.on_surface;
+        if contrast_ratio(preferred, bg) >= 4.5 {
+            preferred
+        } else {
+            self.on_color(bg)
+        }
+    }
+
+    /// Secondary/muted text color for a glass layer, kept readable (>= ~3.8:1 when possible).
+    pub fn on_glass_variant(&self, kind: GlassKind) -> Color32 {
+        let bg = self.effective_glass_bg(kind);
+        let preferred = self.on_surface_variant;
+        if contrast_ratio(preferred, bg) >= 3.8 {
+            return preferred;
+        }
+        // Fall back to a mix toward on_surface that preserves hierarchy but improves contrast.
+        let stronger = mix(self.on_surface_variant, self.on_surface, 0.45);
+        if contrast_ratio(stronger, bg) >= 3.8 {
+            stronger
+        } else {
+            self.on_color(bg)
+        }
+    }
+
+    /// Approximate effective opaque background for a glass layer.
+    /// Useful for contrast checks (glass is translucent in tokens, opaque in effect varies).
+    pub fn effective_glass_bg(&self, kind: GlassKind) -> Color32 {
+        let behind = match kind {
+            GlassKind::Sidebar | GlassKind::Panel => self.surface_container,
+            GlassKind::Popover => self.surface_container_high,
+            GlassKind::Modal => self.surface_container_low,
+        };
+        composite_over(self.glass_fill(kind), behind)
+    }
+
     /// Glass style preset for panels/popovers.
     pub fn glass_style(&self, kind: GlassKind) -> GlassStyle {
         match kind {
@@ -592,6 +633,15 @@ impl MaterialTheme {
         }
     }
 
+    /// Base semantic status color (for icons/text on neutral surfaces).
+    pub fn status_color(&self, kind: StatusKind) -> Color32 {
+        match kind {
+            StatusKind::Ok => self.ok,
+            StatusKind::Warn => self.warn,
+            StatusKind::Error => self.error,
+        }
+    }
+
     /// Container fill for semantic statuses.
     pub fn status_container(&self, kind: StatusKind) -> Color32 {
         match kind {
@@ -601,14 +651,35 @@ impl MaterialTheme {
         }
     }
 
+    /// Readable text/icon color on top of a semantic status container.
+    pub fn on_status_container(&self, kind: StatusKind) -> Color32 {
+        let bg = self.status_container(kind);
+        let preferred = match kind {
+            StatusKind::Ok => mix(self.ok, self.on_surface, if self.dark { 0.35 } else { 0.55 }),
+            StatusKind::Warn => mix(self.warn, self.on_surface, if self.dark { 0.35 } else { 0.60 }),
+            StatusKind::Error => mix(self.error, self.on_surface, if self.dark { 0.35 } else { 0.55 }),
+        };
+        if contrast_ratio(preferred, bg) >= 4.5 {
+            preferred
+        } else {
+            self.on_color(bg)
+        }
+    }
+
     /// Focus ring/stroke color with enough visibility on layered surfaces.
+    /// Tuned for >=3:1 non-text contrast against typical glass/surface backgrounds.
     pub fn focus_ring(&self) -> Color32 {
-        with_alpha(self.primary, if self.dark { 190 } else { 170 })
+        with_alpha(self.primary, if self.dark { 220 } else { 200 })
     }
 
     /// Slightly subtler focus ring for dense controls.
     pub fn focus_ring_subtle(&self) -> Color32 {
-        with_alpha(self.primary, if self.dark { 140 } else { 120 })
+        with_alpha(self.primary, if self.dark { 160 } else { 145 })
+    }
+
+    /// Strong focus ring for high-emphasis or keyboard-only contexts.
+    pub fn focus_ring_strong(&self) -> Color32 {
+        with_alpha(mix(self.primary, self.on_surface, if self.dark { 0.10 } else { 0.05 }), 245)
     }
 
     /// Convenience: hover overlay applied over a base fill.
@@ -624,6 +695,22 @@ impl MaterialTheme {
     /// Convenience: selected overlay applied over a base fill.
     pub fn selected(&self, base: Color32) -> Color32 {
         apply_state(base, self.state_selected)
+    }
+
+    /// Disabled text color that stays discernible on the given background.
+    /// (Disabled controls are exempt from WCAG contrast minimums, but should remain legible.)
+    pub fn disabled_text_on(&self, bg: Color32) -> Color32 {
+        let candidate = composite_over(self.disabled_content, bg);
+        // Ensure at least a modest contrast so it doesn't disappear on glass.
+        if contrast_ratio(candidate, bg) >= 2.8 {
+            return self.disabled_content;
+        }
+        with_alpha(self.on_surface, if self.dark { 185 } else { 175 })
+    }
+
+    /// Disabled fill for controls placed on a surface.
+    pub fn disabled_fill(&self, base: Color32) -> Color32 {
+        apply_state(base, self.disabled_container)
     }
 
     /// Multi-layer glass fill for a specific role.
@@ -683,21 +770,21 @@ impl MaterialTheme {
         match kind {
             ShadowKind::Panel => ShadowSpec {
                 color: self.shadow_soft,
-                blur: 18.0,
-                spread: 0.0,
-                offset_y: 8.0,
+                blur: 18,
+                spread: 0,
+                offset_y: 8,
             },
             ShadowKind::Popover => ShadowSpec {
                 color: self.shadow_strong,
-                blur: 28.0,
-                spread: 0.0,
-                offset_y: 14.0,
+                blur: 28,
+                spread: 0,
+                offset_y: 14,
             },
             ShadowKind::Modal => ShadowSpec {
                 color: with_alpha(self.shadow_strong, if self.dark { 150 } else { 56 }),
-                blur: 36.0,
-                spread: 0.0,
-                offset_y: 18.0,
+                blur: 36,
+                spread: 0,
+                offset_y: 18,
             },
         }
     }
@@ -819,9 +906,9 @@ pub struct AccentGradient {
 #[allow(dead_code)]
 pub struct ShadowSpec {
     pub color: Color32,
-    pub blur: f32,
-    pub spread: f32,
-    pub offset_y: f32,
+    pub blur: u8,
+    pub spread: u8,
+    pub offset_y: i8,
 }
 
 /// UI design tokens (spacing, radius, typography, elevation, motion).
@@ -877,6 +964,12 @@ impl UiTokens {
         metric: TypeRoleSpec { size: 20.0, line_height: 24.0, tabular: true },
         line_number: TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: true },
     };
+
+    /// Extra role tokens (additive; keep TYPE_ROLE stable for existing consumers).
+    pub const TYPE_LABEL: TypeRoleSpec = TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: false };
+    pub const TYPE_BUTTON: TypeRoleSpec = TypeRoleSpec { size: 13.0, line_height: 16.0, tabular: false };
+    pub const TYPE_OVERLINE: TypeRoleSpec = TypeRoleSpec { size: 11.0, line_height: 14.0, tabular: false };
+    pub const TYPE_STATUS: TypeRoleSpec = TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: true };
 
     pub const ELEVATION: ElevationTokens = ElevationTokens {
         level0: 0.0,
@@ -1042,6 +1135,34 @@ pub fn contrasting_on(bg: Color32, light: Color32, dark: Color32) -> Color32 {
     } else {
         light
     }
+}
+
+/// Ensure a foreground has at least `min_ratio` contrast against background.
+/// Returns `preferred` when it passes; otherwise picks the better of light/dark fallbacks.
+#[allow(dead_code)]
+pub fn ensure_contrast(
+    preferred: Color32,
+    bg: Color32,
+    min_ratio: f32,
+    light_fallback: Color32,
+    dark_fallback: Color32,
+) -> Color32 {
+    if contrast_ratio(preferred, bg) >= min_ratio {
+        return preferred;
+    }
+    contrasting_on(bg, light_fallback, dark_fallback)
+}
+
+/// Alpha-composite a foreground color over an opaque background.
+#[allow(dead_code)]
+pub fn composite_over(fg: Color32, bg: Color32) -> Color32 {
+    let a = fg.a() as f32 / 255.0;
+    let inv = 1.0 - a;
+    Color32::from_rgb(
+        (fg.r() as f32 * a + bg.r() as f32 * inv).round().clamp(0.0, 255.0) as u8,
+        (fg.g() as f32 * a + bg.g() as f32 * inv).round().clamp(0.0, 255.0) as u8,
+        (fg.b() as f32 * a + bg.b() as f32 * inv).round().clamp(0.0, 255.0) as u8,
+    )
 }
 
 /// Compose a state overlay over a base color.

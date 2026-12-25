@@ -109,6 +109,7 @@ impl From<User> for UserPublic {
 pub struct RegisterRequest {
     pub email: String,
     pub password: String,
+    #[serde(default)]
     pub display_name: Option<String>,
 }
 
@@ -175,7 +176,9 @@ pub struct DeviceCodeResponse {
 #[derive(Debug, Deserialize)]
 pub struct PairConfirmRequest {
     pub user_code: String,
+    #[serde(default)]
     pub device_name: Option<String>,
+    #[serde(default)]
     pub platform: Option<String>,
 }
 
@@ -204,8 +207,11 @@ pub struct PairPollResponse {
 
 #[derive(Debug, Deserialize)]
 pub struct AgentHeartbeatRequest {
+    #[serde(default)]
     pub status: Option<String>,
+    #[serde(default)]
     pub client_version: Option<String>,
+    #[serde(default)]
     pub capabilities: Option<Vec<String>>,
 }
 

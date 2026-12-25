@@ -6,12 +6,15 @@ pub mod pairing;
 pub mod util;
 pub mod ws;
 
+use axum::extract::DefaultBodyLimit;
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::json;
 
 use crate::state::AppState;
+
+const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;
 
 pub fn router(state: AppState) -> Router {
     Router::new()
@@ -40,6 +43,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/agents/heartbeat", post(pairing::heartbeat_agent))
         .route("/ws", get(ws::ws_handler))
         .fallback(not_found)
+        .layer(DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES))
         .with_state(state)
 }
 

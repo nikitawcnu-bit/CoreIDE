@@ -1,65 +1,63 @@
 ﻿# CorePair Android (Companion)
 
-Android companion app for CorePair (Kotlin + Jetpack Compose, Material 3).
+Android-companion для CorePair (Kotlin + Jetpack Compose, Material 3).
 
-The app is a lightweight control surface for connecting to a CorePair server, checking auth mode, creating/polling pairing codes, and monitoring paired desktop agents.
+Приложение — лёгкая панель управления для подключения к серверу CorePair: проверка health/auth-конфига, регистрация/логин, создание/polling pairing code и просмотр списка агентов.
 
-## Features
+## Возможности (по текущему коду)
 
-- **Connect**: configure CorePair server URL, check `/health` and `/api/v1/auth/config`, detect auth mode (Supabase or local).
-- **Account**: register/login (email + password), load profile, logout, local session persistence (DataStore).
-- **Pairing**: create a device pairing code (`/api/v1/pair/device-code`), copy user code, poll pairing status (`/api/v1/pair/poll`) with lightweight auto-check while pending.
-- **Agents**: list paired agents (`/api/v1/agents`) with status/platform/version metadata.
-- **Status**: runtime diagnostics (current status, last error, server/session summary, health info).
+- **Connect**: ввод URL сервера, проверка `GET /health` и `GET /api/v1/auth/config`, отображение auth mode (Supabase/local).
+- **Account**: регистрация/логин (email + password), загрузка профиля (`/api/v1/auth/me`), logout, локальное сохранение сессии (DataStore).
+- **Pairing**: создание pairing code (`POST /api/v1/pair/device-code`), копирование user code, polling статуса (`POST /api/v1/pair/poll`) с авто-проверкой пока статус pending.
+- **Agents**: загрузка списка агентов (`GET /api/v1/agents`) и отображение статуса/платформы/версии/времени.
+- **Status**: диагностический экран (текущий статус, последняя ошибка, сводка по серверу/сессии/health).
 
-UI style: Material 3 dark theme with a "liquid glass" look (translucent panels, gradient background, accent status pill).
+UI: Material 3 (тёмная тема) в стиле "liquid glass" (полупрозрачные панели, градиентный фон, акцентные статусные элементы).
 
-## Project structure
+## Структура проекта
 
-- `app/src/main/java/com/coreide/corepair/MainActivity.kt` - Activity entry point.
-- `app/src/main/java/com/coreide/corepair/ui/` - Compose UI (theme, navigation, screens, view model).
-- `app/src/main/java/com/coreide/corepair/data/` - API client, models, DataStore session storage.
-- `app/src/main/res/` - Android resources (strings/theme).
+- `app/src/main/java/com/coreide/corepair/MainActivity.kt` — точка входа Activity.
+- `app/src/main/java/com/coreide/corepair/ui/` — Compose UI (тема, навигация, экраны, ViewModel).
+- `app/src/main/java/com/coreide/corepair/data/` — API-клиент, модели, DataStore (`SessionStore`).
+- `app/src/main/res/` — Android ресурсы.
 
-## Requirements
+## Требования
 
-- Android Studio (latest stable recommended)
+- Android Studio (желательно последняя stable)
 - Android SDK Platform 34
 - JDK 17
 
-## Run in Android Studio
+## Запуск в Android Studio
 
-1. Open the `android/` directory in Android Studio.
-2. Run Gradle Sync.
-3. Select the `app` configuration and run on an emulator/device.
+1. Откройте папку `android/` в Android Studio.
+2. Выполните Gradle Sync.
+3. Выберите конфигурацию `app` и запустите на эмуляторе/устройстве.
 
-## Server URL
+## URL сервера
 
-Default value is convenient for Android Emulator:
+Значение по умолчанию удобно для Android Emulator:
+- `http://10.0.2.2:8787` (localhost хост-машины из эмулятора)
 
-- `http://10.0.2.2:8787` (host machine localhost from emulator)
+Для физического устройства:
+- используйте `http://<LAN_IP_ПК>:8787`;
+- телефон и ПК должны быть в одной сети;
+- при необходимости откройте порт в firewall.
 
-For a physical device:
+В манифесте включён cleartext HTTP (`usesCleartextTraffic="true"`) для локальной разработки. Для production используйте HTTPS и более строгую network security config.
 
-- use `http://<YOUR_PC_LAN_IP>:8787`
-- make sure phone and PC are on the same network
-- allow inbound port in firewall if needed
+## Режимы auth (Supabase / local)
 
-The manifest enables cleartext HTTP (`usesCleartextTraffic="true"`) for local development. For production, use HTTPS and tighten network security config.
+Приложение работает через API сервера CorePair (не напрямую с Supabase).
 
-## Supabase / Auth modes
-
-The mobile app talks to CorePair server API (not directly to Supabase).
-
-Server auth mode depends on server env:
-
+Режим auth определяется конфигурацией сервера:
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 
-If Supabase is not configured, CorePair server can use local in-memory auth (dev fallback). Check the Connect screen to see the active mode and health status.
+Если Supabase не настроен, сервер использует local in-memory auth (dev fallback). Активный режим видно на экране Connect.
 
-## CorePair API used by the app
+## API CorePair, которое использует приложение
 
+Фактически вызываются (см. `data/CorePairApi.kt`):
 - `GET /health`
 - `GET /api/v1/auth/config`
 - `POST /api/v1/auth/register`
@@ -70,28 +68,31 @@ If Supabase is not configured, CorePair server can use local in-memory auth (dev
 - `POST /api/v1/pair/device-code`
 - `POST /api/v1/pair/poll`
 
-## Build debug APK
+Примечания по совместимости с текущим сервером:
+- Сервер требует owner Bearer token пользователя для `GET /api/v1/agents` (и для confirm/get/delete агента), но текущий Android-клиент запрашивает список агентов без `Authorization` header. Из-за этого загрузка агентов может возвращать `401` на актуальном сервере.
+- Приложение не вызывает `POST /api/v1/pair/confirm`, `DELETE /api/v1/agents/:id`, heartbeat и MCP endpoints.
 
-If Gradle is installed system-wide:
+## Сборка debug APK
+
+Если Gradle установлен в системе:
 
 ```bash
 cd android
 gradle assembleDebug
 ```
 
-If you add Gradle Wrapper files (`gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`), you can use:
+Если в проект добавлены wrapper-файлы (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`):
 
 ```bash
 cd android
 ./gradlew assembleDebug
 ```
 
-APK output:
-
+Выходной APK:
 - `android/app/build/outputs/apk/debug/`
 
-## Notes / next steps
+## Ограничения / следующие шаги
 
-- This is a companion app (MVP-level), not production-hardened.
-- Recommended next steps: refresh-token flow, secure token storage, deep links, better error mapping, push/status updates, and automated UI tests.
-- GitHub Actions workflow `.github/workflows/android.yml` (if present in the repo) can build debug APK as a best-effort CI check.
+- Это MVP companion-приложение, не production-hardened.
+- Следующие шаги: поддержка owner-auth для списка агентов (и других защищённых операций), refresh-token flow, безопасное хранение токенов, deep links, улучшенный маппинг ошибок, push/status updates, UI-тесты.
+- В репозитории может быть workflow `.github/workflows/android.yml` для best-effort debug APK сборки в CI.

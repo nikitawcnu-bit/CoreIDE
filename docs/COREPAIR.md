@@ -1,90 +1,76 @@
-# CorePair
+﻿# CorePair
 
-CorePair — серверный сервисный слой экосистемы CoreIDE. Он отвечает за подключение клиентов, auth, pairing устройств/агентов, реестр агентов, MCP endpoint и мобильную web-страницу для ручной проверки.
+CorePair — серверная часть экосистемы CoreIDE для pairing устройств/агентов, auth, MCP-инструментов и ручной проверки через мобильную веб-панель.
 
-> **Статус:** рабочий MVP-скелет (реальный HTTP API/MCP есть, хранение и часть безопасности пока упрощены)  
-> **Последнее обновление:** 2026-12-24  
-> **Владелец документа:** OWNER (этот документ)  
-> **Связанные документы:** `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md`, `corepair-server/README.md`
+> **Статус:** MVP (in-memory, dev/local-first).  
+> **Дата сверки с кодом:** 2026-12-25  
+> **Источник фактов:** `corepair-server/src/*`, `corepair-server/static/mobile.html`, `android/app/src/main/java/com/coreide/corepair/data/CorePairApi.kt`
 
-Документ описывает фактическое состояние `corepair-server/` и целевые границы CorePair. Если код и этот документ расходятся, приоритет у кода.
+Этот документ описывает текущее поведение кода, а не целевую production-архитектуру.
 
 ---
 
 ## 1. Роль CorePair в экосистеме
 
-CoreIDE — это **local-first desktop** приложение. CorePair не заменяет IDE и не переносит редактор в облако. Его задача — дать безопасный (в целевой модели) и удобный контур связки клиентов и инструментов.
+- **CoreIDE (desktop)** — local-first IDE-приложение (отдельный Rust/crate в корне репозитория).
+- **CorePair server** — HTTP API + MCP endpoint + WebSocket stub + статическая mobile web-панель.
+- **Mobile web (`/mobile`)** — ручная тестовая панель, отдаётся самим сервером.
+- **Android companion** — мобильный клиент (Kotlin/Compose), работающий через HTTP API CorePair.
+- **MCP/agents** — внешние клиенты/агенты могут вызывать базовые инструменты CorePair через JSON-RPC (`/mcp`).
 
-- **CoreIDE (desktop)** — основной инструмент разработки.
-- **CorePair server** — HTTP API, auth (local/supabase proxy), pairing, реестр агентов, MCP JSON-RPC, WebSocket stub, mobile web.
-- **Mobile web (`/mobile`)** — лёгкая страница для ручной проверки API/auth/pairing/MCP с телефона или браузера.
-- **Android companion** — отдельный клиент, который использует тот же API CorePair.
-- **Supabase** — опциональный внешний auth-провайдер (GoTrue) для режима `supabase`.
-- **MCP/agents** — интерфейс для инструментов/агентов; опасные действия должны выполняться только через контролируемый слой.
-
-### Принцип границ ответственности
-
-- **CorePair** — доверие, сопряжение, маршрутизация, API-контур.
-- **Агенты/инструменты** — исполнители действий.
-- **Клиенты (desktop/web/android)** — интерфейсы управления и наблюдения.
-
-CorePair не должен становиться «скрытым вторым бэкендом IDE» с неявными правами.
+CorePair не заменяет desktop IDE и не является cloud-first средой исполнения. Его задача в MVP — связать клиенты и агенты через простой API.
 
 ---
 
-## 2. Фактическое состояние реализации (по коду на 2026-12-24)
+## 2. Что реализовано сейчас (по коду)
 
-Реализация находится в `corepair-server/` (Rust, `axum`, `tokio`).
+### Реализовано
 
-### Что реально работает
-
-- HTTP сервер на `axum` + `tokio`, bind `0.0.0.0:<COREPAIR_PORT>`.
+- HTTP сервер на `axum` + `tokio`, bind `0.0.0.0:<COREPAIR_PORT>` (default `8787`).
 - Graceful shutdown по `Ctrl+C` (и SIGTERM на unix).
-- CORS-слой:
+- CORS:
   - по умолчанию permissive (`*`);
-  - если задан `COREPAIR_CORS_ORIGINS` (CSV), используется allowlist валидных origins; невалидные entries логируются и игнорируются; если валидных нет — fallback в permissive с warning.
-- Разрешённые методы: `GET, POST, DELETE, OPTIONS, PUT, PATCH`.
-- Разрешённые заголовки: `Authorization`, `Content-Type`, `Accept`.
-- Системные endpoints: `GET /health`, `GET /version`, `GET /info`.
-- Auth API:
+  - опционально `COREPAIR_CORS_ORIGINS` (CSV allowlist);
+  - невалидные entries пропускаются с warning; если валидных origins нет — permissive fallback с warning.
+- Endpoints: `/health`, `/version`, `/info` (+ алиасы `/api/v1/info`, `/api/info`), `/`, `/mobile`, `/ws`, `/mcp`, auth/pairing/agents routes.
+- Auth API (local или Supabase proxy):
   - `GET /api/v1/auth/config`
   - `POST /api/v1/auth/register`
   - `POST /api/v1/auth/login`
   - `GET /api/v1/auth/me` (Bearer)
-  - `POST /api/v1/auth/logout` (Bearer опционален в local mode, обязателен в supabase mode)
+  - `POST /api/v1/auth/logout` (Bearer обязателен в supabase mode; в local mode опционален)
   - `POST /api/v1/auth/refresh` (только supabase mode)
-- Pairing / agents API:
+- Pairing/agents API:
   - `POST /api/v1/pair/device-code`
-  - `POST /api/v1/pair/confirm`
+  - `POST /api/v1/pair/confirm` (**owner Bearer token обязателен**)
   - `POST /api/v1/pair/poll`
-  - `GET /api/v1/agents`
-  - `GET /api/v1/agents/:id`
-  - `DELETE /api/v1/agents/:id`
-  - `POST /api/v1/agents/heartbeat` (Bearer agent token)
-- MCP JSON-RPC endpoint: `POST /mcp`
-  - методы: `initialize`, `ping`, `tools/list`, `tools/call`, `notifications/initialized`
-  - инструменты: `ping`, `get_server_info`, `server_status`, `list_agents`, `get_agent`, `create_pair_code`, `get_pair_status`, `revoke_agent`
-- Mobile web UI: `GET /` и `GET /mobile` (отдаёт `static/mobile.html`).
-- WebSocket endpoint: `GET /ws` (hello/ack/ping/pong, без auth и без агентного протокола).
-- Fallback `404` JSON: `{ "error": "not_found", "message": "Route not found" }`.
+  - `GET /api/v1/agents` (**owner Bearer token обязателен**)
+  - `GET /api/v1/agents/:id` (**owner Bearer token обязателен**)
+  - `DELETE /api/v1/agents/:id` (**owner Bearer token обязателен**)
+  - `POST /api/v1/agents/heartbeat` (**Bearer agent token обязателен**)
+- MCP JSON-RPC (`POST /mcp`): `initialize`, `ping`, `tools/list`, `tools/call`, `notifications/initialized`.
+- MCP tools: `ping`, `get_server_info`, `server_status`, `list_agents`, `get_agent`, `create_pair_code`, `get_pair_status`, `revoke_agent`.
+- Mobile web panel (`corepair-server/static/mobile.html`) для ручных проверок health/auth/pairing/agents/MCP.
+- WebSocket `/ws` (hello/ack/ping/pong/ошибки/лимиты), без auth и без event-bus логики.
 
-### Что важно понимать про текущую реализацию
+### Ограничения текущей реализации
 
-- **Хранилище in-memory:** пользователи, локальные сессии, pending device codes, агенты и agent tokens теряются при перезапуске.
-- **Local auth — заглушка для MVP:** email/password проверяются в памяти, пароль хранится в plaintext в памяти процесса (без хеширования), нет recovery/верификации email/ролей.
-- **Supabase mode — proxy к GoTrue:** сервер использует `SUPABASE_URL` + `SUPABASE_ANON_KEY`; `service_role` не используется и не должен передаваться в сервер/клиенты.
-- **Pairing/agents — MVP без полноценной модели доверия:** нет привязки агентов к пользователю, нет RBAC, нет подтверждения владельцем через защищённый канал.
-- **MCP/HTTP API pairing endpoints сейчас не требуют auth:** это удобно для локальной отладки, но небезопасно для публичного/недоверенного окружения.
-- **WebSocket — не production-канал событий:** только простой echo/ack.
+- **In-memory storage**: пользователи, сессии, pending codes, агенты и токены агентов теряются при перезапуске.
+- **Local auth — MVP stub**: пароль хранится в памяти в plaintext; нет hashing/salt, lockout/rate limit, восстановления.
+- **Нет полноценной модели владения**: owner-check проверяет, что Bearer token принадлежит валидному пользователю, но агенты/коды не привязаны к конкретному owner в состоянии.
+- **Нет rate limiting / audit log / RBAC / tenant isolation**.
+- **CORS permissive по умолчанию**.
+- **`verification_uri` в pairing — placeholder** (`https://pair.coreide.local/device`).
+- **WS — stub**, не production realtime-канал.
 
 ---
 
-## 3. Архитектура (актуальный срез)
+## 3. Архитектура (текущее состояние)
 
 ```text
 +----------------------+        HTTP / WS          +---------------------------+
 | CoreIDE Desktop      | <-----------------------> | CorePair Server (Rust)    |
-| (local-first)        |                           | - Auth (local/supabase)   |
+| (local-first)        |      (интеграция MVP)     | - Auth (local/supabase)   |
 +----------------------+                           | - Pairing / Agents        |
                                                    | - MCP JSON-RPC (/mcp)     |
 +----------------------+        HTTP               | - Mobile Web (/ , /mobile)|
@@ -96,139 +82,130 @@ CorePair не должен становиться «скрытым вторым 
                                                                  v
                                                     +---------------------------+
                                                     | MCP tools / agents        |
-                                                    | (будущий/внешний контур)  |
+                                                    | (базовые инструменты MCP) |
                                                     +---------------------------+
 ```
 
-### Ключевые принципы
-
-- **Единый API-контур:** web/mobile/desktop используют общие HTTP endpoints.
-- **Два режима auth:** local (dev/MVP) и supabase (proxy на GoTrue).
-- **Прозрачный MVP:** поведение проще, чем целевая модель безопасности; ограничения должны быть явно задокументированы.
-- **Наблюдаемость через простые endpoints:** `/health` и `/info` дают базовый runtime-срез.
+Примечание: desktop-интеграция с CorePair в коде desktop сейчас минимальна/отсутствует; сервер и companion-клиенты уже имеют рабочие API-контракты MVP.
 
 ---
 
-## 4. Компоненты
+## 4. Компоненты и зоны ответственности
 
 ### 4.1 CorePair server (`corepair-server/`)
-Фактический backend MVP:
-- принимает HTTP/WS запросы;
-- хранит состояние в памяти;
-- валидирует базовые входные данные (email/password/имена/платформа/UUID/длины строк);
-- проксирует auth в Supabase или обслуживает local stub;
-- выдаёт/подтверждает pairing codes и регистрирует агентов;
-- отдаёт MCP JSON-RPC инструменты;
-- отдаёт mobile web страницу.
+- Принимает HTTP/WS запросы.
+- Валидирует входные данные (базовая валидация форматов/длин/символов).
+- Реализует auth (local stub или Supabase GoTrue proxy).
+- Управляет pairing flow и in-memory реестром агентов.
+- Отдаёт MCP JSON-RPC endpoint.
+- Отдаёт статическую mobile web-панель.
 
-### 4.2 CoreIDE desktop
-Отдельный локальный клиент. В текущем срезе репозитория CorePair server уже готов как API-каркас, но desktop-интеграция с CorePair (логин, pairing, агенты, MCP-клиент) может быть частичной/в процессе. Desktop не должен терять базовую локальную ценность без CorePair.
+### 4.2 Mobile web (`corepair-server/static/mobile.html`)
+- Статическая страница, отдаётся сервером на `/` и `/mobile`.
+- Предназначена для ручной проверки API (health/auth/pairing/agents/MCP).
+- Использует browser `fetch` к API того же сервера.
 
-### 4.3 Mobile web (`/mobile`)
-Статическая страница, отдаваемая самим сервером (`corepair-server/static/mobile.html`).
-Назначение: ручная проверка health/auth/pairing/agents/MCP без отдельного frontend-сборочного контура.
+Факт по текущей реализации: панель отправляет Bearer token для `/api/v1/auth/me` и `/api/v1/auth/logout`, но не добавляет owner Bearer token к операциям подтверждения/списка/отзыва агентов. При текущих server-side owner-проверках эти операции могут завершаться `401`.
 
-### 4.4 Android companion (`android/`)
-Отдельный нативный клиент (Kotlin/Compose), использующий HTTP API CorePair. Детали UI/хранения токенов см. в коде Android-проекта; этот документ фиксирует серверный контракт.
+### 4.3 Android companion (`android/`)
+- Нативный клиент (Kotlin + Compose + Retrofit/OkHttp/Moshi/DataStore).
+- Работает через HTTP API CorePair.
+- Текущий API-клиент вызывает: health, auth config/register/login/me/logout, agents list, pair device-code, pair poll.
+
+Факт по текущей реализации: Android-клиент не передаёт Bearer token в `GET /api/v1/agents`, а сервер теперь требует owner Bearer token для этого endpoint.
+
+### 4.4 Desktop (контекст)
+Desktop упоминается в экосистеме, но в этом документе фиксируется только фактическая роль CorePair API; детали desktop UI/интеграции см. в `docs/ARCHITECTURE.md`.
 
 ---
 
-## 5. Режимы auth и конфигурация
+## 5. Auth: режимы и конфигурация
 
-Режим выбирается автоматически при старте:
+Режим выбирается автоматически по env:
+- `supabase` — если заданы `SUPABASE_URL` и `SUPABASE_ANON_KEY`;
+- `local` — иначе.
 
-- **`supabase`** — если заданы оба env: `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
-- **`local`** — иначе.
+### 5.1 Local mode (MVP)
 
-### 5.1 Local mode (MVP stub)
-
-- In-memory пользователи и сессии (`cp_sess_*`).
-- Пароли сравниваются как plaintext (только для локальной разработки/MVP).
-- `POST /api/v1/auth/refresh` возвращает ошибку `refresh_not_supported`.
-- `logout` в local mode отзывает локальную сессию, если Bearer передан; без Bearer тоже возвращает `ok=true` (idempotent).
+- Пользователи/пароли/сессии хранятся в памяти.
+- Пароль сохраняется как plaintext (только для локального MVP).
+- Токен сессии формата `cp_sess_*`.
+- `POST /api/v1/auth/refresh` возвращает `refresh_not_supported`.
+- `POST /api/v1/auth/logout`:
+  - если Bearer передан — локальная сессия отзывается (если найдена);
+  - если Bearer не передан — всё равно возвращает `ok=true` (idempotent).
 
 ### 5.2 Supabase mode
 
-- Auth endpoints проксируются в Supabase GoTrue (`/auth/v1/*`).
-- Используется только `anon`/publishable key.
+- Запросы проксируются в Supabase GoTrue (`/auth/v1/*`).
+- Используется `apikey` = `SUPABASE_ANON_KEY` (anon/publishable key).
 - `register` передаёт `display_name` в `user_metadata`.
 - `login` использует password grant.
-- `me` читает пользователя через Supabase `/auth/v1/user` по access token.
+- `me` читает пользователя через Supabase `/auth/v1/user`.
 - `logout` вызывает Supabase logout (best-effort: 401/403 трактуются как уже разлогинено).
-- `refresh` поддерживается (`refresh_token` grant).
-- Если Supabase вернул signup без access token (например, включено подтверждение email), API возвращает `AuthResponse` с пустым `token` и данными пользователя (частичный/ожидающий подтверждения сценарий).
+- `refresh` поддерживается через refresh_token grant.
+- Если Supabase signup вернул пользователя без access token (например, включено подтверждение email), API возвращает `AuthResponse` с пустым `token` и данными пользователя.
 
-### Переменные окружения
+### 5.3 Переменные окружения (имена)
 
-| Переменная | Назначение | По умолчанию / пример |
-|---|---|---|
-| `COREPAIR_PORT` | Порт HTTP сервера | `8787` |
-| `RUST_LOG` | Фильтр логов tracing | `info,tower_http=info,axum::rejection=trace,corepair_server=debug` |
-| `COREPAIR_CORS_ORIGINS` | CSV allowlist CORS origins | не задан = permissive `*` |
-| `SUPABASE_URL` | URL проекта Supabase | `https://YOUR_PROJECT.supabase.co` |
-| `SUPABASE_ANON_KEY` | anon/publishable key | `YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY` |
+- `COREPAIR_PORT`
+- `RUST_LOG`
+- `COREPAIR_CORS_ORIGINS`
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
 
-### Пример запуска (PowerShell)
+Секреты (ключи/токены/пароли) в репозиторий не коммитить; использовать локальные env/secret manager.
+
+### 5.4 Пример запуска (PowerShell, без секретов в файлах)
 
 ```powershell
-$env:SUPABASE_URL="https://YOUR_PROJECT.supabase.co"
-$env:SUPABASE_ANON_KEY="YOUR_ANON_KEY"
 $env:COREPAIR_PORT="8787"
 $env:RUST_LOG="info"
+$env:SUPABASE_URL="https://<project>.supabase.co"
+$env:SUPABASE_ANON_KEY="<anon-or-publishable-key>"
+cd corepair-server
 cargo run
 ```
 
-### Минимальная настройка Supabase
-
-1. Создать проект в Supabase.
-2. В Project Settings -> API взять Project URL и `anon` key.
-3. В Authentication -> Providers включить Email provider.
-4. Для быстрого локального теста можно отключить обязательное подтверждение email (или учитывать сценарий пустого access token).
-5. Запустить `corepair-server` с env.
-6. Проверить через `/api/v1/auth/config` и `/mobile`.
-
 ---
 
-## 6. Контракты API (фактические)
+## 6. HTTP API (фактические маршруты и форматы)
 
-### 6.1 Системные endpoints
+### 6.1 System
 
 - `GET /health` -> `{ status, service, version, time, uptime_seconds, auth_mode }`
 - `GET /version` -> `{ name, version }`
-- `GET /info` -> `{ name, version, time, uptime_seconds, auth_mode, supabase_configured, endpoints, mcp, stats }`
-- `GET /mobile`, `GET /` -> HTML mobile web panel
-- `GET /ws` -> WebSocket (upgrade)
+- `GET /info` (и алиасы `/api/v1/info`, `/api/info`) -> `{ name, version, time, uptime_seconds, auth_mode, supabase_configured, endpoints, mcp, stats }`
+- `GET /`, `GET /mobile` -> HTML mobile web panel
+- `GET /ws` -> WebSocket upgrade
 
-`/info.stats` (in-memory срез): `users`, `sessions`, `pending_device_codes`, `agents_total`, `agents_online`.
+`stats` (in-memory): `users`, `sessions`, `pending_device_codes`, `agents_total`, `agents_online`.
 
 ### 6.2 Auth
 
 #### `GET /api/v1/auth/config`
-Возвращает режим и признак конфигурации Supabase (без секретов).
+Ответ: `{ "mode": "local|supabase", "supabase_configured": bool, "supabase_url"?: string }`
 
 #### `POST /api/v1/auth/register`
 Request:
 ```json
 { "email": "user@example.com", "password": "secret123", "display_name": "Optional" }
 ```
-Правила (фактические):
-- email: trim, не пустой, содержит `@`, длина <= 254
-- password: длина 6..=256
-- display_name: trim, fallback = часть email до `@` или `CorePair User`, обрезается до 64 символов
+Валидация:
+- `email`: trim, не пустой, длина <= 254, без whitespace/control chars, формат `local@domain.tld` (минимальная проверка).
+- `password`: длина 6..=256.
+- `display_name`: trim, пустое значение игнорируется; fallback = часть email до `@` или `CorePair User`; обрезается до 64 символов.
 
 Response (`AuthResponse`):
 ```json
 {
   "token": "...",
-  "refresh_token": "...", 
+  "refresh_token": "...",
   "expires_in": 3600,
   "user": { "id": "uuid", "email": "...", "display_name": "..." },
   "mode": "supabase|local"
 }
 ```
-Примечания:
-- в local mode `refresh_token`/`expires_in` отсутствуют;
-- в supabase mode возможен пустой `token`, если сессия не выдана (email confirmation flow).
 
 #### `POST /api/v1/auth/login`
 Request: `{ "email": "...", "password": "..." }`
@@ -236,21 +213,21 @@ Response: `AuthResponse`.
 
 #### `GET /api/v1/auth/me`
 Требует `Authorization: Bearer <token>`.
-Response: `UserPublic`.
+Response: `UserPublic` (`id`, `email`, `display_name`).
 
 #### `POST /api/v1/auth/logout`
-- supabase mode: Bearer обязателен, выполняется logout в Supabase.
-- local mode: Bearer опционален; если передан валидный локальный токен — сессия отзывается.
+- `supabase`: Bearer обязателен.
+- `local`: Bearer опционален.
 
 Response: `{ "ok": true, "mode": "..." }`.
 
-#### `POST /api/v1/auth/refresh`
+#### `POST /api/v1/auth/refresh` (только Supabase)
 Request: `{ "refresh_token": "..." }`
-Работает только в `supabase` mode. В local mode: `refresh_not_supported`.
+В local mode: ошибка `refresh_not_supported`.
 
-### 6.3 Pairing / agents
+### 6.3 Pairing / Agents
 
-#### `POST /api/v1/pair/device-code`
+#### `POST /api/v1/pair/device-code` (без auth)
 Request:
 ```json
 {
@@ -260,11 +237,11 @@ Request:
   "capabilities": ["notify", "pairing"]
 }
 ```
-Правила (фактические):
-- `device_name`: обязателен, trim, max 80 chars
-- `platform`: обязателен, trim+lowercase, max 40 chars, разрешены `[a-z0-9_.-]`
-- `client_version`: optional, trim, max 64 chars
-- `capabilities`: optional array, пустые значения отбрасываются, max 32 элементов, каждый max 64 chars
+Валидация:
+- `device_name`: обязателен, trim, 1..=80 символов.
+- `platform`: обязателен, trim+lowercase, 1..=40, только `[a-z0-9_.-]`.
+- `client_version`: опционально, trim, max 64.
+- `capabilities`: опционально, max 32 элемента, каждый trim и max 64.
 
 Response:
 ```json
@@ -277,20 +254,16 @@ Response:
 }
 ```
 
-Примечания:
-- `verification_uri` сейчас статический placeholder (отдельной web-страницы подтверждения в сервере нет).
-- коды хранятся в памяти; TTL pending code = 10 минут.
-
-#### `POST /api/v1/pair/confirm`
+#### `POST /api/v1/pair/confirm` (owner Bearer token обязателен)
 Request:
 ```json
 { "user_code": "ABCD-EF12", "device_name": "Optional", "platform": "android" }
 ```
-Поведение:
-- ищет pending code по нормализованному `user_code` (trim + uppercase);
-- если code истёк — ошибка `device_code_expired`;
-- если уже подтверждён и агент существует — возвращает тот же agent + access token (idempotent для текущего in-memory состояния);
-- создаёт `AgentDevice`, генерирует `access_token` (`cp_agent_*`), помечает code подтверждённым.
+Валидация/поведение:
+- Требуется валидный пользовательский Bearer token (local session или Supabase user token).
+- `user_code`: trim + uppercase, max 32, `[A-Z0-9_-]`.
+- `device_name`/`platform` (если переданы) валидируются теми же правилами.
+- Если код уже подтверждён и агент ещё в памяти — возвращается существующий агент + access token (idempotent для текущего in-memory состояния).
 
 Response:
 ```json
@@ -301,245 +274,209 @@ Response:
 }
 ```
 
-#### `POST /api/v1/pair/poll`
+#### `POST /api/v1/pair/poll` (без auth)
 Request: `{ "device_code": "dc_..." }`
+Валидация:
+- `device_code`: trim, 1..=128, `[A-Za-z0-9_-]`.
 
-Возможные ответы:
+Ответы:
 - pending: `{ "status": "pending", "retry_in_seconds": 5 }`
 - confirmed: `{ "status": "confirmed", "agent": { ... }, "access_token": "cp_agent_..." }`
 
-Ошибки: `invalid_device_code`, `device_code_not_found`, `device_code_expired`.
+#### `GET /api/v1/agents` (owner Bearer token обязателен)
+Response: `{ "agents": [ ... ] }` (сортировка по `paired_at` desc).
 
-#### `GET /api/v1/agents`
-Возвращает `{ "agents": [ ... ] }`, отсортировано по `paired_at` desc. Перед выдачей обновляются online/offline флаги по `last_seen_at`.
+#### `GET /api/v1/agents/:id` (owner Bearer token обязателен)
+Response: `{ "agent": { ... } }` или `agent_not_found`.
 
-#### `GET /api/v1/agents/:id`
-Возвращает `{ "agent": { ... } }` или `agent_not_found`.
-
-#### `DELETE /api/v1/agents/:id`
-Отзывает/удаляет агента из in-memory реестра, удаляет его token, сбрасывает подтверждение связанного pending code (если было).
+#### `DELETE /api/v1/agents/:id` (owner Bearer token обязателен)
+Удаляет агент из in-memory state, отзывает agent token, сбрасывает подтверждённую привязку pending code (если была).
 Response: `{ "ok": true, "deleted_id": "uuid" }`.
 
-#### `POST /api/v1/agents/heartbeat`
-Требует `Authorization: Bearer <agent_access_token>`.
-
-Request (все поля optional):
+#### `POST /api/v1/agents/heartbeat` (Bearer agent token обязателен)
+Request (все поля опциональны):
 ```json
 { "status": "online", "client_version": "1.2.3", "capabilities": ["ping"] }
 ```
-
 Поведение:
-- токен агента должен существовать в in-memory реестре;
-- обновляет `last_seen_at`, `last_heartbeat_at`;
-- статус нормализуется (`online/offline/paired/busy/idle`, иначе fallback в `online`; если поле не передано — `online`);
-- обновляет `client_version`/`capabilities`, если переданы валидные значения.
+- токен агента должен существовать в in-memory state;
+- обновляются `last_seen_at`, `last_heartbeat_at`;
+- `status` нормализуется (`online/offline/paired/busy/idle`, неизвестное -> `online`);
+- `client_version`/`capabilities` очищаются/обрезаются.
 
 Response: `{ "ok": true, "agent": { ... }, "server_time": "..." }`.
 
-### 6.4 Ошибки (общий формат)
+### 6.4 Ошибки
 
-HTTP ошибки возвращаются как JSON:
+Общий формат:
 ```json
 { "error": "code", "message": "Human readable message" }
 ```
 
-Частые коды: `invalid_credentials`, `invalid_token`, `missing_authorization`, `invalid_authorization`, `invalid_agent_token`, `user_already_exists`, `device_code_not_found`, `device_code_expired`, `agent_not_found`, `invalid_device_code`, `invalid_user_code`, `refresh_not_supported`, `supabase_*`.
+Примеры кодов: `invalid_email`, `weak_password`, `invalid_platform`, `invalid_device_name`, `invalid_user_code`, `invalid_device_code`, `invalid_credentials`, `invalid_token`, `missing_authorization`, `invalid_authorization`, `invalid_agent_token`, `user_already_exists`, `device_code_not_found`, `device_code_expired`, `agent_not_found`, `invalid_json`, `unsupported_media_type`, `refresh_not_supported`, `supabase_*`.
 
 ---
 
-## 7. MCP контракт (фактический)
+## 7. MCP (`/mcp`)
 
-`POST /mcp` принимает JSON-RPC payload (упрощённый handling для MVP).
+`POST /mcp` принимает JSON-RPC запросы (MVP-обработка).
 
 Поддерживаемые методы:
 - `initialize`
 - `ping`
 - `tools/list`
 - `tools/call`
-- `notifications/initialized` (возвращает `ok=true`)
+- `notifications/initialized`
 
-Особенности реализации:
-- `jsonrpc` в запросе не валидируется строго.
-- Если `id` отсутствует (notification), сервер всё равно возвращает JSON-RPC success payload с `id: null` (MVP-упрощение для клиентов/curl).
-- Неизвестный notification -> `ok=true, ignored=<method>`.
-- Неизвестный метод с id -> JSON-RPC error `-32601`.
-- Ошибки инструментов обычно возвращаются как `tools/call` success с `isError: true` и `structuredContent.error/message` (а не JSON-RPC error), кроме некоторых случаев валидации протокола (`-32602` для неизвестного tool / отсутствующего имени tool).
+Поведение:
+- `jsonrpc` в запросе не валидируется строго, но ответ всегда `jsonrpc: "2.0"`.
+- Для notification (нет `id`) сервер возвращает JSON-RPC success с `id: null` (упрощённое поведение для curl/клиентов).
+- Если передан Bearer token, он должен быть валидным (user или agent token), иначе ошибка `-32001`.
+- Owner-only tools требуют валидный **пользовательский** token: `list_agents`, `get_agent`, `revoke_agent`.
 
-### Инструменты `tools/call`
+Инструменты (`tools/call`):
+- `ping`
+- `get_server_info`
+- `server_status`
+- `list_agents` (owner only)
+- `get_agent` (owner only, `agent_id` UUID)
+- `create_pair_code` (`device_name`, `platform`, optional `client_version`, `capabilities`)
+- `get_pair_status` (`device_code`)
+- `revoke_agent` (owner only, `agent_id` UUID)
 
-- `ping` — pong + time
-- `get_server_info` — имя/версия/время/auth_mode/endpoints/mcp metadata
-- `server_status` — статус, uptime, auth_mode, supabase_configured, stats
-- `list_agents` — список агентов
-- `get_agent` — агент по `agent_id` (UUID)
-- `create_pair_code` — создать pairing code (`device_name`, `platform`, optional `client_version`, `capabilities`)
-- `get_pair_status` — статус pairing по `device_code`
-- `revoke_agent` — удалить/отозвать агента по `agent_id`
+Ошибки инструментов обычно возвращаются как успешный JSON-RPC response с `result.isError=true` и `structuredContent.error/message`.
+JSON-RPC level errors используются для структурных проблем (`-32600`, `-32601`, `-32602`, `-32001`).
 
-### Примеры
+Примеры:
 
-Список инструментов:
 ```bash
 curl -X POST http://127.0.0.1:8787/mcp \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
-Создать pairing code:
 ```bash
 curl -X POST http://127.0.0.1:8787/mcp \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"create_pair_code","arguments":{"device_name":"My Phone","platform":"android"}}}'
 ```
 
-Проверить статус pairing:
+---
+
+## 8. Pairing flow (фактический) и ограничения
+
+### 8.1 Текущий flow
+
+1. Клиент вызывает `POST /api/v1/pair/device-code` (`device_name`, `platform`, optional metadata).
+2. Сервер возвращает `device_code`, `user_code`, `verification_uri` (placeholder), интервалы.
+3. Подтверждение выполняет пользователь через `POST /api/v1/pair/confirm` с `user_code` **и owner Bearer token**.
+4. Клиент поллит `POST /api/v1/pair/poll` по `device_code`.
+5. После подтверждения poll возвращает `status=confirmed`, `agent`, `access_token`.
+6. Клиент использует `access_token` (`cp_agent_*`) в `Authorization: Bearer ...` для `POST /api/v1/agents/heartbeat`.
+7. Управление агентами (list/get/delete) выполняется через owner-authenticated endpoints.
+
+### 8.2 Что важно для клиентов
+
+- Создание кода и polling не требуют auth.
+- Confirm и операции чтения/отзыва агентов требуют валидный пользовательский token (owner-check).
+- Heartbeat требует agent token.
+- `verification_uri` пока не ведёт на реальный UI подтверждения; это placeholder.
+
+### 8.3 Ограничения безопасности pairing (MVP)
+
+- Нет привязки pairing/агента к конкретному owner в данных (только проверка валидности user token).
+- Нет rate limit на `confirm/poll/create`.
+- Нет одноразового короткоживущего подтверждения через отдельный доверенный UI-flow с binding к сессии владельца устройства.
+- `access_token` агента выдаётся в ответе confirm/poll после подтверждения (удобно для MVP, но требует осторожного обращения на клиенте).
+
+---
+
+## 9. WebSocket `/ws` (фактическое состояние)
+
+`/ws` — диагностический stub, не event-bus.
+
+Сейчас:
+- на подключение отправляет `hello`;
+- принимает JSON text frames:
+  - `{ "type": "ping" }` -> `pong`
+  - `{ "type": "hello" }` -> `hello_ack`
+  - `{ "type": "close" }` -> `bye`
+  - неизвестный тип -> `error (unknown_message_type)`
+- plain text -> `ack`;
+- binary -> `error (unsupported_binary)`;
+- лимиты: idle timeout 120s, max 256 сообщений на соединение, max размер text 16KB.
+
+Нет auth, подписок, replay, синхронизации состояния агентов.
+
+---
+
+## 10. Mobile web и Android companion
+
+### 10.1 Mobile web (`/mobile`)
+
+- Статическая панель для ручной проверки сервера и API.
+- Поддерживает сценарии: health, auth config/register/login/me/logout, create/poll/confirm pairing, список/отзыв агентов (UI), MCP ping.
+- Полезна для локальной отладки и LAN-проверок.
+
+Ограничение текущей версии: серверные owner-проверки для confirm/agents уже есть, а web-панель не прикладывает owner token к этим запросам (нужно учитывать при проверках).
+
+### 10.2 Android companion (`android/`)
+
+- Kotlin + Jetpack Compose (Material 3), DataStore, Retrofit/OkHttp/Moshi.
+- Экраны: Connect, Account, Pairing, Agents, Status.
+- Использует только HTTP API CorePair.
+- Для эмулятора по умолчанию `http://10.0.2.2:8787`; для физического устройства — LAN IP хоста.
+
+Ограничение текущей версии: метод `listAgents()` в `CorePairApi.kt` не отправляет `Authorization` header, тогда как сервер требует owner Bearer token для `GET /api/v1/agents`.
+
+---
+
+## 11. Сборка и запуск
+
+### CorePair server
+
 ```bash
-curl -X POST http://127.0.0.1:8787/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_pair_status","arguments":{"device_code":"dc_xxx"}}}'
+cd corepair-server
+cargo run
 ```
 
----
+Проверка:
 
-## 8. Pairing flow (текущий MVP) и целевой поток
-
-### 8.1 Текущий фактический поток
-
-1. Клиент вызывает `POST /api/v1/pair/device-code` (`device_name`, `platform`, опционально metadata).
-2. Сервер возвращает `device_code`, `user_code`, `verification_uri` (placeholder), интервалы.
-3. Подтверждение выполняется через `POST /api/v1/pair/confirm` с `user_code` (сейчас без auth).
-4. Клиент периодически вызывает `POST /api/v1/pair/poll` с `device_code`.
-5. После подтверждения poll возвращает `status=confirmed`, `agent`, `access_token`.
-6. Клиент использует `access_token` как Bearer для `POST /api/v1/agents/heartbeat`.
-7. Агент можно посмотреть/отозвать через `GET/DELETE /api/v1/agents/:id`.
-
-### 8.2 Целевой поток (для production-эволюции)
-
-1. Клиент запрашивает pairing code.
-2. Пользователь подтверждает код в доверенном аутентифицированном контуре (desktop/mobile web с аккаунтом).
-3. Сервер привязывает устройство/агента к identity пользователя и выдаёт ограниченный токен/сессию устройства.
-4. Канал статусов/событий переводится на защищённый WS/SSE с auth и подписками.
-5. Отзыв устройства инвалидирует токены и закрывает доступ к инструментам.
-
-### 8.3 Ограничения текущего MVP-потока
-
-- Подтверждение pairing не требует пользовательской auth-сессии.
-- `user_code` короткий и без rate limiting уязвим к brute-force в недоверенной сети.
-- `access_token` агента можно получить через poll после подтверждения (и повторно, пока pending запись доступна в памяти).
-- Нет владельца устройства (owner), нет списка устройств пользователя, нет audit trail.
-
----
-
-## 9. WebSocket `/ws` (фактический статус)
-
-`GET /ws` — минимальный stub для проверки соединения.
-
-Поддерживается:
-- при подключении сервер отправляет `hello`;
-- текстовые JSON сообщения: `{"type":"ping"}` -> `pong`, `{"type":"hello"}` -> `hello_ack`, остальные -> `ack`;
-- plain text -> `ack`;
-- binary -> ошибка `unsupported_binary`;
-- ping/pong frames обрабатываются на уровне ws.
-
-Не поддерживается:
-- auth;
-- подписки на события;
-- доставка статусов агентов/pairing в реальном времени;
-- протокол команд для агентов.
-
----
-
-## 10. Безопасность: что уже есть и что обязательно усилить
-
-### Уже есть (MVP-уровень)
-
-- Разделение режимов auth `local` / `supabase`.
-- Использование `anon` key (не `service_role`) в Supabase режиме.
-- Bearer auth для `/api/v1/auth/me`, `/api/v1/auth/refresh` (по смыслу), heartbeat агента; logout в supabase mode.
-- Базовая валидация входных данных (длины, формат platform, email/password checks, UUID parsing для MCP/route params).
-- CORS настраивается через env (`COREPAIR_CORS_ORIGINS`).
-- Единый JSON формат ошибок и 404 fallback.
-- Graceful shutdown.
-
-### Риски / технический долг безопасности (важно)
-
-- **In-memory storage:** нет персистентности, нет восстановления, нет устойчивого аудита.
-- **Local auth небезопасен для production:** plaintext пароли в памяти, нет hash/salt, нет lockout/rate limit.
-- **Нет rate limiting** на auth/pairing/MCP/WS.
-- **Pairing не защищён auth и ownership-моделью:** любой клиент, знающий `user_code`, может подтвердить pairing.
-- **MCP без auth:** через MCP можно создавать коды, смотреть статус pairing (включая `access_token` после confirm), листать/ревокать агентов.
-- **Нет RBAC/multi-tenant isolation:** агенты глобально видимы в рамках процесса.
-- **CORS permissive по умолчанию** (`*`) — опасно вне локальной разработки.
-- **Нет TLS-терминации в самом сервисе** (ожидается reverse proxy/infra), нет mTLS/device attestation.
-- **Нет аудита событий безопасности** (кто подтвердил pairing, кто ревокнул агента, неуспешные попытки и т.д.).
-- **Секреты/токены могут попадать в логи клиентов/инструментов** при небережной отладке (требуется дисциплина на клиентах).
-
-### Минимальные требования перед production-использованием
-
-1. Персистентное хранилище (SQLite/Postgres) + миграции.
-2. Хеширование паролей (Argon2/bcrypt/scrypt) и нормальная локальная auth-модель (или отказ от local в production).
-3. AuthZ/ownership: агент и pairing привязаны к пользователю/устройству.
-4. Защищённый confirm flow (только аутентифицированный пользователь) + одноразовость/ограничение попыток.
-5. Rate limiting и anti-bruteforce для auth/pairing.
-6. Auth для MCP (минимум token/ACL) и политика инструментов.
-7. Audit log для security-critical действий.
-8. TLS/WSS, строгий CORS allowlist, секреты через secret manager/env.
-
----
-
-## 11. Mobile web и Android companion (роль в CorePair)
-
-### Mobile web (`/mobile`)
-- Отдаётся сервером напрямую.
-- Используется для ручной проверки и отладки контракта.
-- Не является полнофункциональным production-клиентом.
+```bash
+curl http://127.0.0.1:8787/health
+curl http://127.0.0.1:8787/info
+```
 
 ### Android companion
-- Нативный клиент для того же API.
-- Должен рассматриваться как потребитель серверного контракта, а не источник истины по API.
-- Любые изменения контракта CorePair нужно отражать в этом документе и в README сервера.
 
-### Рекомендуемый режим разработки
+Открыть `android/` в Android Studio и запустить `app`, либо собрать debug APK:
 
-- Запускать `corepair-server` локально.
-- Для эмулятора Android использовать `http://10.0.2.2:8787` (если сервер на хост-машине).
-- Для телефона в LAN использовать IP хоста и корректный CORS/доступность порта.
+```bash
+cd android
+gradle assembleDebug
+```
 
----
-
-## 12. Ограничения текущего MVP
-
-- Нет БД (in-memory state).
-- Local auth — stub (plaintext passwords, no hashing).
-- Нет привязки агентов к пользователям (нет owner/user_id в модели агента).
-- Нет полноценного device trust lifecycle (revoke есть для agent record, но нет device sessions/rotation/attestation).
-- WebSocket только заглушка.
-- MCP без auth и без policy enforcement.
-- Нет rate limiting, audit log, метрик/трассировки бизнес-событий.
-- `verification_uri` в pairing — placeholder.
-- Desktop интеграция с CorePair может отставать от серверного API (проверять по коду desktop-клиента отдельно).
+(если есть wrapper — использовать `./gradlew assembleDebug`).
 
 ---
 
-## 13. Практический smoke-check (актуально)
+## 12. Безопасность и эксплуатационные ограничения (MVP)
 
-1. `GET /health` — сервер жив, виден `auth_mode`.
-2. `GET /info` — проверить endpoints, MCP tools, stats.
-3. `GET /api/v1/auth/config` — проверить режим auth.
-4. `POST /api/v1/auth/register` + `POST /api/v1/auth/login` + `GET /api/v1/auth/me`.
-5. `POST /api/v1/pair/device-code` -> `POST /api/v1/pair/confirm` -> `POST /api/v1/pair/poll`.
-6. `GET /api/v1/agents` и `POST /api/v1/agents/heartbeat` с agent token.
-7. `POST /mcp` (`tools/list`, `create_pair_code`, `get_pair_status`).
+- In-memory состояние без персистентности.
+- Local auth хранит пароли в plaintext (только dev/MVP).
+- Нет rate limiting и audit log.
+- Нет RBAC/tenant isolation и нет owner-binding сущностей в данных.
+- Owner-check на отдельных endpoints есть, но это не полноценная авторизационная модель владения ресурсами.
+- CORS по умолчанию permissive.
+- Нет TLS/mTLS на уровне приложения (ожидается внешний reverse proxy/infra при необходимости).
+- WS без auth и без бизнес-событий.
 
 ---
 
-## 14. Следующие шаги (приоритет)
+## 13. Что улучшить дальше (приоритет)
 
-1. Ввести персистентность и модель данных (users/devices/agents/pairing_codes/audit).
-2. Добавить owner-bound authZ для pairing/agents/MCP.
-3. Сделать подтверждение pairing только в аутентифицированном пользовательском контуре.
-4. Убрать небезопасные MVP-допущения из публичного режима (CORS `*`, отсутствие rate limit, MCP без auth).
-5. Реализовать безопасный local auth (hashing) или ограничить его только dev-режимом.
-6. Расширить WS до событийного канала с auth и подписками.
-7. Синхронизировать Android/mobile/desktop клиентов с фактическим контрактом и версионированием API.
-
+1. Добавить persistent storage (SQLite/Postgres) и owner-binding для users/agents/pairing codes.
+2. Перевести local auth на безопасное хранение паролей и нормальный session lifecycle (или оставить только Supabase режим вне dev).
+3. Ввести полноценную authZ-модель (ownership/RBAC) и привести клиентов (mobile web/Android) к единым auth-требованиям API.
+4. Добавить rate limiting, audit log, structured security events.
+5. Доработать MCP/WS (auth, scopes, реальные события, подписки) и синхронизировать документацию/клиентов.

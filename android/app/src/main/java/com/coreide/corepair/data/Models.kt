@@ -1,5 +1,10 @@
 ﻿package com.coreide.corepair.data
 
+/**
+ * Серверные модели.
+ * Все поля имеют значения по умолчанию, чтобы парсинг не падал при отсутствии
+ * отдельных полей в ответе сервера. Неизвестные поля игнорируются настройкой Moshi.
+ */
 data class UserPublic(
     val id: String = "",
     val email: String = "",
@@ -63,3 +68,29 @@ data class ApiErrorResponse(
     val error: String? = null,
     val message: String? = null
 )
+
+/** Типизированная категория ошибок API/сети для понятной обработки в UI. */
+enum class ApiErrorKind {
+    NETWORK,      // нет сети / DNS / соединение
+    TIMEOUT,      // таймаут
+    UNAUTHORIZED, // 401
+    FORBIDDEN,    // 403
+    NOT_FOUND,    // 404
+    VALIDATION,   // 400/422
+    CONFLICT,     // 409
+    RATE_LIMIT,   // 429
+    SERVER,       // 5xx
+    PROTOCOL,     // неожиданный ответ/парсинг
+    UNKNOWN
+}
+
+/**
+ * Типизированная ошибка CorePair API с понятным сообщением для пользователя.
+ * Сообщение [userMessage] безопасно показывать в UI (без секретов).
+ */
+class CorePairApiException(
+    val kind: ApiErrorKind,
+    val userMessage: String,
+    val httpCode: Int? = null,
+    cause: Throwable? = null
+) : Exception(userMessage, cause)
