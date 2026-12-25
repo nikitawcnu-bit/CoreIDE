@@ -53,7 +53,7 @@ jobs:
             . -> target
           key: release-${{ matrix.target }}
           cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
 
       - name: Install Linux deps
         if: matrix.os == 'linux'

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -61,72 +62,77 @@ import java.util.Locale
 fun ConnectScreen(state: AppUiState, vm: AppViewModel) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            GlassPanel(title = "Server connection") {
+            GlassPanel(title = "Подключение к серверу") {
                 Text(
-                    "Connect this app to the CorePair server running on your desktop or local network.",
-                    color = CpTextMuted,
+                    "Подключите приложение к серверу CorePair на вашем компьютере или в локальной сети.",
+                    color = cpTextSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = state.serverUrl,
                     onValueChange = vm::onServerUrlChange,
-                    label = { Text("CorePair server URL") },
+                    label = { Text("Адрес сервера CorePair") },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Cloud, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth(),
                     supportingText = {
-                        Text("Emulator: http://10.0.2.2:8787  |  Phone: http://<PC-LAN-IP>:8787")
+                        Text("Эмулятор: http://10.0.2.2:8787  |  Телефон: http://<IP-ПК>:8787")
                     }
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = vm::saveServerAndCheck, enabled = !state.busy) {
+                    Button(
+                        onClick = vm::saveServerAndCheck,
+                        enabled = !state.busy,
+                        modifier = Modifier.cpTouchTarget
+                    ) {
                         Icon(Icons.Default.Dns, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text(if (state.hasServerInfo) "Recheck" else "Save / Check")
+                        Text(if (state.hasServerInfo) "Проверить снова" else "Сохранить и проверить")
                     }
                     OutlinedButton(
                         onClick = { vm.onServerUrlChange("http://10.0.2.2:8787") },
-                        enabled = !state.busy
+                        enabled = !state.busy,
+                        modifier = Modifier.cpTouchTarget
                     ) {
-                        Text("Use emulator default")
+                        Text("Адрес эмулятора")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Tip: on a physical phone, use your PC's LAN IP and allow port 8787 through the firewall.",
-                    color = CpTextMuted,
+                    "Совет: на реальном телефоне укажите LAN-IP компьютера и откройте порт 8787 в брандмауэре.",
+                    color = cpTextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         }
         item {
-            GlassPanel(title = "Connection status") {
+            GlassPanel(title = "Состояние подключения") {
                 val cfg = state.config
                 val health = state.health
                 if (cfg == null && health == null) {
                     EmptyState(
                         icon = Icons.Default.Info,
-                        title = "Not connected yet",
-                        body = "Enter the server URL and tap Save / Check. This confirms the server is reachable and shows which auth mode is active."
+                        title = "Подключение ещё не настроено",
+                        body = "Введите адрес сервера и нажмите «Сохранить и проверить». Мы убедимся, что сервер доступен, и покажем режим авторизации."
                     )
                 } else {
                     val mode = cfg?.mode ?: health?.auth_mode ?: "-"
                     val supa = cfg?.supabase_configured ?: health?.supabase_configured
-                    StatusLine("Auth mode", modeLabel(mode))
-                    StatusLine("Supabase configured", when (supa) {
-                        null -> "unknown"
-                        true -> "yes"
-                        false -> "no (local/dev mode)"
+                    StatusLine("Режим авторизации", modeLabel(mode))
+                    StatusLine("Supabase настроен", when (supa) {
+                        null -> "неизвестно"
+                        true -> "да"
+                        false -> "нет (локальный режим)"
                     })
-                    StatusLine("Supabase URL", cfg?.supabase_url?.ifBlank { "(not set)" } ?: "(not set)")
+                    StatusLine("URL Supabase", cfg?.supabase_url?.ifBlank { "(не задан)" } ?: "(не задан)")
                     if (health != null) {
-                        StatusLine("Health", health.status.ifBlank { "-" })
-                        StatusLine("Service", "${health.service} ${health.version}".trim().ifBlank { "-" })
-                        StatusLine("Uptime", formatUptime(health.uptime_seconds))
+                        StatusLine("Здоровье сервера", healthStatusLabel(health.status))
+                        StatusLine("Сервис", "${health.service} ${health.version}".trim().ifBlank { "-" })
+                        StatusLine("Время работы", formatUptime(health.uptime_seconds))
                     } else {
-                        StatusLine("Health", "Unavailable (config loaded)")
+                        StatusLine("Здоровье сервера", "Недоступно (конфигурация загружена)")
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -134,8 +140,8 @@ fun ConnectScreen(state: AppUiState, vm: AppViewModel) {
                 if (state.hasServerInfo && !state.busy && state.lastError.isBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Next: open Account to sign in, then Pairing to link this phone to your desktop agent.",
-                        color = CpTextMuted,
+                        "Дальше: откройте «Аккаунт», чтобы войти, затем «Сопряжение», чтобы привязать телефон к агенту на ПК.",
+                        color = cpTextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -151,32 +157,41 @@ fun AccountScreen(state: AppUiState, vm: AppViewModel) {
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            GlassPanel(title = "Account") {
+            GlassPanel(title = "Аккаунт") {
                 if (signedIn) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = CpSuccess, modifier = Modifier.size(20.dp))
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = cpSuccessColor,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text("Signed in", color = CpSuccess, fontWeight = FontWeight.SemiBold)
+                        Text("Вы вошли в аккаунт", color = cpSuccessColor, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(8.dp))
                     StatusLine("Email", state.savedEmail.ifBlank { "-" })
-                    StatusLine("Display name", state.savedDisplayName.ifBlank { "-" })
-                    StatusLine("Auth mode", state.savedMode.ifBlank { "-" })
-                    Spacer(Modifier.height(10.dp))
+                    StatusLine("Имя", state.savedDisplayName.ifBlank { "-" })
+                    StatusLine("Режим авторизации", state.savedMode.ifBlank { "-" })
+                    Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = vm::loadProfile, enabled = !state.busy) { Text("Refresh profile") }
-                        OutlinedButton(onClick = vm::logout, enabled = !state.busy) { Text("Sign out") }
+                        OutlinedButton(onClick = vm::loadProfile, enabled = !state.busy, modifier = Modifier.cpTouchTarget) {
+                            Text("Обновить профиль")
+                        }
+                        OutlinedButton(onClick = vm::logout, enabled = !state.busy, modifier = Modifier.cpTouchTarget) {
+                            Text("Выйти")
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "You can continue to Pairing to link this phone with a desktop agent.",
-                        color = CpTextMuted,
+                        "Можно перейти к «Сопряжению», чтобы привязать этот телефон к агенту на компьютере.",
+                        color = cpTextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else {
                     Text(
-                        "Sign in with the same account used by your desktop CorePair agent.",
-                        color = CpTextMuted,
+                        "Войдите под тем же аккаунтом, который использует агент CorePair на компьютере.",
+                        color = cpTextSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(12.dp))
@@ -192,26 +207,26 @@ fun AccountScreen(state: AppUiState, vm: AppViewModel) {
                     OutlinedTextField(
                         value = state.password,
                         onValueChange = vm::onPasswordChange,
-                        label = { Text("Password") },
+                        label = { Text("Пароль") },
                         singleLine = true,
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                         trailingIcon = {
-                            IconButton(onClick = { showPassword = !showPassword }) {
+                            IconButton(onClick = { showPassword = !showPassword }, modifier = Modifier.cpTouchTarget) {
                                 Icon(
                                     imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (showPassword) "Hide password" else "Show password"
+                                    contentDescription = if (showPassword) "Скрыть пароль" else "Показать пароль"
                                 )
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text("For a new account, use at least 6 characters.") }
+                        supportingText = { Text("Для нового аккаунта пароль должен быть не короче 6 символов.") }
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = state.displayName,
                         onValueChange = vm::onDisplayNameChange,
-                        label = { Text("Display name (optional, for register)") },
+                        label = { Text("Имя (необязательно, для регистрации)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -219,17 +234,19 @@ fun AccountScreen(state: AppUiState, vm: AppViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = vm::login,
-                            enabled = !state.busy && state.email.isNotBlank() && state.password.isNotBlank()
-                        ) { Text("Sign in") }
+                            enabled = !state.busy && state.email.isNotBlank() && state.password.isNotBlank(),
+                            modifier = Modifier.cpTouchTarget
+                        ) { Text("Войти") }
                         OutlinedButton(
                             onClick = vm::register,
-                            enabled = !state.busy && state.email.isNotBlank() && state.password.isNotBlank()
-                        ) { Text("Create account") }
+                            enabled = !state.busy && state.email.isNotBlank() && state.password.isNotBlank(),
+                            modifier = Modifier.cpTouchTarget
+                        ) { Text("Создать аккаунт") }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "If the server uses Supabase, email confirmation may be required before the first sign-in.",
-                        color = CpTextMuted,
+                        "Если сервер использует Supabase, перед первым входом может потребоваться подтверждение email.",
+                        color = cpTextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -239,10 +256,10 @@ fun AccountScreen(state: AppUiState, vm: AppViewModel) {
         }
         if (signedIn) {
             item {
-                GlassPanel(title = "Switch account") {
+                GlassPanel(title = "Сменить аккаунт") {
                     Text(
-                        "To use a different account, sign out first. Your server URL and pairing history on this device stay saved.",
-                        color = CpTextMuted,
+                        "Чтобы использовать другой аккаунт, сначала выйдите из текущего. Адрес сервера и история сопряжения на этом устройстве сохранятся.",
+                        color = cpTextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -281,40 +298,45 @@ fun PairingScreen(state: AppUiState, vm: AppViewModel) {
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            GlassPanel(title = "Pair this phone") {
+            GlassPanel(title = "Сопряжение телефона") {
                 Text(
-                    "Link this phone to a CorePair desktop agent. The code is short-lived and safe to retry.",
-                    color = CpTextMuted,
+                    "Привяжите этот телефон к агенту CorePair на компьютере. Код действует ограниченное время — при необходимости его можно создать заново.",
+                    color = cpTextSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(10.dp))
-                StepLine("1", "Create a pairing code on this phone.")
-                StepLine("2", "Open CorePair agent on your PC and enter the code.")
-                StepLine("3", "Wait for confirmation (this screen checks automatically).")
+                StepLine("1", "Создайте код сопряжения на этом телефоне.")
+                StepLine("2", "Откройте агент CorePair на ПК и введите код.")
+                StepLine("3", "Дождитесь подтверждения (этот экран проверяет статус автоматически).")
                 if (!state.isSignedIn) {
                     Spacer(Modifier.height(10.dp))
                     InfoBanner(
-                        text = "Tip: sign in on the Account tab first if your setup requires an account. Pairing can still work on local/dev servers.",
-                        color = CpWarn
+                        text = "Совет: если в вашей конфигурации требуется аккаунт, сначала войдите на вкладке «Аккаунт». На локальном сервере сопряжение может работать и без входа.",
+                        color = cpWarnColor
                     )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = vm::createPairCode, enabled = !state.busy) {
-                        Text(if (state.pairCode.isBlank() || isExpired || isConfirmed) "Create pairing code" else "Create new code")
+                    Button(onClick = vm::createPairCode, enabled = !state.busy, modifier = Modifier.cpTouchTarget) {
+                        Text(if (state.pairCode.isBlank() || isExpired || isConfirmed) "Создать код" else "Новый код")
                     }
                     OutlinedButton(
                         onClick = { vm.pollPairStatus(manual = true) },
-                        enabled = !state.busy && state.pairDeviceCode.isNotBlank()
+                        enabled = !state.busy && state.pairDeviceCode.isNotBlank(),
+                        modifier = Modifier.cpTouchTarget
                     ) {
-                        Text("Check now")
+                        Text("Проверить сейчас")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = vm::refreshAgents, enabled = !state.busy) { Text("Refresh agents") }
+                    OutlinedButton(onClick = vm::refreshAgents, enabled = !state.busy, modifier = Modifier.cpTouchTarget) {
+                        Text("Обновить агентов")
+                    }
                     if (state.pairCode.isNotBlank() || state.pairDeviceCode.isNotBlank()) {
-                        TextButton(onClick = vm::clearPairingSession, enabled = !state.busy) { Text("Clear session") }
+                        TextButton(onClick = vm::clearPairingSession, enabled = !state.busy, modifier = Modifier.cpTouchTarget) {
+                            Text("Сбросить сессию")
+                        }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -322,23 +344,23 @@ fun PairingScreen(state: AppUiState, vm: AppViewModel) {
             }
         }
         item {
-            GlassPanel(title = "Pairing code") {
+            GlassPanel(title = "Код сопряжения") {
                 if (state.pairCode.isBlank()) {
                     EmptyState(
                         icon = Icons.Default.Link,
-                        title = "No active pairing code",
-                        body = "Tap \"Create pairing code\" to generate a code. Then enter it in the desktop CorePair agent."
+                        title = "Активного кода нет",
+                        body = "Нажмите «Создать код», чтобы получить код сопряжения. Затем введите его в агенте CorePair на компьютере."
                     )
                 } else {
                     val (badgeLabel, badgeColor, badgeIcon) = when {
-                        isConfirmed -> Triple("Confirmed", CpSuccess, Icons.Default.CheckCircle)
-                        isExpired -> Triple("Expired", CpDanger, Icons.Default.ErrorOutline)
-                        isPending -> Triple("Pending confirmation", CpAccent2, Icons.Default.Info)
-                        else -> Triple(pairStatus.ifBlank { "Unknown" }, CpTextMuted, Icons.Default.Info)
+                        isConfirmed -> Triple("Подтверждено", cpSuccessColor, Icons.Default.CheckCircle)
+                        isExpired -> Triple("Срок действия истёк", cpDangerColor, Icons.Default.ErrorOutline)
+                        isPending -> Triple("Ожидает подтверждения", cpAccentSecondary, Icons.Default.Info)
+                        else -> Triple(pairStatus.ifBlank { "Неизвестно" }, cpTextSecondary, Icons.Default.Info)
                     }
                     StatusBadge(label = badgeLabel, color = badgeColor, icon = badgeIcon)
                     Spacer(Modifier.height(10.dp))
-                    Text("Code for desktop agent", color = CpTextMuted, style = MaterialTheme.typography.labelLarge)
+                    Text("Код для ввода на компьютере", color = cpTextSecondary, style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SelectionContainer(modifier = Modifier.weight(1f)) {
@@ -346,39 +368,58 @@ fun PairingScreen(state: AppUiState, vm: AppViewModel) {
                                 text = state.pairCode,
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isExpired) CpTextMuted else CpAccent,
+                                color = if (isExpired) cpTextSecondary else cpAccent,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
-                        IconButton(onClick = {
-                            clipboard.setText(AnnotatedString(state.pairCode))
-                            copied = true
-                        }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy code", tint = CpAccent)
+                        IconButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(state.pairCode))
+                                copied = true
+                            },
+                            modifier = Modifier.cpTouchTarget
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Скопировать код", tint = cpAccent)
                         }
                     }
                     if (copied) {
-                        Text("Code copied.", color = CpSuccess, style = MaterialTheme.typography.bodySmall)
+                        Text("Код скопирован.", color = cpSuccessColor, style = MaterialTheme.typography.bodySmall)
                     }
                     if (state.pairExpiresIn > 0 && !isConfirmed) {
                         Spacer(Modifier.height(4.dp))
-                        Text("Expires in about ${state.pairExpiresIn} seconds.", color = CpTextMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Срок действия: около ${state.pairExpiresIn} сек.",
+                            color = cpTextSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     if (state.pairPollMessage.isNotBlank()) {
-                        Text(state.pairPollMessage, color = CpText, style = MaterialTheme.typography.bodyMedium)
+                        Text(state.pairPollMessage, color = cpTextPrimary, style = MaterialTheme.typography.bodyMedium)
                     }
                     if (isPending) {
                         Spacer(Modifier.height(6.dp))
-                        Text("Auto-checking every 5 seconds while this screen is open.", color = CpTextMuted, style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = cpAccentSecondary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Автопроверка каждые 5 секунд, пока открыт этот экран.",
+                                color = cpTextSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                     if (isExpired) {
                         Spacer(Modifier.height(8.dp))
-                        InfoBanner("This code is no longer valid. Create a new pairing code and enter it on the desktop again.", CpWarn)
+                        InfoBanner("Код больше не действует. Создайте новый код и введите его на компьютере.", cpWarnColor)
                     }
                     if (isConfirmed) {
                         Spacer(Modifier.height(8.dp))
-                        InfoBanner("Pairing complete. If the agent does not appear yet, tap \"Refresh agents\" or open the Agents tab.", CpSuccess)
+                        InfoBanner("Сопряжение завершено. Если агент ещё не появился, нажмите «Обновить агентов» или откройте вкладку «Агенты».", cpSuccessColor)
                     }
                 }
             }
@@ -390,30 +431,30 @@ fun PairingScreen(state: AppUiState, vm: AppViewModel) {
 fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            GlassPanel(title = "Paired agents") {
+            GlassPanel(title = "Подключённые агенты") {
                 Text(
-                    "Desktop agents registered on the selected CorePair server.",
-                    color = CpTextMuted,
+                    "Агенты на компьютере, зарегистрированные на выбранном сервере CorePair.",
+                    color = cpTextSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = vm::refreshAgents, enabled = !state.busy) {
+                    OutlinedButton(onClick = vm::refreshAgents, enabled = !state.busy, modifier = Modifier.cpTouchTarget) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Refresh")
+                        Text("Обновить")
                     }
                     if (state.busy) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = cpAccent)
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("Total: ${state.agents.size}", color = CpTextMuted)
+                    Text("Всего: ${state.agents.size}", color = cpTextSecondary, style = MaterialTheme.typography.labelLarge)
                 }
                 if (state.lastAgentsRefreshMs > 0L) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Last updated: ${formatTime(state.lastAgentsRefreshMs)}",
-                        color = CpTextMuted,
+                        "Обновлено: ${formatTime(state.lastAgentsRefreshMs)}",
+                        color = cpTextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -426,14 +467,14 @@ fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
                 GlassPanel {
                     EmptyState(
                         icon = Icons.Default.Dns,
-                        title = "No agents found",
-                        body = "If you just paired, tap Refresh. Otherwise check the server URL on Connect, then create a pairing code on the Pairing tab and confirm it in the desktop CorePair agent."
+                        title = "Агенты не найдены",
+                        body = "Если вы только что выполнили сопряжение, нажмите «Обновить». Иначе проверьте адрес сервера на вкладке «Подключение», затем создайте код на вкладке «Сопряжение» и подтвердите его в агенте на компьютере."
                     )
                 }
             }
         } else {
             items(state.agents, key = { agentKey(it) }) { agent ->
-                GlassPanel(title = agent.name.ifBlank { "Unnamed agent" }) {
+                GlassPanel(title = agent.name.ifBlank { "Агент без имени" }) {
                     val status = agent.status.ifBlank { "unknown" }
                     StatusBadge(
                         label = statusLabel(status),
@@ -441,13 +482,13 @@ fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
                         icon = if (status.equals("online", true) || status.equals("active", true)) Icons.Default.CheckCircle else Icons.Default.Info
                     )
                     Spacer(Modifier.height(8.dp))
-                    StatusLine("Platform", agent.platform.ifBlank { "-" })
-                    StatusLine("Status", status)
-                    StatusLine("Agent ID", agent.id.ifBlank { "-" })
-                    if (!agent.client_version.isNullOrBlank()) StatusLine("Client version", agent.client_version)
-                    if (agent.capabilities.isNotEmpty()) StatusLine("Capabilities", agent.capabilities.joinToString(", "))
-                    if (!agent.paired_at.isNullOrBlank()) StatusLine("Paired at", agent.paired_at)
-                    if (!agent.last_seen_at.isNullOrBlank()) StatusLine("Last seen", agent.last_seen_at)
+                    StatusLine("Платформа", agent.platform.ifBlank { "-" })
+                    StatusLine("Статус", statusLabel(status))
+                    StatusLine("ID агента", agent.id.ifBlank { "-" })
+                    if (!agent.client_version.isNullOrBlank()) StatusLine("Версия клиента", agent.client_version)
+                    if (agent.capabilities.isNotEmpty()) StatusLine("Возможности", agent.capabilities.joinToString(", "))
+                    if (!agent.paired_at.isNullOrBlank()) StatusLine("Связан", agent.paired_at)
+                    if (!agent.last_seen_at.isNullOrBlank()) StatusLine("Последний контакт", agent.last_seen_at)
                 }
             }
         }
@@ -464,67 +505,70 @@ fun StatusScreen(state: AppUiState, vm: AppViewModel) {
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            GlassPanel(title = "Current state") {
-                StatusLine("Status", state.status)
-                StatusLine("Busy", if (state.busy) "yes" else "no")
-                StatusLine("Last error", state.lastError.ifBlank { "none" })
+            GlassPanel(title = "Текущее состояние") {
+                StatusLine("Статус", state.status)
+                StatusLine("Выполняется операция", if (state.busy) "да" else "нет")
+                StatusLine("Последняя ошибка", state.lastError.ifBlank { "нет" })
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = vm::clearError, enabled = state.lastError.isNotBlank()) {
-                        Text("Clear error")
+                    OutlinedButton(onClick = vm::clearError, enabled = state.lastError.isNotBlank(), modifier = Modifier.cpTouchTarget) {
+                        Text("Очистить ошибку")
                     }
-                    OutlinedButton(onClick = {
-                        clipboard.setText(AnnotatedString(buildDiagnostics(state)))
-                        copied = true
-                    }) {
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(buildDiagnostics(state)))
+                            copied = true
+                        },
+                        modifier = Modifier.cpTouchTarget
+                    ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text(if (copied) "Copied" else "Copy diagnostics")
+                        Text(if (copied) "Скопировано" else "Копировать диагностику")
                     }
                 }
             }
         }
         item {
-            GlassPanel(title = "Connection") {
-                StatusLine("Server URL", state.serverUrl)
+            GlassPanel(title = "Подключение") {
+                StatusLine("Адрес сервера", state.serverUrl)
                 val cfg = state.config
                 val health = state.health
-                StatusLine("Server mode", modeLabel(cfg?.mode ?: health?.auth_mode ?: ""))
-                StatusLine("Supabase configured", when (cfg?.supabase_configured ?: health?.supabase_configured) {
-                    null -> "unknown"
-                    true -> "yes"
-                    false -> "no"
+                StatusLine("Режим сервера", modeLabel(cfg?.mode ?: health?.auth_mode ?: ""))
+                StatusLine("Supabase настроен", when (cfg?.supabase_configured ?: health?.supabase_configured) {
+                    null -> "неизвестно"
+                    true -> "да"
+                    false -> "нет"
                 })
-                StatusLine("Supabase URL", cfg?.supabase_url?.ifBlank { "(not set)" } ?: "(not set)")
+                StatusLine("URL Supabase", cfg?.supabase_url?.ifBlank { "(не задан)" } ?: "(не задан)")
                 if (health != null) {
-                    StatusLine("Health", health.status.ifBlank { "-" })
-                    StatusLine("Version", health.version.ifBlank { "-" })
-                    StatusLine("Uptime", formatUptime(health.uptime_seconds))
+                    StatusLine("Здоровье", healthStatusLabel(health.status))
+                    StatusLine("Версия", health.version.ifBlank { "-" })
+                    StatusLine("Аптайм", formatUptime(health.uptime_seconds))
                 } else {
-                    StatusLine("Health", "Not loaded")
+                    StatusLine("Здоровье", "Не загружено")
                 }
             }
         }
         item {
-            GlassPanel(title = "Session & pairing") {
-                StatusLine("Signed in", if (state.isSignedIn) "yes" else "no")
+            GlassPanel(title = "Сессия и сопряжение") {
+                StatusLine("Вход выполнен", if (state.isSignedIn) "да" else "нет")
                 StatusLine("Email", state.savedEmail.ifBlank { "-" })
-                StatusLine("Display name", state.savedDisplayName.ifBlank { "-" })
-                StatusLine("Session mode", state.savedMode.ifBlank { "-" })
-                StatusLine("Agents cached", state.agents.size.toString())
-                StatusLine("Last pair code", state.pairCode.ifBlank { "-" })
-                StatusLine("Pair status", state.pairStatus.ifBlank { "-" })
+                StatusLine("Имя", state.savedDisplayName.ifBlank { "-" })
+                StatusLine("Режим сессии", state.savedMode.ifBlank { "-" })
+                StatusLine("Агентов в кэше", state.agents.size.toString())
+                StatusLine("Последний код", state.pairCode.ifBlank { "-" })
+                StatusLine("Статус сопряжения", pairStatusLabel(state.pairStatus))
                 if (state.lastAgentsRefreshMs > 0L) {
-                    StatusLine("Agents refreshed", formatTime(state.lastAgentsRefreshMs))
+                    StatusLine("Агенты обновлены", formatTime(state.lastAgentsRefreshMs))
                 }
             }
         }
         item {
-            GlassPanel(title = "Troubleshooting") {
-                TroubleshootLine("Cannot connect", "Check server URL. Emulator uses 10.0.2.2; a real phone needs your PC LAN IP and open port 8787.")
-                TroubleshootLine("Sign-in fails", "Confirm email/password and server auth mode. If Supabase is enabled, confirm the email first.")
-                TroubleshootLine("No agents after pairing", "Refresh the Agents tab. Make sure the desktop agent is running and paired to the same server.")
-                TroubleshootLine("Pair code expired", "Create a new code and enter it on the desktop within the time limit.")
+            GlassPanel(title = "Что проверить, если не работает") {
+                TroubleshootLine("Не удаётся подключиться", "Проверьте адрес сервера. Для эмулятора — 10.0.2.2; для реального телефона — LAN-IP компьютера и открытый порт 8787.")
+                TroubleshootLine("Не получается войти", "Проверьте email/пароль и режим авторизации сервера. При Supabase подтвердите email перед входом.")
+                TroubleshootLine("После сопряжения нет агентов", "Обновите вкладку «Агенты». Убедитесь, что агент на ПК запущен и привязан к тому же серверу.")
+                TroubleshootLine("Код сопряжения истёк", "Создайте новый код и введите его на компьютере, пока он не истёк.")
             }
         }
     }
@@ -532,16 +576,21 @@ fun StatusScreen(state: AppUiState, vm: AppViewModel) {
 
 @Composable
 fun StatusLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Text(
             text = label,
-            color = CpTextMuted,
+            color = cpTextSecondary,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(0.9f)
         )
         Text(
             text = value,
-            color = CpText,
+            color = cpTextPrimary,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1.1f)
@@ -552,45 +601,68 @@ fun StatusLine(label: String, value: String) {
 @Composable
 private fun InlineStatus(state: AppUiState) {
     if (state.busy) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = cpAccent)
             Spacer(Modifier.width(10.dp))
-            Text(state.status, color = CpTextMuted, style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = state.status.ifBlank { "Загрузка…" },
+                color = cpTextSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     } else {
-        Text(
-            text = state.status,
-            color = if (state.lastError.isBlank()) CpTextMuted else CpWarn,
-            style = MaterialTheme.typography.bodySmall
-        )
+        val isError = state.lastError.isNotBlank()
+        val text = when {
+            isError -> "Ошибка: ${state.lastError}"
+            state.status.isNotBlank() -> state.status
+            else -> "Готово."
+        }
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {
+            if (isError) {
+                Icon(
+                    Icons.Default.ErrorOutline,
+                    contentDescription = null,
+                    tint = cpDangerColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                color = if (isError) cpDangerColor else cpTextSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 }
 
 @Composable
 private fun EmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Icon(icon, contentDescription = null, tint = CpTextMuted, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.height(8.dp))
-        Text(title, color = CpText, fontWeight = FontWeight.SemiBold)
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Icon(icon, contentDescription = null, tint = cpAccent, modifier = Modifier.size(32.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(title, color = cpTextPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        Text(body, color = CpTextMuted, style = MaterialTheme.typography.bodySmall)
+        Text(body, color = cpTextSecondary, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
 private fun StepLine(number: String, text: String) {
-    Row(modifier = Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-        Surface(color = Color(0x334CC9FF), shape = MaterialTheme.shapes.small) {
+    Row(modifier = Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+        Surface(color = cpAccent.copy(alpha = 0.14f), shape = MaterialTheme.shapes.small) {
             Text(
                 number,
-                color = CpAccent,
+                color = cpAccent,
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 fontWeight = FontWeight.Bold
             )
         }
         Spacer(Modifier.width(10.dp))
-        Text(text, color = CpTextMuted, style = MaterialTheme.typography.bodySmall)
+        Text(text, color = cpTextSecondary, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -602,7 +674,7 @@ private fun StatusBadge(
 ) {
     Surface(color = color.copy(alpha = 0.14f), shape = MaterialTheme.shapes.large) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
@@ -615,19 +687,20 @@ private fun StatusBadge(
 @Composable
 private fun InfoBanner(text: String, color: Color) {
     Surface(color = color.copy(alpha = 0.10f), shape = MaterialTheme.shapes.medium) {
-        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Default.WarningAmber, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text(text, color = CpText, style = MaterialTheme.typography.bodySmall)
+            Text(text, color = cpTextPrimary, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 @Composable
 private fun TroubleshootLine(problem: String, solution: String) {
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(problem, color = CpText, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
-        Text(solution, color = CpTextMuted, style = MaterialTheme.typography.bodySmall)
+    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+        Text(problem, color = cpTextPrimary, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(2.dp))
+        Text(solution, color = cpTextSecondary, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -637,35 +710,50 @@ private fun agentKey(agent: com.coreide.corepair.data.AgentDevice): String {
 
 private fun modeLabel(mode: String): String = when (mode.lowercase(Locale.ROOT)) {
     "supabase" -> "Supabase"
-    "local" -> "Local (dev)"
-    "" -> "unknown"
+    "local" -> "Локальный (разработка)"
+    "" -> "неизвестно"
     else -> mode
 }
 
 private fun statusLabel(status: String): String = when (status.lowercase(Locale.ROOT)) {
-    "online", "active" -> "Online"
-    "offline" -> "Offline"
-    "pending" -> "Pending"
-    "unknown", "" -> "Unknown"
+    "online", "active" -> "В сети"
+    "offline" -> "Не в сети"
+    "pending" -> "Ожидание"
+    "unknown", "" -> "Неизвестно"
     else -> status.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
 }
 
+private fun pairStatusLabel(status: String): String = when (status.lowercase(Locale.ROOT)) {
+    "pending" -> "Ожидает подтверждения"
+    "confirmed" -> "Подтверждено"
+    "expired" -> "Срок действия истёк"
+    "" -> "-"
+    else -> status
+}
+
+private fun healthStatusLabel(status: String): String = when (status.lowercase(Locale.ROOT)) {
+    "ok" -> "OK"
+    "" -> "-"
+    else -> status
+}
+
+@Composable
 private fun agentStatusColor(status: String): Color = when (status.lowercase(Locale.ROOT)) {
-    "online", "active" -> CpSuccess
-    "offline" -> CpDanger
-    "pending" -> CpWarn
-    else -> CpTextMuted
+    "online", "active" -> cpSuccessColor
+    "offline" -> cpDangerColor
+    "pending" -> cpWarnColor
+    else -> cpTextSecondary
 }
 
 private fun formatUptime(seconds: Long): String {
-    if (seconds <= 0) return "0s"
+    if (seconds <= 0) return "0 с"
     val h = seconds / 3600
     val m = (seconds % 3600) / 60
     val s = seconds % 60
     return when {
-        h > 0 -> "${h}h ${m}m ${s}s"
-        m > 0 -> "${m}m ${s}s"
-        else -> "${s}s"
+        h > 0 -> "${h} ч ${m} мин ${s} с"
+        m > 0 -> "${m} мин ${s} с"
+        else -> "${s} с"
     }
 }
 

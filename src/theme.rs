@@ -57,6 +57,24 @@ pub struct MaterialTheme {
     pub glass_panel: Color32,
     pub glass_panel_hover: Color32,
     pub glass_panel_active: Color32,
+    /// Card-level glass (between panel and modal in emphasis).
+    pub glass_card: Color32,
+    /// Modal/dialog glass (most opaque/elevated glass layer).
+    pub glass_modal: Color32,
+    /// Top sheen tint for glass gradients (light upper edge).
+    pub glass_sheen_top: Color32,
+    /// Bottom sheen tint for glass gradients (slightly deeper lower edge).
+    pub glass_sheen_bottom: Color32,
+    /// Subtle inner glow for active/focused elements.
+    pub glass_inner_glow: Color32,
+    /// Soft outer shadow for panels/cards.
+    pub shadow_soft: Color32,
+    /// Stronger outer shadow for popovers/modals.
+    pub shadow_strong: Color32,
+
+    // Accent gradient stops (for primary buttons / accent surfaces)
+    pub accent_gradient_top: Color32,
+    pub accent_gradient_bottom: Color32,
 
     // Semantic status
     pub ok: Color32,
@@ -283,6 +301,53 @@ impl MaterialTheme {
             if dark { 236 } else { 244 },
         );
 
+        // Multi-layer glass stack (window -> panel -> card -> modal).
+        let glass_card = with_alpha(
+            mix(glass_panel, surface_container_highest, if dark { 0.22 } else { 0.18 }),
+            if dark { 214 } else { 232 },
+        );
+        let glass_modal = with_alpha(
+            mix(surface_container_high, background, 0.14),
+            if dark { 242 } else { 246 },
+        );
+        let glass_sheen_top = if dark {
+            Color32::from_rgba_unmultiplied(255, 255, 255, 26)
+        } else {
+            Color32::from_rgba_unmultiplied(255, 255, 255, 188)
+        };
+        let glass_sheen_bottom = if dark {
+            Color32::from_rgba_unmultiplied(0, 0, 0, 34)
+        } else {
+            Color32::from_rgba_unmultiplied(40, 48, 64, 14)
+        };
+        let glass_inner_glow = if dark {
+            with_alpha(mix(primary, Color32::from_rgb(255, 255, 255), 0.25), 28)
+        } else {
+            with_alpha(mix(primary, Color32::from_rgb(255, 255, 255), 0.35), 34)
+        };
+        let shadow_soft = if dark {
+            Color32::from_rgba_unmultiplied(0, 0, 0, 72)
+        } else {
+            Color32::from_rgba_unmultiplied(24, 28, 36, 22)
+        };
+        let shadow_strong = if dark {
+            Color32::from_rgba_unmultiplied(0, 0, 0, 128)
+        } else {
+            Color32::from_rgba_unmultiplied(20, 24, 32, 40)
+        };
+
+        // Accent "specular" gradient for primary buttons.
+        let accent_gradient_top = if dark {
+            mix(primary_container, Color32::from_rgb(255, 255, 255), 0.16)
+        } else {
+            mix(primary_container, Color32::from_rgb(255, 255, 255), 0.28)
+        };
+        let accent_gradient_bottom = if dark {
+            mix(primary_container, primary, 0.22)
+        } else {
+            mix(primary_container, primary, 0.12)
+        };
+
         // Status roles with containers (readable in both themes).
         let ok = if dark {
             Color32::from_rgb(134, 196, 156)
@@ -387,6 +452,15 @@ impl MaterialTheme {
             glass_panel,
             glass_panel_hover,
             glass_panel_active,
+            glass_card,
+            glass_modal,
+            glass_sheen_top,
+            glass_sheen_bottom,
+            glass_inner_glow,
+            shadow_soft,
+            shadow_strong,
+            accent_gradient_top,
+            accent_gradient_bottom,
             ok,
             on_ok,
             ok_container,
@@ -488,10 +562,7 @@ impl MaterialTheme {
                 radius: UiTokens::RADIUS.xl,
             },
             GlassKind::Modal => GlassStyle {
-                fill: with_alpha(
-                    mix(self.surface_container_high, self.background, 0.18),
-                    if self.dark { 240 } else { 246 },
-                ),
+                fill: self.glass_modal,
                 stroke: with_alpha(self.outline_variant, if self.dark { 210 } else { 225 }),
                 highlight: with_alpha(self.glass_highlight, if self.dark { 18 } else { 160 }),
                 shadow: self.shadow,
@@ -533,6 +604,125 @@ impl MaterialTheme {
     /// Focus ring/stroke color with enough visibility on layered surfaces.
     pub fn focus_ring(&self) -> Color32 {
         with_alpha(self.primary, if self.dark { 190 } else { 170 })
+    }
+
+    /// Slightly subtler focus ring for dense controls.
+    pub fn focus_ring_subtle(&self) -> Color32 {
+        with_alpha(self.primary, if self.dark { 140 } else { 120 })
+    }
+
+    /// Convenience: hover overlay applied over a base fill.
+    pub fn hovered(&self, base: Color32) -> Color32 {
+        apply_state(base, self.state_hover)
+    }
+
+    /// Convenience: pressed overlay applied over a base fill.
+    pub fn pressed(&self, base: Color32) -> Color32 {
+        apply_state(base, self.state_pressed)
+    }
+
+    /// Convenience: selected overlay applied over a base fill.
+    pub fn selected(&self, base: Color32) -> Color32 {
+        apply_state(base, self.state_selected)
+    }
+
+    /// Multi-layer glass fill for a specific role.
+    /// This complements `glass_style` with explicit layer tokens.
+    pub fn glass_fill(&self, kind: GlassKind) -> Color32 {
+        match kind {
+            GlassKind::Sidebar => with_alpha(self.glass_panel, if self.dark { 184 } else { 218 }),
+            GlassKind::Panel => self.glass_panel,
+            GlassKind::Popover => with_alpha(
+                mix(self.glass_panel, self.surface_container_highest, 0.24),
+                if self.dark { 228 } else { 240 },
+            ),
+            GlassKind::Modal => self.glass_modal,
+        }
+    }
+
+    /// Glass gradient stops for "liquid" surfaces: light top edge, slightly deeper bottom.
+    /// Intended for manual painting (egui has no native backdrop blur/gradient fill helper here).
+    pub fn glass_gradient(&self, kind: GlassKind) -> GlassGradient {
+        let base = self.glass_fill(kind);
+        let top = mix(self.glass_sheen_top, base, if self.dark { 0.72 } else { 0.55 });
+        let bottom = mix(self.glass_sheen_bottom, base, if self.dark { 0.78 } else { 0.86 });
+        let edge = with_alpha(
+            mix(Color32::from_rgb(255, 255, 255), self.glass_highlight, 0.35),
+            if self.dark { 34 } else { 150 },
+        );
+        GlassGradient { top, bottom, edge }
+    }
+
+    /// Accent gradient for primary/selected surfaces (specular "glass" sheen).
+    pub fn accent_gradient(&self) -> AccentGradient {
+        AccentGradient {
+            top: self.accent_gradient_top,
+            bottom: self.accent_gradient_bottom,
+            sheen: with_alpha(
+                Color32::from_rgb(255, 255, 255),
+                if self.dark { 34 } else { 96 },
+            ),
+            border: with_alpha(mix(self.primary, Color32::from_rgb(255, 255, 255), 0.25), if self.dark { 120 } else { 150 }),
+        }
+    }
+
+    /// Softer accent gradient for secondary/tinted surfaces.
+    pub fn accent_gradient_subtle(&self) -> AccentGradient {
+        let base_top = mix(self.glass_panel, self.primary, if self.dark { 0.10 } else { 0.06 });
+        let base_bottom = mix(self.glass_panel, self.primary, if self.dark { 0.18 } else { 0.10 });
+        AccentGradient {
+            top: with_alpha(base_top, if self.dark { 220 } else { 236 }),
+            bottom: with_alpha(base_bottom, if self.dark { 235 } else { 244 }),
+            sheen: with_alpha(Color32::from_rgb(255, 255, 255), if self.dark { 18 } else { 70 }),
+            border: with_alpha(mix(self.glass_border, self.primary, 0.20), if self.dark { 120 } else { 140 }),
+        }
+    }
+
+    /// Outer shadow spec for a surface kind.
+    pub fn shadow_spec(&self, kind: ShadowKind) -> ShadowSpec {
+        match kind {
+            ShadowKind::Panel => ShadowSpec {
+                color: self.shadow_soft,
+                blur: 18.0,
+                spread: 0.0,
+                offset_y: 8.0,
+            },
+            ShadowKind::Popover => ShadowSpec {
+                color: self.shadow_strong,
+                blur: 28.0,
+                spread: 0.0,
+                offset_y: 14.0,
+            },
+            ShadowKind::Modal => ShadowSpec {
+                color: with_alpha(self.shadow_strong, if self.dark { 150 } else { 56 }),
+                blur: 36.0,
+                spread: 0.0,
+                offset_y: 18.0,
+            },
+        }
+    }
+
+    /// Inner glow for active/selected interactive elements.
+    pub fn inner_glow(&self, emphasized: bool) -> Color32 {
+        if emphasized {
+            with_alpha(
+                mix(self.primary, Color32::from_rgb(255, 255, 255), if self.dark { 0.18 } else { 0.28 }),
+                if self.dark { 42 } else { 48 },
+            )
+        } else {
+            self.glass_inner_glow
+        }
+    }
+
+    /// Border color for interactive states.
+    pub fn interactive_stroke(&self, state: InteractiveState) -> Color32 {
+        match state {
+            InteractiveState::Rest => self.glass_border,
+            InteractiveState::Hover => with_alpha(mix(self.glass_border, self.primary, 0.35), if self.dark { 150 } else { 165 }),
+            InteractiveState::Active => with_alpha(mix(self.primary, self.glass_highlight, 0.20), if self.dark { 170 } else { 150 }),
+            InteractiveState::Focused => self.focus_ring(),
+            InteractiveState::Disabled => with_alpha(self.outline_variant, if self.dark { 90 } else { 120 }),
+        }
     }
 }
 
@@ -577,6 +767,24 @@ pub enum StatusKind {
     Error,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum ShadowKind {
+    Panel,
+    Popover,
+    Modal,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum InteractiveState {
+    Rest,
+    Hover,
+    Active,
+    Focused,
+    Disabled,
+}
+
 #[derive(Clone, Copy, Debug)]
 #[allow(dead_code)]
 pub struct GlassStyle {
@@ -585,6 +793,35 @@ pub struct GlassStyle {
     pub highlight: Color32,
     pub shadow: Color32,
     pub radius: u8,
+}
+
+/// Gradient stops for a glass surface (top/bottom) + edge highlight.
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
+pub struct GlassGradient {
+    pub top: Color32,
+    pub bottom: Color32,
+    pub edge: Color32,
+}
+
+/// Accent gradient for primary actions.
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
+pub struct AccentGradient {
+    pub top: Color32,
+    pub bottom: Color32,
+    pub sheen: Color32,
+    pub border: Color32,
+}
+
+/// Shadow recipe (for egui Shadow / manual painting).
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
+pub struct ShadowSpec {
+    pub color: Color32,
+    pub blur: f32,
+    pub spread: f32,
+    pub offset_y: f32,
 }
 
 /// UI design tokens (spacing, radius, typography, elevation, motion).
@@ -623,6 +860,22 @@ impl UiTokens {
         title: 20.0,
         headline: 24.0,
         code: 13.0,
+    };
+
+    /// Role-based type scale with line heights (px). `tabular` marks numeric/data roles
+    /// that should prefer tabular figures where the font/runtime supports it.
+    pub const TYPE_ROLE: TypographyRoleTokens = TypographyRoleTokens {
+        micro: TypeRoleSpec { size: 11.0, line_height: 14.0, tabular: false },
+        caption: TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: false },
+        body: TypeRoleSpec { size: 14.0, line_height: 20.0, tabular: false },
+        body_sm: TypeRoleSpec { size: 13.0, line_height: 18.0, tabular: false },
+        title_sm: TypeRoleSpec { size: 16.0, line_height: 22.0, tabular: false },
+        title: TypeRoleSpec { size: 20.0, line_height: 28.0, tabular: false },
+        headline: TypeRoleSpec { size: 24.0, line_height: 32.0, tabular: false },
+        code: TypeRoleSpec { size: 13.0, line_height: 18.0, tabular: false },
+        code_sm: TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: false },
+        metric: TypeRoleSpec { size: 20.0, line_height: 24.0, tabular: true },
+        line_number: TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: true },
     };
 
     pub const ELEVATION: ElevationTokens = ElevationTokens {
@@ -674,6 +927,33 @@ pub struct TypographyTokens {
     pub title: f32,
     pub headline: f32,
     pub code: f32,
+}
+
+/// A single type role with recommended line height and tabular-numeric hint.
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
+pub struct TypeRoleSpec {
+    pub size: f32,
+    pub line_height: f32,
+    /// Prefer tabular figures for aligned numbers (line numbers, counters, metrics).
+    pub tabular: bool,
+}
+
+/// Role-based typography tokens for consistent hierarchy.
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
+pub struct TypographyRoleTokens {
+    pub micro: TypeRoleSpec,
+    pub caption: TypeRoleSpec,
+    pub body: TypeRoleSpec,
+    pub body_sm: TypeRoleSpec,
+    pub title_sm: TypeRoleSpec,
+    pub title: TypeRoleSpec,
+    pub headline: TypeRoleSpec,
+    pub code: TypeRoleSpec,
+    pub code_sm: TypeRoleSpec,
+    pub metric: TypeRoleSpec,
+    pub line_number: TypeRoleSpec,
 }
 
 #[derive(Clone, Copy, Debug)]

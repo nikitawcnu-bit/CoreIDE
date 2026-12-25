@@ -678,8 +678,12 @@ impl eframe::App for CoreIdeApp {
         }
 
         // Top bar
-        egui::TopBottomPanel::top("top_bar")
-            .frame(egui::Frame::new().fill(t.surface_container_low).inner_margin(egui::Margin::symmetric(14, 10)).stroke(Stroke::new(1.0_f32, t.outline_variant)))
+        let top_panel = egui::TopBottomPanel::top("top_bar")
+            .frame(
+                glass_frame(&t, t.glass_panel, 0, true)
+                    .inner_margin(egui::Margin::symmetric(14, 10))
+                    .stroke(Stroke::new(1.0_f32, t.glass_border)),
+            )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("CoreIDE").size(22.0).strong().color(t.primary));
@@ -714,10 +718,18 @@ impl eframe::App for CoreIdeApp {
                 ui.add_space(2.0);
                 ui.label(RichText::new(&self.command_hint).small().color(t.on_surface_variant));
             });
+        let top_rect = top_panel.response.rect;
+        let top_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("top_glass_sheen")));
+        paint_glass_sheen(&top_painter, top_rect, &t, 0);
+        paint_panel_glow(&top_painter, top_rect, &t, 0);
 
         // Status bar
-        egui::TopBottomPanel::bottom("status_bar")
-            .frame(egui::Frame::new().fill(t.surface_container).inner_margin(egui::Margin::symmetric(14, 6)).stroke(Stroke::new(1.0_f32, t.outline_variant)))
+        let status_panel = egui::TopBottomPanel::bottom("status_bar")
+            .frame(
+                glass_frame(&t, t.glass_panel, 0, true)
+                    .inner_margin(egui::Margin::symmetric(14, 6))
+                    .stroke(Stroke::new(1.0_f32, t.glass_border)),
+            )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let dirty = self.active_tab().map(|tab| tab.dirty).unwrap_or(false);
@@ -747,13 +759,20 @@ impl eframe::App for CoreIdeApp {
                     });
                 });
             });
+        let status_rect = status_panel.response.rect;
+        let status_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("status_glass_sheen")));
+        paint_glass_sheen(&status_painter, status_rect, &t, 0);
 
         // Bottom panel
         if self.settings.show_bottom_panel {
-            egui::TopBottomPanel::bottom("bottom_panel")
+            let bottom_panel = egui::TopBottomPanel::bottom("bottom_panel")
                 .resizable(true)
                 .default_height(190.0)
-                .frame(egui::Frame::new().fill(t.surface_container_low).inner_margin(10.0).stroke(Stroke::new(1.0_f32, t.outline_variant)))
+                .frame(
+                    glass_frame(&t, t.glass_panel, 0, true)
+                        .inner_margin(10.0)
+                        .stroke(Stroke::new(1.0_f32, t.glass_border)),
+                )
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.bottom_tab, BottomTab::Terminal, "Terminal");
@@ -812,14 +831,21 @@ impl eframe::App for CoreIdeApp {
                         }
                     }
                 });
+            let bottom_rect = bottom_panel.response.rect;
+            let bottom_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("bottom_glass_sheen")));
+            paint_glass_sheen(&bottom_painter, bottom_rect, &t, 0);
         }
 
         // Sidebar
         if self.settings.show_sidebar {
-            egui::SidePanel::left("sidebar")
+            let side_panel = egui::SidePanel::left("sidebar")
                 .resizable(true)
                 .default_width(300.0)
-                .frame(egui::Frame::new().fill(t.surface).inner_margin(12.0).stroke(Stroke::new(1.0_f32, t.outline_variant)))
+                .frame(
+                    glass_frame(&t, t.glass_panel, 0, true)
+                        .inner_margin(12.0)
+                        .stroke(Stroke::new(1.0_f32, t.glass_border)),
+                )
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Explorer, "Explorer");
@@ -835,12 +861,23 @@ impl eframe::App for CoreIdeApp {
                         SidebarTab::Account => self.draw_account(ui, &t),
                     }
                 });
+            let side_rect = side_panel.response.rect;
+            let side_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("sidebar_glass_sheen")));
+            paint_glass_sheen(&side_painter, side_rect, &t, 0);
         }
 
         // Central editor
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(t.background).inner_margin(12.0))
             .show(ctx, |ui| {
+                // Ambient liquid-glass backdrop (subtle, keeps readability)
+                let bg_rect = ui.max_rect();
+                let bg = ui.painter().clone();
+                let ambient = egui::Rect::from_min_max(bg_rect.min, egui::pos2(bg_rect.max.x, bg_rect.min.y + 140.0));
+                bg.rect_filled(ambient, egui::CornerRadius::same(0), theme::with_alpha(theme::mix(t.primary, Color32::WHITE, if t.dark { 0.10 } else { 0.35 }), if t.dark { 10 } else { 26 }));
+                let ambient2 = egui::Rect::from_min_max(egui::pos2(bg_rect.min.x, bg_rect.min.y + 60.0), egui::pos2(bg_rect.max.x, bg_rect.min.y + 180.0));
+                bg.rect_filled(ambient2, egui::CornerRadius::same(0), theme::with_alpha(t.glass_highlight, if t.dark { 5 } else { 14 }));
+
                 self.draw_tabs(ui, &t);
                 ui.add_space(8.0);
 
@@ -863,10 +900,11 @@ impl eframe::App for CoreIdeApp {
                 // Editor header
                 {
                     let Some(tab) = self.tabs.get_mut(active) else { return; };
-                    egui::Frame::new()
-                        .fill(tclone.surface_container)
-                        .stroke(Stroke::new(1.0_f32, tclone.outline_variant))
+                    let header = egui::Frame::new()
+                        .fill(theme::with_alpha(theme::mix(tclone.glass_panel, tclone.surface_container, 0.35), if tclone.dark { 205 } else { 228 }))
+                        .stroke(Stroke::new(1.0_f32, tclone.glass_border))
                         .corner_radius(egui::CornerRadius::same(12))
+                        .shadow(glass_shadow(&tclone, false))
                         .inner_margin(egui::Margin::symmetric(10, 8))
                         .show(ui, |ui| {
                             ui.horizontal_wrapped(|ui| {
@@ -897,15 +935,17 @@ impl eframe::App for CoreIdeApp {
                                 });
                             });
                         });
+                    paint_glass_sheen(ui.painter(), header.response.rect, &tclone, 12);
                 }
 
                 // Find bar
                 if find_open_ui {
                     ui.add_space(6.0);
-                    egui::Frame::new()
-                        .fill(tclone.surface_container_high)
-                        .stroke(Stroke::new(1.0_f32, tclone.outline_variant))
+                    let find_frame = egui::Frame::new()
+                        .fill(theme::with_alpha(theme::mix(tclone.glass_panel, tclone.surface_container_high, 0.35), if tclone.dark { 215 } else { 232 }))
+                        .stroke(Stroke::new(1.0_f32, tclone.glass_border))
                         .corner_radius(egui::CornerRadius::same(10))
+                        .shadow(glass_shadow(&tclone, false))
                         .inner_margin(egui::Margin::symmetric(10, 8))
                         .show(ui, |ui| {
                             ui.horizontal_wrapped(|ui| {
@@ -936,6 +976,7 @@ impl eframe::App for CoreIdeApp {
                                 ui.label(RichText::new(label).small().color(if count == 0 && !self.find_query.is_empty() { tclone.warn } else { tclone.on_surface_variant }));
                             });
                         });
+                    paint_glass_sheen(ui.painter(), find_frame.response.rect, &tclone, 10);
                 }
 
                 if find_close_clicked { self.find_open = false; }
@@ -958,9 +999,10 @@ impl eframe::App for CoreIdeApp {
 
                 let mut request_recompute_find = false;
                 let editor_frame = egui::Frame::new()
-                    .fill(tclone.surface_container_low)
-                    .stroke(Stroke::new(1.0_f32, tclone.outline_variant))
+                    .fill(theme::with_alpha(theme::mix(tclone.glass_panel, tclone.surface_container_low, 0.55), if tclone.dark { 210 } else { 235 }))
+                    .stroke(Stroke::new(1.0_f32, tclone.glass_border))
                     .corner_radius(egui::CornerRadius::same(14))
+                    .shadow(glass_shadow(&tclone, false))
                     .inner_margin(egui::Margin::symmetric(10, 10));
 
                 let auto_detect = self.settings.auto_detect_language;
@@ -1128,15 +1170,28 @@ impl CoreIdeApp {
                 };
                 let label = if dirty { format!("* {title}") } else { title.clone() };
 
+                let (fill, stroke_color) = if active {
+                    (
+                        theme::with_alpha(theme::mix(t.glass_panel_active, t.primary_container, 0.45), if t.dark { 225 } else { 238 }),
+                        t.focus_ring(),
+                    )
+                } else {
+                    (
+                        theme::with_alpha(t.glass_panel, if t.dark { 185 } else { 220 }),
+                        t.glass_border,
+                    )
+                };
+
                 let frame = egui::Frame::new()
-                    .fill(if active { t.primary_container } else { t.surface_container_high })
-                    .stroke(Stroke::new(1.0_f32, if active { t.primary } else { t.outline_variant }))
+                    .fill(fill)
+                    .stroke(Stroke::new(if active { 1.2_f32 } else { 1.0_f32 }, stroke_color))
                     .corner_radius(egui::CornerRadius::same(14))
+                    .shadow(if active { glass_shadow(t, true) } else { glass_shadow(t, false) })
                     .inner_margin(egui::Margin::symmetric(10, 6));
 
-                frame.show(ui, |ui| {
+                let frame_resp = frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let text_color = if active { t.on_primary_container } else { t.on_surface };
+                        let text_color = if active { t.on_surface } else { t.on_surface_variant };
                         let btn = egui::Button::new(RichText::new(label).color(text_color))
                             .fill(Color32::TRANSPARENT)
                             .stroke(Stroke::NONE)
@@ -1147,9 +1202,30 @@ impl CoreIdeApp {
                             .fill(Color32::TRANSPARENT)
                             .stroke(Stroke::NONE)
                             .corner_radius(egui::CornerRadius::same(8));
-                        if ui.add(close).on_hover_text("Close tab").clicked() { to_close = Some(i); }
+                        if ui.add(close).on_hover_text("Закрыть вкладку").clicked() { to_close = Some(i); }
                     });
                 });
+
+                let rect = frame_resp.response.rect;
+                paint_glass_sheen(ui.painter(), rect, t, 14);
+                if active {
+                    // Inner glow for active tab
+                    let glow_rect = rect.shrink(1.0);
+                    if glow_rect.is_positive() {
+                        ui.painter().rect_stroke(
+                            glow_rect,
+                            egui::CornerRadius::same(13),
+                            Stroke::new(1.0_f32, theme::with_alpha(t.primary, if t.dark { 90 } else { 70 })),
+                            egui::StrokeKind::Inside,
+                        );
+                    }
+                    // Bottom accent line for active tab
+                    let y = rect.max.y - 1.0;
+                    ui.painter().line_segment(
+                        [egui::pos2(rect.min.x + 10.0, y), egui::pos2(rect.max.x - 10.0, y)],
+                        Stroke::new(1.5_f32, theme::with_alpha(t.primary, if t.dark { 160 } else { 130 })),
+                    );
+                }
                 ui.add_space(4.0);
             }
 
@@ -1165,10 +1241,19 @@ impl CoreIdeApp {
 
             // quick new tab button
             let plus = egui::Button::new(RichText::new("+").color(t.primary))
-                .fill(t.surface_container_high)
-                .stroke(Stroke::new(1.0_f32, t.outline_variant))
+                .fill(theme::with_alpha(t.glass_panel, if t.dark { 190 } else { 225 }))
+                .stroke(Stroke::new(1.0_f32, t.glass_border))
                 .corner_radius(egui::CornerRadius::same(12));
-            if ui.add(plus).on_hover_text("New tab (Ctrl+N)").clicked() { self.new_tab(); }
+            let plus_resp = ui.add(plus).on_hover_text("Новая вкладка (Ctrl+N)");
+            if plus_resp.clicked() { self.new_tab(); }
+            if plus_resp.hovered() {
+                ui.painter().rect_stroke(
+                    plus_resp.rect.expand(1.0),
+                    egui::CornerRadius::same(13),
+                    Stroke::new(1.0_f32, t.focus_ring()),
+                    egui::StrokeKind::Outside,
+                );
+            }
         });
     }
 
@@ -1298,9 +1383,10 @@ impl CoreIdeApp {
         ui.add_space(10.0);
 
         egui::Frame::new()
-            .fill(t.surface_container_low)
-            .stroke(Stroke::new(1.0_f32, t.outline_variant))
+            .fill(theme::with_alpha(theme::mix(t.glass_panel, t.surface_container_low, 0.35), if t.dark { 200 } else { 228 }))
+            .stroke(Stroke::new(1.0_f32, t.glass_border))
             .corner_radius(egui::CornerRadius::same(14))
+            .shadow(glass_shadow(t, false))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
                 ui.label(RichText::new("Appearance").strong().color(t.on_surface));
@@ -1325,9 +1411,10 @@ impl CoreIdeApp {
 
         ui.add_space(10.0);
         egui::Frame::new()
-            .fill(t.surface_container_low)
-            .stroke(Stroke::new(1.0_f32, t.outline_variant))
+            .fill(theme::with_alpha(theme::mix(t.glass_panel, t.surface_container_low, 0.35), if t.dark { 200 } else { 228 }))
+            .stroke(Stroke::new(1.0_f32, t.glass_border))
             .corner_radius(egui::CornerRadius::same(14))
+            .shadow(glass_shadow(t, false))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
                 ui.label(RichText::new("Editor").strong().color(t.on_surface));
@@ -1368,9 +1455,10 @@ impl CoreIdeApp {
         ui.add_space(10.0);
 
         egui::Frame::new()
-            .fill(t.surface_container_low)
-            .stroke(Stroke::new(1.0_f32, t.outline_variant))
+            .fill(theme::with_alpha(theme::mix(t.glass_panel, t.surface_container_low, 0.35), if t.dark { 200 } else { 228 }))
+            .stroke(Stroke::new(1.0_f32, t.glass_border))
             .corner_radius(egui::CornerRadius::same(14))
+            .shadow(glass_shadow(t, false))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
                 let status_text = if self.settings.account.signed_in { "Signed in" } else { "Guest (not signed in)" };
@@ -1435,12 +1523,25 @@ impl CoreIdeApp {
         let mut open = self.command_palette_open;
         let mut run_action_id: Option<&'static str> = None;
         let mut open_recent: Option<String> = None;
-        egui::Window::new("Command Palette")
+        let gs = t.glass_style(theme::GlassKind::Popover);
+        let window_frame = egui::Frame::new()
+            .fill(gs.fill)
+            .stroke(Stroke::new(1.0_f32, gs.stroke))
+            .corner_radius(egui::CornerRadius::same(gs.radius))
+            .shadow(egui::epaint::Shadow {
+                offset: [0, 14],
+                blur: 34,
+                spread: 2,
+                color: gs.shadow,
+            })
+            .inner_margin(egui::Margin::same(12));
+
+        let palette_resp = egui::Window::new("Command Palette")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_TOP, [0.0, 80.0])
-            .frame(egui::Frame::new().fill(t.surface_container_high).stroke(Stroke::new(1.0_f32, t.outline)).corner_radius(egui::CornerRadius::same(14)).inner_margin(egui::Margin::same(12)))
+            .frame(window_frame)
             .show(ctx, |ui| {
                 ui.set_min_width(560.0);
                 ui.label(RichText::new("Quick actions and commands").small().color(t.on_surface_variant));
@@ -1505,6 +1606,17 @@ impl CoreIdeApp {
                     }
                 }
             });
+        if let Some(inner) = &palette_resp {
+            let rect = inner.response.rect;
+            let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("palette_glass_sheen")));
+            paint_glass_sheen(&painter, rect, t, gs.radius);
+            // top accent
+            let y = rect.min.y + 2.0;
+            painter.line_segment(
+                [egui::pos2(rect.min.x + 18.0, y), egui::pos2(rect.max.x - 18.0, y)],
+                Stroke::new(1.0_f32, theme::with_alpha(theme::mix(t.primary, Color32::WHITE, 0.25), if t.dark { 70 } else { 110 })),
+            );
+        }
         if !open { self.command_palette_open = false; }
         if let Some(id) = run_action_id {
             self.run_action(id);
@@ -1528,46 +1640,134 @@ impl CoreIdeApp {
     }
 }
 
+fn glass_shadow(t: &theme::MaterialTheme, strong: bool) -> egui::epaint::Shadow {
+    egui::epaint::Shadow {
+        offset: [0, if strong { 8 } else { 4 }],
+        blur: if strong { 24 } else { 14 },
+        spread: if strong { 1 } else { 0 },
+        color: t.glass_shadow,
+    }
+}
+
+fn glass_frame(t: &theme::MaterialTheme, fill: Color32, radius: u8, strong_shadow: bool) -> egui::Frame {
+    egui::Frame::new()
+        .fill(fill)
+        .stroke(Stroke::new(1.0_f32, t.glass_border))
+        .corner_radius(egui::CornerRadius::same(radius))
+        .shadow(glass_shadow(t, strong_shadow))
+}
+
+/// Paint a subtle "liquid glass" sheen: top highlight gradient + top refraction line + soft inner edge.
+fn paint_glass_sheen(painter: &egui::Painter, rect: egui::Rect, t: &theme::MaterialTheme, radius: u8) {
+    if !rect.is_positive() { return; }
+    let rounding = egui::CornerRadius::same(radius);
+
+    // Soft vertical gradient approximation: lighter at top, fading down.
+    let top_h = (rect.height() * 0.55).max(1.0);
+    let top_rect = egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x, rect.min.y + top_h));
+    let top_fill = theme::with_alpha(theme::mix(t.glass_highlight, Color32::WHITE, 0.15), if t.dark { 12 } else { 34 });
+    painter.rect_filled(top_rect, rounding, top_fill);
+
+    // Narrow specular strip near the top edge for "liquid" feel.
+    let strip_h = (rect.height() * 0.18).clamp(2.0, 14.0);
+    let strip_rect = egui::Rect::from_min_max(
+        egui::pos2(rect.min.x + 1.0, rect.min.y + 1.0),
+        egui::pos2(rect.max.x - 1.0, rect.min.y + 1.0 + strip_h),
+    );
+    let strip_fill = theme::with_alpha(Color32::WHITE, if t.dark { 10 } else { 48 });
+    painter.rect_filled(strip_rect, egui::CornerRadius::same(radius.saturating_sub(1)), strip_fill);
+
+    // Top refraction line (brighter upper edge).
+    let y = rect.min.y + 1.0;
+    let x1 = rect.min.x + radius as f32 + 2.0;
+    let x2 = rect.max.x - radius as f32 - 2.0;
+    if x2 > x1 {
+        painter.line_segment(
+            [egui::pos2(x1, y), egui::pos2(x2, y)],
+            Stroke::new(1.0_f32, theme::with_alpha(Color32::WHITE, if t.dark { 45 } else { 120 })),
+        );
+    }
+
+    // Subtle inner border glow.
+    let inner = rect.shrink(1.0);
+    if inner.is_positive() {
+        painter.rect_stroke(
+            inner,
+            egui::CornerRadius::same(radius.saturating_sub(1)),
+            Stroke::new(1.0_f32, theme::with_alpha(t.glass_highlight, if t.dark { 16 } else { 55 })),
+            egui::StrokeKind::Inside,
+        );
+    }
+}
+
+/// Draw a faint ambient "glow" behind a panel rectangle (simulated outer bloom).
+fn paint_panel_glow(painter: &egui::Painter, rect: egui::Rect, t: &theme::MaterialTheme, radius: u8) {
+    if !rect.is_positive() { return; }
+    let glow = egui::Rect::from_min_max(
+        egui::pos2(rect.min.x - 1.0, rect.min.y - 1.0),
+        egui::pos2(rect.max.x + 1.0, rect.max.y + 2.0),
+    );
+    painter.rect_stroke(
+        glow,
+        egui::CornerRadius::same(radius.saturating_add(1)),
+        Stroke::new(1.0_f32, theme::with_alpha(t.primary, if t.dark { 18 } else { 10 })),
+        egui::StrokeKind::Outside,
+    );
+}
+
 fn apply_material_style(ctx: &egui::Context, t: &theme::MaterialTheme, font_size: f32) {
     let mut style = (*ctx.style()).clone();
     style.visuals.dark_mode = t.dark;
     style.visuals.override_text_color = Some(t.on_surface);
     style.visuals.panel_fill = t.surface;
-    style.visuals.window_fill = t.glass;
+    style.visuals.window_fill = t.glass_panel;
+    style.visuals.window_stroke = Stroke::new(1.0_f32, t.glass_border);
     style.visuals.extreme_bg_color = t.surface_container_low;
     style.visuals.faint_bg_color = t.surface_container;
     style.visuals.code_bg_color = t.surface_container_low;
-    style.visuals.selection.bg_fill = t.primary_container;
-    style.visuals.selection.stroke = Stroke::new(1.0_f32, t.primary);
+    style.visuals.selection.bg_fill = t.state_selected;
+    style.visuals.selection.stroke = Stroke::new(1.0_f32, t.focus_ring());
     style.visuals.hyperlink_color = t.primary;
+    style.visuals.window_shadow = egui::epaint::Shadow {
+        offset: [0, 10],
+        blur: 28,
+        spread: 2,
+        color: t.glass_shadow,
+    };
+    style.visuals.popup_shadow = egui::epaint::Shadow {
+        offset: [0, 8],
+        blur: 24,
+        spread: 0,
+        color: t.glass_shadow,
+    };
 
-    style.visuals.widgets.noninteractive.bg_fill = t.surface;
-    style.visuals.widgets.noninteractive.weak_bg_fill = t.surface;
+    style.visuals.widgets.noninteractive.bg_fill = t.glass_panel;
+    style.visuals.widgets.noninteractive.weak_bg_fill = t.surface_container;
     style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
-    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, t.outline_variant);
+    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, t.glass_border);
     style.visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(12);
 
-    style.visuals.widgets.inactive.bg_fill = t.surface_container_high;
-    style.visuals.widgets.inactive.weak_bg_fill = t.surface_container_high;
+    style.visuals.widgets.inactive.bg_fill = t.glass;
+    style.visuals.widgets.inactive.weak_bg_fill = t.glass;
     style.visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
-    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, t.outline_variant);
+    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, t.glass_border);
     style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(12);
 
-    style.visuals.widgets.hovered.bg_fill = t.secondary_container;
-    style.visuals.widgets.hovered.weak_bg_fill = t.secondary_container;
-    style.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, t.on_secondary_container);
-    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, t.primary);
+    style.visuals.widgets.hovered.bg_fill = t.glass_panel_hover;
+    style.visuals.widgets.hovered.weak_bg_fill = t.glass_panel_hover;
+    style.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
+    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, t.focus_ring());
     style.visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(12);
 
-    style.visuals.widgets.active.bg_fill = t.primary_container;
-    style.visuals.widgets.active.weak_bg_fill = t.primary_container;
+    style.visuals.widgets.active.bg_fill = t.glass_panel_active;
+    style.visuals.widgets.active.weak_bg_fill = t.glass_panel_active;
     style.visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, t.on_primary_container);
-    style.visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, t.primary);
+    style.visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, t.focus_ring());
     style.visuals.widgets.active.corner_radius = egui::CornerRadius::same(12);
 
-    style.visuals.widgets.open.bg_fill = t.surface_container_high;
+    style.visuals.widgets.open.bg_fill = t.glass_panel;
     style.visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
-    style.visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, t.outline_variant);
+    style.visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, t.glass_border);
 
     style.spacing.item_spacing = Vec2::new(8.0, 7.0);
     style.spacing.button_padding = Vec2::new(12.0, 7.0);
@@ -1585,15 +1785,57 @@ fn apply_material_style(ctx: &egui::Context, t: &theme::MaterialTheme, font_size
 
 fn material_button(ui: &mut egui::Ui, text: &str, t: &theme::MaterialTheme, primary: bool) -> egui::Response {
     let (fill, fg, stroke) = if primary {
-        (t.primary_container, t.on_primary_container, t.primary)
+        (t.primary_container, t.on_primary_container, theme::mix(t.primary, t.glass_highlight, 0.20))
     } else {
-        (t.secondary_container, t.on_secondary_container, t.outline_variant)
+        (t.glass_panel, t.on_surface, t.glass_border)
     };
     let btn = egui::Button::new(RichText::new(text).color(fg))
         .fill(fill)
         .stroke(Stroke::new(1.0_f32, stroke))
         .corner_radius(egui::CornerRadius::same(18));
-    ui.add(btn)
+    let resp = ui.add(btn);
+
+    // Gloss overlay for a "liquid glass" button feel.
+    let rect = resp.rect;
+    if rect.is_positive() {
+        let painter = ui.painter();
+        let rounding = egui::CornerRadius::same(18);
+        let top_h = (rect.height() * 0.52).max(1.0);
+        let top = egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x, rect.min.y + top_h));
+        let top_alpha = if primary { if t.dark { 34 } else { 70 } } else { if t.dark { 16 } else { 55 } };
+        painter.rect_filled(top, rounding, theme::with_alpha(Color32::WHITE, top_alpha));
+
+        // Specular highlight strip
+        let strip = egui::Rect::from_min_max(
+            egui::pos2(rect.min.x + 8.0, rect.min.y + 1.0),
+            egui::pos2(rect.max.x - 8.0, rect.min.y + (rect.height() * 0.28).max(2.0)),
+        );
+        if strip.is_positive() {
+            painter.rect_filled(strip, egui::CornerRadius::same(12), theme::with_alpha(Color32::WHITE, if primary { if t.dark { 24 } else { 80 } } else { if t.dark { 10 } else { 45 } }));
+        }
+
+        // Top refraction line
+        let y = rect.min.y + 1.0;
+        let (x1, x2) = (rect.min.x + 10.0, rect.max.x - 10.0);
+        if x2 > x1 {
+            painter.line_segment(
+                [egui::pos2(x1, y), egui::pos2(x2, y)],
+                Stroke::new(1.0_f32, theme::with_alpha(Color32::WHITE, if t.dark { 55 } else { 140 })),
+            );
+        }
+
+        // Focus/hover glow
+        if resp.hovered() || resp.has_focus() {
+            painter.rect_stroke(
+                rect.expand(1.0),
+                egui::CornerRadius::same(19),
+                Stroke::new(1.0_f32, t.focus_ring()),
+                egui::StrokeKind::Outside,
+            );
+        }
+    }
+
+    resp
 }
 
 fn detect_language(path: &Path, content: &str) -> String {

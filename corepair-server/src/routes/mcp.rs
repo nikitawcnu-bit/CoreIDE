@@ -1,4 +1,5 @@
 ﻿use axum::extract::State;
+use axum::http::HeaderMap;
 use axum::Json;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -6,8 +7,12 @@ use serde_json::{json, Value};
 use tracing::debug;
 use uuid::Uuid;
 
-use crate::routes::util::AppJson;
+use crate::routes::util::{optional_bearer_token, AppJson};
 use crate::state::AppState;
+
+const MAX_METHOD_LEN: usize = 64;
+const MAX_TOOL_NAME_LEN: usize = 64;
+const MAX_STRING_ARG_LEN: usize = 256;
 
 #[derive(Debug, Deserialize)]
 pub struct RpcRequest {
@@ -65,17 +70,40 @@ impl RpcResponse {
 
 pub async fn handle_mcp(
     State(state): State<AppState>,
+    headers: HeaderMap,
     AppJson(req): AppJson<RpcRequest>,
 ) -> Json<RpcResponse> {
-    let id = req.id.clone().unwrap_or(Value::Null);
-    let method = req.method.as_str();
+    let id = normalize_id(req.id.clone());
+    let method = req.method.trim().to_string();
 
     // JSON-RPC notifications (no id) are acknowledged with a null-id success payload.
     // This keeps the endpoint simple for curl/mobile clients while remaining tolerant.
     let is_notification = req.id.is_none();
     debug!("mcp.request method={} notification={}", method, is_notification);
 
-    let response = match method {
+    if let Err(msg) = validate_method(&method) {
+        let resp = if is_notification {
+            RpcResponse::success(Value::Null, json!({ "ok": true, "ignored": "invalid_method" }))
+        } else {
+            RpcResponse::failure(id, -32600, msg, None)
+        };
+        return Json(resp);
+    }
+
+    // If a bearer token is provided, it must be valid (prevents accidental bad credentials).
+    let caller = match resolve_caller(&state, &headers).await {
+        Ok(caller) => caller,
+        Err((code, msg)) => {
+            let resp = if is_notification {
+                RpcResponse::success(Value::Null, json!({ "ok": false, "error": code }))
+            } else {
+                RpcResponse::failure(id, -32001, msg, Some(json!({ "code": code })))
+            };
+            return Json(resp);
+        }
+    };
+
+    let response = match method.as_str() {
         "initialize" => RpcResponse::success(
             id,
             json!({
@@ -95,7 +123,7 @@ pub async fn handle_mcp(
             json!({ "ok": true, "pong": true, "time": Utc::now() }),
         ),
         "tools/list" => RpcResponse::success(id, tools_list()),
-        "tools/call" => handle_tools_call(id.clone(), req.params.clone(), &state).await,
+        "tools/call" => handle_tools_call(id.clone(), req.params.clone(), &state, caller).await,
         _ => {
             if is_notification {
                 RpcResponse::success(Value::Null, json!({ "ok": true, "ignored": method }))
@@ -128,12 +156,12 @@ fn tools_list() -> Value {
             },
             {
                 "name": "list_agents",
-                "description": "Returns the list of paired agents/devices from in-memory state.",
+                "description": "Returns the list of paired agents/devices from in-memory state. Requires owner Authorization token.",
                 "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
             },
             {
                 "name": "get_agent",
-                "description": "Returns a single paired agent by id.",
+                "description": "Returns a single paired agent by id. Requires owner Authorization token.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -176,7 +204,7 @@ fn tools_list() -> Value {
             },
             {
                 "name": "revoke_agent",
-                "description": "Revokes/deletes a paired agent by id.",
+                "description": "Revokes/deletes a paired agent by id. Requires owner Authorization token.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -190,13 +218,77 @@ fn tools_list() -> Value {
     })
 }
 
-async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -> RpcResponse {
-    let params = params.unwrap_or_else(|| json!({}));
-    let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Caller {
+    Anonymous,
+    User,
+    Agent,
+}
+
+async fn resolve_caller(state: &AppState, headers: &HeaderMap) -> Result<Caller, (String, String)> {
+    let Some(token) = optional_bearer_token(headers) else {
+        return Ok(Caller::Anonymous);
+    };
+
+    // Accept either a local/supabase user session or a paired agent token.
+    if let Some(sb) = &state.supabase {
+        if sb.get_user(&token).await.is_ok() {
+            return Ok(Caller::User);
+        }
+    } else if state.user_by_token(&token).await.is_some() {
+        return Ok(Caller::User);
+    }
+
+    if state.get_agent_by_token(&token).await.is_some() {
+        return Ok(Caller::Agent);
+    }
+
+    Err((
+        "invalid_token".to_string(),
+        "Invalid or expired Authorization token".to_string(),
+    ))
+}
+
+async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState, caller: Caller) -> RpcResponse {
+    let params = match params {
+        Some(Value::Object(map)) => Value::Object(map),
+        Some(Value::Null) | None => json!({}),
+        Some(_) => {
+            return RpcResponse::failure(id, -32602, "params must be an object", None);
+        }
+    };
+    let tool_name = params
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+
+    if tool_name.is_empty() {
+        return RpcResponse::failure(id, -32602, "Missing tool name (params.name)", None);
+    }
+    if tool_name.chars().count() > MAX_TOOL_NAME_LEN {
+        return RpcResponse::failure(id, -32602, "Tool name is too long", None);
+    }
+
     let empty_args = json!({});
     let arguments = params.get("arguments").unwrap_or(&empty_args);
+    if !arguments.is_object() && !arguments.is_null() {
+        return RpcResponse::failure(id, -32602, "params.arguments must be an object", None);
+    }
+    let arguments = if arguments.is_null() { &empty_args } else { arguments };
 
-    match tool_name {
+    // Owner-only tools.
+    match tool_name.as_str() {
+        "list_agents" | "get_agent" | "revoke_agent" => {
+            if caller != Caller::User {
+                return tool_error(id, "unauthorized", "Owner Authorization token is required for this tool");
+            }
+        }
+        _ => {}
+    }
+
+    match tool_name.as_str() {
         "ping" => RpcResponse::success(
             id,
             tool_result(json!({
@@ -288,6 +380,9 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
             let Some(device_code) = required_string_arg(arguments, "device_code") else {
                 return tool_error(id, "invalid_argument", "device_code is required");
             };
+            if let Err(msg) = validate_device_code(&device_code) {
+                return tool_error(id, "invalid_argument", &msg);
+            }
             match state.poll_device_code(&device_code).await {
                 Ok(result) => RpcResponse::success(
                     id,
@@ -313,7 +408,6 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
                 Err(code) => tool_error(id, &code, "Failed to revoke agent"),
             }
         }
-        "" => RpcResponse::failure(id, -32602, "Missing tool name (params.name)", None),
         _ => RpcResponse::failure(
             id,
             -32602,
@@ -332,11 +426,45 @@ async fn handle_tools_call(id: Value, params: Option<Value>, state: &AppState) -
     }
 }
 
+fn normalize_id(id: Option<Value>) -> Value {
+    match id {
+        Some(Value::String(s)) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                Value::Null
+            } else {
+                Value::String(truncate_chars(trimmed, 128))
+            }
+        }
+        Some(Value::Number(n)) => Value::Number(n),
+        Some(Value::Null) | None => Value::Null,
+        // JSON-RPC ids should be string/number/null; keep a safe fallback.
+        Some(_) => Value::Null,
+    }
+}
+
+fn validate_method(method: &str) -> Result<(), String> {
+    if method.is_empty() {
+        return Err("Method is required".to_string());
+    }
+    if method.chars().count() > MAX_METHOD_LEN {
+        return Err("Method name is too long".to_string());
+    }
+    let ok = method
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-'));
+    if !ok {
+        return Err("Method name contains invalid characters".to_string());
+    }
+    Ok(())
+}
+
 fn required_string_arg(args: &Value, key: &str) -> Option<String> {
     args.get(key)
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+        .map(|s| truncate_chars(&s, MAX_STRING_ARG_LEN))
 }
 
 fn optional_string_arg(args: &Value, key: &str) -> Option<String> {
@@ -344,6 +472,7 @@ fn optional_string_arg(args: &Value, key: &str) -> Option<String> {
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+        .map(|s| truncate_chars(&s, MAX_STRING_ARG_LEN))
 }
 
 fn optional_string_array_arg(args: &Value, key: &str, max_items: usize, max_chars: usize) -> Option<Vec<String>> {
@@ -388,6 +517,23 @@ fn validate_platform(value: &str) -> Result<(), String> {
     }
     if !p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
         return Err("platform contains invalid characters".to_string());
+    }
+    Ok(())
+}
+
+fn validate_device_code(value: &str) -> Result<(), String> {
+    let code = value.trim();
+    if code.is_empty() {
+        return Err("device_code is required".to_string());
+    }
+    if code.chars().count() > 128 {
+        return Err("device_code is too long".to_string());
+    }
+    if !code
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+    {
+        return Err("device_code has invalid format".to_string());
     }
     Ok(())
 }
@@ -440,3 +586,4 @@ fn tool_error(id: Value, code: &str, message: &str) -> RpcResponse {
         }),
     )
 }
+

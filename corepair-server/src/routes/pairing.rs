@@ -26,8 +26,8 @@ pub async fn create_device_code(
         .create_device_code(device_name.clone(), platform.clone(), client_version, capabilities)
         .await;
     info!(
-        "pair.device_code.created device_name={} platform={} expires_in={}s",
-        device_name, platform, response.expires_in_seconds
+        "pair.device_code.created platform={} expires_in={}s",
+        platform, response.expires_in_seconds
     );
 
     Ok(Json(response))
@@ -35,16 +35,12 @@ pub async fn create_device_code(
 
 pub async fn confirm_pairing(
     State(state): State<AppState>,
+    headers: HeaderMap,
     AppJson(payload): AppJson<PairConfirmRequest>,
 ) -> Result<Json<PairConfirmResponse>, ApiError> {
-    let user_code = payload.user_code.trim();
-    if user_code.is_empty() {
-        return Err(ApiError::bad_request(
-            "invalid_user_code",
-            "user_code is required",
-        ));
-    }
+    require_owner_user(&state, &headers).await?;
 
+    let user_code = normalize_user_code(&payload.user_code)?;
     let device_name = payload
         .device_name
         .map(|v| v.trim().to_string())
@@ -56,14 +52,14 @@ pub async fn confirm_pairing(
     };
 
     let (agent, access_token) = state
-        .confirm_device_code(user_code, device_name, platform)
+        .confirm_device_code(&user_code, device_name, platform)
         .await
         .map_err(|code| {
-            warn!("pair.confirm failed code={}", code);
+            warn!("pair.confirm.failed code={}", code);
             ApiError::from_code(&code)
         })?;
 
-    info!("pair.confirm success agent_id={} name={}", agent.id, agent.name);
+    info!("pair.confirm.success agent_id={}", agent.id);
     Ok(Json(PairConfirmResponse {
         paired: true,
         agent,
@@ -75,16 +71,10 @@ pub async fn poll_pairing(
     State(state): State<AppState>,
     AppJson(payload): AppJson<PairPollRequest>,
 ) -> Result<Json<PairPollResponse>, ApiError> {
-    let device_code = payload.device_code.trim();
-    if device_code.is_empty() {
-        return Err(ApiError::bad_request(
-            "invalid_device_code",
-            "device_code is required",
-        ));
-    }
+    let device_code = normalize_device_code(&payload.device_code)?;
 
     let result = state
-        .poll_device_code(device_code)
+        .poll_device_code(&device_code)
         .await
         .map_err(|code| ApiError::from_code(&code))?;
 
@@ -96,15 +86,21 @@ pub async fn poll_pairing(
     }))
 }
 
-pub async fn list_agents(State(state): State<AppState>) -> Result<Json<AgentsResponse>, ApiError> {
+pub async fn list_agents(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<AgentsResponse>, ApiError> {
+    require_owner_user(&state, &headers).await?;
     let agents = state.list_agents().await;
     Ok(Json(AgentsResponse { agents }))
 }
 
 pub async fn get_agent(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<AgentResponse>, ApiError> {
+    require_owner_user(&state, &headers).await?;
     let agent = state
         .get_agent(id)
         .await
@@ -114,8 +110,10 @@ pub async fn get_agent(
 
 pub async fn revoke_agent(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<DeleteAgentResponse>, ApiError> {
+    require_owner_user(&state, &headers).await?;
     let deleted_id = state
         .revoke_agent(id)
         .await
@@ -147,6 +145,29 @@ pub async fn heartbeat_agent(
         agent,
         server_time: chrono::Utc::now(),
     }))
+}
+
+async fn require_owner_user(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+    let token = bearer_token(headers)?;
+
+    if let Some(sb) = &state.supabase {
+        sb.get_user(&token).await.map_err(map_supabase_err)?;
+        return Ok(());
+    }
+
+    state
+        .user_by_token(&token)
+        .await
+        .ok_or_else(|| ApiError::unauthorized("invalid_token", "Invalid or expired token"))?;
+    Ok(())
+}
+
+fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) -> ApiError {
+    let code = err.code();
+    let message = err.message();
+    let status_code =
+        axum::http::StatusCode::from_u16(status).unwrap_or(axum::http::StatusCode::BAD_GATEWAY);
+    ApiError::new(status_code, code, message)
 }
 
 fn normalize_name(value: &str, field: &str) -> Result<String, ApiError> {
@@ -191,6 +212,58 @@ fn normalize_platform(value: &str) -> Result<String, ApiError> {
         ));
     }
     Ok(platform)
+}
+
+fn normalize_user_code(value: &str) -> Result<String, ApiError> {
+    let code = value.trim().to_uppercase();
+    if code.is_empty() {
+        return Err(ApiError::bad_request(
+            "invalid_user_code",
+            "user_code is required",
+        ));
+    }
+    if code.chars().count() > 32 {
+        return Err(ApiError::bad_request(
+            "invalid_user_code",
+            "user_code is too long",
+        ));
+    }
+    if !code
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(ApiError::bad_request(
+            "invalid_user_code",
+            "user_code has invalid format",
+        ));
+    }
+    Ok(code)
+}
+
+fn normalize_device_code(value: &str) -> Result<String, ApiError> {
+    let code = value.trim().to_string();
+    if code.is_empty() {
+        return Err(ApiError::bad_request(
+            "invalid_device_code",
+            "device_code is required",
+        ));
+    }
+    if code.chars().count() > 128 {
+        return Err(ApiError::bad_request(
+            "invalid_device_code",
+            "device_code is too long",
+        ));
+    }
+    if !code
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+    {
+        return Err(ApiError::bad_request(
+            "invalid_device_code",
+            "device_code has invalid format",
+        ));
+    }
+    Ok(code)
 }
 
 fn truncate_chars(value: &str, max_chars: usize) -> String {

@@ -1,7 +1,7 @@
 # CoreIDE — Архитектура
 
-> **Статус:** рабочий архитектурный документ (синхронизирован с текущим кодом и product vision)  
-> **Последнее обновление:** 2026-12-22  
+> **Статус:** рабочий архитектурный документ (синхронизирован с текущим кодом)  
+> **Последнее обновление:** 2026-12-25  
 > **Область:** desktop CoreIDE, CorePair server, mobile web, Android companion, Supabase accounts, MCP/agents
 
 Этот документ фиксирует реальную структуру системы и целевые границы модулей. Он описывает не только желаемое устройство, но и то, что уже есть в репозитории на момент обновления.
@@ -17,7 +17,7 @@
 - **Понятные границы системы:** desktop-редактор, сервер связки (pairing/agents/auth), мобильные клиенты и MCP-контур разделены по ответственности.
 - **Единый контур подключения устройств:** CorePair server связывает desktop, mobile web и Android companion.
 - **Интеграция с агентами через MCP:** есть стабильная HTTP JSON-RPC точка входа (`/mcp`) для инструментов и автоматизации.
-- **Эволюция без переписывания:** текущий монолитный desktop-код можно постепенно раскладывать по модулям/крейтов, сохраняя поведение.
+- **Эволюция без переписывания:** текущий монолитный desktop-код можно постепенно раскладывать по модулям, сохраняя поведение.
 
 ### Non-goals (на текущем этапе)
 
@@ -31,14 +31,16 @@
 
 ## 2. Текущее состояние репозитория (снимок)
 
+Проверка сборки (2026-12-25): `cargo check` проходит в корне (`coreide`) и в `corepair-server/` (есть предупреждения).
+
 | Компонент | Путь | Факт в коде |
 |---|---|---|
-| **CoreIDE desktop** | `src/main.rs`, `src/theme.rs` | Rust-бинарник `coreide` на `eframe/egui`. Один основной файл приложения + модуль темы `MaterialTheme`. Есть редактор с табами, подсветка (`syntect`), дерево файлов, поиск, command palette, нижняя панель, сохранение настроек (`settings.json` в config dir), локальное состояние аккаунта (stub в настройках). |
+| **CoreIDE desktop** | `src/main.rs`, `src/theme.rs` | Rust-бинарник `coreide` на `eframe/egui`. Один основной файл приложения + модуль темы `MaterialTheme`. Есть вкладки, подсветка (`syntect`), проводник папки, поиск по файлу, command palette, нижняя панель (Terminal/Problems/Output), сохранение настроек, recent files, локальный account stub. |
 | **UI-модули** | `src/ui/` | Директория присутствует, но сейчас пустая (резерв под декомпозицию UI из `main.rs`). |
 | **Crates workspace** | `crates/` | Директория присутствует, но сейчас пустая; отдельных crate-модулей в workspace нет. |
 | **CorePair server** | `corepair-server/` | Отдельный Rust-crate `corepair-server` (`axum`, `tokio`): HTTP API, auth (local/supabase proxy), pairing, agents registry, WebSocket stub, MCP JSON-RPC, отдача mobile web (`/mobile`). Состояние in-memory. |
-| **Mobile web** | `corepair-server/static/mobile.html` | Статическая страница, отдаётся сервером (`/`, `/mobile`). Лёгкий companion для входа, pairing code и базовых действий. |
-| **Android companion** | `android/` | Отдельное Android-приложение (Kotlin + Jetpack Compose, Gradle). Слои `data` (`CorePairApi`, `Models`, `SessionStore`) и `ui` (`AppViewModel`, `CorePairApp`, `Screens`, `Theme`). Не IDE, а компаньон. |
+| **Mobile web** | `corepair-server/static/mobile.html` | Статическая страница, отдаётся сервером (`/`, `/mobile`). Companion для входа, pairing code и базовых действий. |
+| **Android companion** | `android/` | Отдельное Android-приложение (Kotlin + Jetpack Compose, Gradle). Слои `data` (`CorePairApi`, `Models`, `SessionStore`) и `ui` (`AppViewModel`, `CorePairApp`, `Screens`, `Theme`). |
 | **Docs/сайт** | `docs/` | Product spec, архитектура, brand, UI/layout, mockup, статический сайт (`index.html`). |
 
 ---
@@ -49,7 +51,7 @@
 +--------------------------------------------------------------------------------------+
 |                                   CoreIDE Desktop                                    |
 |  eframe/egui app shell (src/main.rs)                                                |
-|  tabs/editor | file explorer | search/palette | bottom panel | settings/account stub  |
+|  tabs/editor | file explorer | find/palette | bottom panel | settings/account stub   |
 |  theme.rs (MaterialTheme)                                                            |
 +-------------------------------------------+------------------------------------------+
                                             |
@@ -81,23 +83,23 @@
                  +---------------------+
 ```
 
-### Ключевой поток данных
+### Ключевые потоки данных
 
-- **Desktop** — основной локальный инструмент работы с кодом и проектом.
-- **CorePair server** — контрольная плоскость для auth/pairing/agents и точка интеграции MCP.
-- **Mobile web / Android** — клиенты компаньона: вход, подтверждение pairing, просмотр агентов/статуса.
-- **MCP/agents** — внешний или встроенный слой инструментов, вызываемый через согласованный интерфейс.
+- **Desktop (локально):** пользователь открывает папку/файл → `CoreIdeApp` читает/пишет файловую систему → состояние UI/настроек сохраняется локально в `settings.json`.
+- **Pairing (компаньон → CorePair):** клиент вызывает `POST /api/v1/pair/device-code` → получает `device_code`/`user_code` → подтверждение через `POST /api/v1/pair/confirm` (по текущему API) → клиент опрашивает `POST /api/v1/pair/poll` → сервер регистрирует агента и выдаёт agent token/запись.
+- **MCP (агент/клиент → CorePair):** клиент отправляет JSON-RPC в `POST /mcp` (`initialize` / `tools/list` / `tools/call`) → сервер маршрутизирует вызов в handler инструмента → возвращает JSON-RPC `result`/`error`.
+- **Auth (клиент → CorePair):** в режиме `local` сервер работает с in-memory пользователями/сессиями; в режиме `supabase` проксирует запросы в Supabase GoTrue.
 
 ---
 
 ## 4. Границы ответственности
 
 ### CoreIDE desktop
-- Редактирование текста (буфер, вкладки, dirty state, курсор, undo/redo на уровне виджета).
+- Редактирование текста (буфер, вкладки, dirty state, курсор, базовые операции виджета).
 - Работа с файлами/папками: открыть файл/папку, дерево проводника, сохранение.
-- UX рабочего цикла: command palette, поиск по файлу, нижняя панель (problems/output), настройки.
+- UX рабочего цикла: command palette, поиск по текущему файлу, нижняя панель (problems/output/log), настройки.
 - Локальные настройки и сессия UI (persist в config dir).
-- Локальный account-state пока как UI/stub (без реального сетевого auth в desktop-коде).
+- Локальный account-state как UI/stub (без реального сетевого auth в desktop-коде).
 
 ### CorePair server
 - HTTP API и маршрутирование (`axum`).
@@ -115,7 +117,7 @@
 ### Android companion
 - Нативный мобильный клиент для того же CorePair API.
 - Хранение локальной сессии на устройстве (DataStore через `SessionStore`).
-- Pairing/agents UX; push/глубокая интеграция с ОС — следующий этап.
+- Pairing/agents/status UX; push/глубокая интеграция с ОС — следующий этап.
 
 ### MCP/agents
 - Единый контракт вызова инструментов (`tools/list`, `tools/call`).
@@ -129,25 +131,42 @@
 ### 5.1 Текущее устройство
 
 - **Точка входа:** `src/main.rs` (`eframe::run_native`, `CoreIdeApp`).
-- **Тема/визуальные токены:** `src/theme.rs` (`MaterialTheme::from_seed`, роли/стеклянные поверхности/состояния).
+- **Тема/визуальные токены:** `src/theme.rs` (`MaterialTheme::from_seed`, роли поверхностей/стеклянных стилей/состояний).
 - **Зависимости:** `eframe/egui`, `rfd`, `serde/serde_json`, `syntect`.
 
 Фактически desktop сейчас собран как монолитное приложение с внутренними структурами:
-- `Settings` / `AccountState` (persist через `serde_json`, путь в `%APPDATA%/CoreIDE/settings.json` на Windows или `$HOME/.coreide/settings.json`).
+- `Settings` / `AccountState` (persist через `serde_json`).
 - `EditorTab` + кэши (`HighlightCache`, `LineNumberCache`) для снижения стоимости перерисовки.
 - `CoreIdeApp` — состояние UI, команды, работа с FS, layout, обработка хоткеев.
 
 ### 5.2 Реализованные возможности (по коду)
 
-- Открытие/сохранение файлов, вкладки, dirty-индикатор.
+- Открытие/сохранение файлов, «Save as», вкладки, dirty-индикатор.
 - Проводник папки (ленивое чтение/обновление), открытие файла из дерева.
-- Подсветка синтаксиса через `syntect` с лимитами по размеру/строкам для производительности.
+- Подсветка синтаксиса через `syntect` с лимитами по размеру/строкам (`MAX_HIGHLIGHT_BYTES`, `MAX_HIGHLIGHT_LINES`).
 - Автоопределение языка + ручной выбор языка.
-- Command palette (`Ctrl+P`), поиск (`Ctrl+F`), переключение/закрытие вкладок, quick actions.
-- Нижняя панель (проблемы/вывод/лог действий), статус-бар.
+- Command palette (`Ctrl+P`), поиск по файлу (`Ctrl+F`), переключение/закрытие вкладок, quick actions.
+- Нижняя панель: Terminal (placeholder-подсказка), Problems (dirty/large/missing path), Output (activity log).
 - Настройки темы/шрифта/редактора и список recent files.
+- Локальный account stub (sign in/out/sync placeholder) в настройках.
 
-### 5.3 Целевая декомпозиция (эволюционно)
+### 5.3 Ограничения текущей реализации
+
+- Нет встроенного терминала/PTY и нет запуска пользовательских задач из UI.
+- Нет поиска по проекту (есть только поиск по текущему файлу).
+- Нет LSP, диагностики, автодополнения, go-to-definition, refactor.
+- Нет сетевого клиента CorePair/MCP и реального auth-потока в desktop.
+- `src/ui/` и `crates/` пока пустые (декомпозиция не начата).
+
+### 5.4 Хранение настроек
+
+- Путь настроек выбирается функцией `config_path()`:
+  - Windows: `%APPDATA%\CoreIDE\settings.json` (если `APPDATA` задан).
+  - иначе `$HOME/.coreide/settings.json` (если `HOME` задан).
+  - fallback: `coreide_settings.json` в текущем контексте.
+- Сохранение выполняется с debounce (`SETTINGS_SAVE_DEBOUNCE_MS`).
+
+### 5.5 Целевая декомпозиция (эволюционно)
 
 Текущий код можно раскладывать без смены стека:
 
@@ -162,7 +181,7 @@ UI (egui) -> commands/app state -> domain services -> OS/FS/process integrations
 - **tasks/terminal:** запуск процессов и вывод.
 - **integrations:** CorePair/MCP client, account sync.
 
-`src/ui/` и `crates/` уже зарезервированы в дереве проекта и подходят для этого шага; до фактического переноса важно не ломать поведение.
+`src/ui/` и `crates/` уже зарезервированы в дереве проекта; до фактического переноса важно не ломать поведение.
 
 ---
 
@@ -173,8 +192,8 @@ UI (egui) -> commands/app state -> domain services -> OS/FS/process integrations
 - Rust, `axum`, `tokio`, `tower-http` (CORS, trace), `serde/serde_json`.
 - In-memory состояние (`AppState` + `RwLock<InnerState>`).
 - Опциональный Supabase auth proxy (`reqwest` к GoTrue).
-- Порт по умолчанию: `8787` (`COREPAIR_PORT`).
-- CORS: permissive по умолчанию; можно ограничить `COREPAIR_CORS_ORIGINS`.
+- Порт по умолчанию: `8787` (переменная окружения `COREPAIR_PORT`).
+- CORS: permissive по умолчанию; можно ограничить `COREPAIR_CORS_ORIGINS` (comma-separated).
 
 ### 6.2 Модули
 
@@ -189,13 +208,14 @@ UI (egui) -> commands/app state -> domain services -> OS/FS/process integrations
 - `state.rs` — in-memory пользователи/сессии/pairing/agents + выбор auth-mode.
 - `supabase.rs` — клиент Supabase GoTrue.
 - `models.rs` — DTO запросов/ответов.
+- `error.rs` — ошибки API.
 
 ### 6.3 HTTP поверхность (фактическая)
 
 - `GET /`, `GET /mobile` — mobile web.
 - `GET /health` — здоровье сервиса.
 - `GET /version` — версия.
-- `GET /info` — сводка о режиме, endpoints, MCP и статистике.
+- `GET /info`, `GET /api/v1/info`, `GET /api/info` — сводка о режиме, endpoints, MCP и статистике.
 - `GET /api/v1/auth/config`
 - `POST /api/v1/auth/register`
 - `POST /api/v1/auth/login`
@@ -227,6 +247,7 @@ In-memory (текущее):
 #### Local (по умолчанию)
 - Включается, если Supabase env не заданы.
 - Пользователи/сессии/токены живут в памяти процесса.
+- Пароли в local-режиме хранятся в памяти (MVP/dev-упрощение, не production).
 - Подходит для локальной разработки и демонстрации.
 
 #### Supabase
@@ -259,7 +280,7 @@ MCP — единый интерфейс инструментов для внеш
   - `get_pair_status`
   - `revoke_agent`
 
-Это уже покрывает базовый сценарий "проверить сервер → создать pairing code → опросить статус → увидеть/отозвать агента".
+Это покрывает базовый сценарий «проверить сервер → создать pairing code → опросить статус → увидеть/отозвать агента».
 
 ### 7.3 Планируемое расширение
 
@@ -288,18 +309,22 @@ MCP — единый интерфейс инструментов для внеш
 
 - Gradle-проект в `android/`, namespace/app id `com.coreide.corepair`.
 - Стек: Kotlin, Jetpack Compose (Material 3), Navigation Compose, DataStore, Retrofit/OkHttp.
-- Основные классы: `CorePairApi` (Retrofit интерфейс), `SessionStore` (DataStore), `AppViewModel`, `CorePairApp`/экраны UI.
-- Роль: подключение к серверу, auth, pairing, просмотр агентов/действия компаньона.
+- Основные классы/слои: `MainActivity`, `data/CorePairApi`, `data/Models`, `data/SessionStore`, `ui/AppViewModel`, `ui/CorePairApp`/`Screens`/`Theme`.
+- Функции: подключение к серверу, проверка health/auth config, register/login/me/logout, список агентов, создание pairing code и polling статуса.
+- Для локальной разработки включён cleartext HTTP; дефолтный URL удобен для эмулятора (`http://10.0.2.2:8787`).
 
 ---
 
 ## 9. Конфигурация и безопасность (практика)
 
-### CorePair env
+### Переменные окружения CorePair (только имена)
 
 - `COREPAIR_PORT` — порт (по умолчанию `8787`).
 - `COREPAIR_CORS_ORIGINS` — список разрешённых origin через запятую (опционально).
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY` — включают Supabase auth mode.
+- `SUPABASE_URL` — включает Supabase auth mode при совместной настройке.
+- `SUPABASE_ANON_KEY` — публичный anon key для Supabase auth mode.
+
+Секреты/значения не должны попадать в репозиторий, логи и документацию.
 
 ### Границы доверия
 
@@ -311,8 +336,9 @@ MCP — единый интерфейс инструментов для внеш
 
 - In-memory state теряется при перезапуске сервера.
 - Local passwords/tokens — упрощённая реализация для разработки.
-- WebSocket — stub (без полноценной event-модели).
+- WebSocket — stub (hello/ping/ack/ограничения), без полноценной event-модели.
 - Desktop пока не имеет сетевого клиента CorePair/MCP (account-state локальный).
+- Нет подтверждённого rate limiting/RBAC/audit/персистентной БД.
 
 ---
 
@@ -321,7 +347,7 @@ MCP — единый интерфейс инструментов для внеш
 - Логи сервера: `tracing` + `tower-http` trace layer (`RUST_LOG` поддерживается).
 - Health/info endpoints: `/health`, `/version`, `/info` (включая uptime, auth mode, stats).
 - Graceful shutdown по Ctrl+C / SIGTERM.
-- Desktop: локальный лог действий в UI (нижняя панель) + сохранение настроек.
+- Desktop: локальный лог действий в UI (нижняя панель Output) + сохранение настроек.
 
 ---
 
