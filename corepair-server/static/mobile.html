@@ -278,6 +278,10 @@
     @media (min-width: 640px) { .field-row.two { grid-template-columns: 1fr 1fr; } }
     .field-hint { margin-top: 6px; font-size: 11px; color: var(--hint); line-height: 1.5; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .account-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin-top: 4px; }
+    .account-actions + .account-actions { margin-top: 10px; }
+    .account-actions .btn { flex: 1 1 160px; min-width: 0; }
+    @media (max-width: 420px) { .account-actions .btn { flex-basis: 100%; } }
     #btnAutoRefresh { min-width: 196px; justify-content: center; }
     #metaVersion, #metaMode { min-width: 56px; display: inline-block; }
     .btn {
@@ -587,13 +591,13 @@
             <input id="authDisplayName" type="text" maxlength="60" placeholder="Например: Alex" autocomplete="name" />
           </div>
 
-          <div class="row">
+          <div class="account-actions">
             <button class="btn" id="btnLogin" type="button">Войти</button>
-            <button class="btn secondary" id="btnRegister" type="button">Регистрация</button>
+            <button class="btn secondary" id="btnRegister" type="button">Зарегистрироваться</button>
           </div>
-          <div class="row mt-8">
-            <button class="btn ghost small" id="btnMe" type="button">Обновить профиль</button>
-            <button class="btn danger small" id="btnLogout" type="button">Выйти</button>
+          <div class="account-actions">
+            <button class="btn ghost small" id="btnMe" type="button">Проверить профиль</button>
+            <button class="btn danger small" id="btnLogout" type="button">Выйти из аккаунта</button>
           </div>
         </div>
 
@@ -603,7 +607,7 @@
               <h2>Сессия</h2>
               <p class="lead">Текущий статус входа и данные профиля.</p>
             </div>
-            <span class="card-badge warn" id="sessionBadge">Нет входа</span>
+            <span class="card-badge warn" id="sessionBadge">Вход не выполнен</span>
           </div>
           <div class="status-box" style="margin-top:0">
             <div class="status-title">Профиль</div>
@@ -629,7 +633,6 @@
             </div>
             <span class="card-badge info" id="pairBadge">Готово</span>
           </div>
-
           <div class="field-row two">
             <div class="field">
               <label for="deviceName">Имя устройства</label>
@@ -1017,6 +1020,9 @@
         if (code === 'device_code_not_found') return 'Код не найден. Возможно, сервер был перезапущен. Создайте новый код.';
         if (code === 'device_code_expired') return 'Срок действия кода истёк. Создайте новый код.';
         if (code === 'refresh_not_supported') return 'Обновление токена доступно только при настройке Supabase.';
+        if (status === 429 || code === 'too_many_requests' || code === 'rate_limited' || code === 'rate_limit_exceeded') {
+          return 'Слишком много попыток, подождите';
+        }
         if (status === 0 || (e.name === 'TypeError' && !status)) return 'Не удалось подключиться к серверу. Проверьте адрес и сеть.';
         if (e.data && e.data.message) return String(e.data.message);
         if (e.message) return String(e.message);
@@ -1142,17 +1148,18 @@
         const s = state.session;
         if (!s || !s.token) {
           els.authResult.textContent = 'Вы не вошли в аккаунт.';
-          els.sessionBadge.textContent = 'Нет входа';
+          els.sessionBadge.textContent = 'Вход не выполнен';
           els.sessionBadge.className = 'card-badge warn';
           els.tokenPreview.textContent = 'Нет токена';
           return;
         }
         const u = s.user || {};
+        const who = (u.display_name || u.email || 'пользователь').toString().trim();
         const lines = [];
-        lines.push('Вход выполнен.');
-        lines.push('Email: ' + (u.email || '-'));
-        lines.push('Имя: ' + (u.display_name || '-'));
-        lines.push('ID: ' + (u.id || '-'));
+        lines.push('Вы вошли как ' + who + '.');
+        if (u.email) lines.push('Email: ' + u.email);
+        if (u.display_name) lines.push('Имя: ' + u.display_name);
+        if (u.id) lines.push('ID: ' + u.id);
         lines.push('Режим: ' + (s.mode || '-'));
         if (typeof s.expires_in === 'number') {
           lines.push('Срок токена: ' + fmtDuration(s.expires_in));
@@ -1162,7 +1169,6 @@
         els.sessionBadge.className = 'card-badge ok';
         els.tokenPreview.textContent = shortToken(s.token);
       }
-
       async function checkHealth(silent) {
         if (!silent) {
           els.healthResult.textContent = 'Запрос к /health...';
@@ -1267,16 +1273,20 @@
           });
           if (!data.token) {
             saveSession(null);
-            els.authResult.textContent = 'Регистрация принята, но токен не выдан. Подтвердите email (если требуется) и затем войдите.';
+            els.authResult.textContent = 'Регистрация прошла, но токен не выдан. Подтвердите email (если требуется) и затем войдите.';
             toast('Подтвердите email, затем войдите', 'warn');
             return;
           }
           saveSession(data);
+          const who = ((data.user && (data.user.display_name || data.user.email)) || email || 'пользователь').toString().trim();
+          els.authResult.textContent = 'Вы вошли как ' + who + '.';
           toast('Регистрация выполнена', 'ok');
           await loadAgents(true).catch(() => {});
         } catch (e) {
-          els.authResult.textContent = 'Ошибка регистрации: ' + friendlyApiMessage(e, e.message);
-          toast('Ошибка регистрации', 'bad');
+          const regMsg = friendlyApiMessage(e, e.message);
+          const regIs429 = !!(e && e.status === 429);
+          els.authResult.textContent = regIs429 ? regMsg : ('Ошибка регистрации: ' + regMsg);
+          toast(regIs429 ? regMsg : 'Ошибка регистрации', 'bad');
         }
       }
 
@@ -1296,11 +1306,15 @@
             body: JSON.stringify({ email: email, password: password })
           });
           saveSession(data);
+          const who = ((data.user && (data.user.display_name || data.user.email)) || email || 'пользователь').toString().trim();
+          els.authResult.textContent = 'Вы вошли как ' + who + '.';
           toast('Вход выполнен', 'ok');
           await loadAgents(true).catch(() => {});
         } catch (e) {
-          els.authResult.textContent = 'Ошибка входа: ' + friendlyApiMessage(e, e.message);
-          toast('Ошибка входа', 'bad');
+          const loginMsg = friendlyApiMessage(e, e.message);
+          const loginIs429 = !!(e && e.status === 429);
+          els.authResult.textContent = loginIs429 ? loginMsg : ('Ошибка входа: ' + loginMsg);
+          toast(loginIs429 ? loginMsg : 'Ошибка входа', 'bad');
         }
       }
 
@@ -1322,8 +1336,10 @@
             toast('Сессия недействительна. Войдите снова.', 'warn');
             await loadAgents(true).catch(() => {});
           } else {
-            els.authResult.textContent = 'Ошибка: ' + friendlyApiMessage(e, e.message);
-            toast('Не удалось обновить профиль', 'bad');
+            const meMsg = friendlyApiMessage(e, e.message);
+            const meIs429 = !!(e && e.status === 429);
+            els.authResult.textContent = meIs429 ? meMsg : ('Ошибка: ' + meMsg);
+            toast(meIs429 ? meMsg : 'Не удалось обновить профиль', 'bad');
           }
         }
       }
@@ -1332,6 +1348,8 @@
         const s = state.session;
         if (!s || !s.token) {
           saveSession(null);
+          els.authPassword.value = '';
+          els.authResult.textContent = 'Вы уже вышли из аккаунта.';
           await loadAgents(true).catch(() => {});
           toast('Сессия уже очищена', 'ok');
           return;
@@ -1346,10 +1364,11 @@
           // clear locally anyway
         }
         saveSession(null);
+        els.authPassword.value = '';
+        els.authResult.textContent = 'Вы вышли из аккаунта.';
         await loadAgents(true).catch(() => {});
-        toast('Выход выполнен', 'ok');
+        toast('Вы вышли из аккаунта', 'ok');
       }
-
       function defaultDeviceName() {
         const ua = navigator.userAgent || '';
         if (/Android/i.test(ua)) return 'Android телефон';

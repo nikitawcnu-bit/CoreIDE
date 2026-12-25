@@ -1,0 +1,448 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-label="CoreIDE — превью интерфейса">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f131a"/>
+      <stop offset="45%" stop-color="#121722"/>
+      <stop offset="100%" stop-color="#0d1118"/>
+    </linearGradient>
+    <linearGradient id="bgGlow1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7aa2f7" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#7aa2f7" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bgGlow2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8bd5a0" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#8bd5a0" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bgGlow3" x1="100%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#bb9af7" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#bb9af7" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="windowGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#232a38" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#171c26" stop-opacity="0.94"/>
+    </linearGradient>
+    <linearGradient id="titlebarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2a3242" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#1e2430" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="sidebarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1c2230" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#181d28" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="editorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#161b24" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#131821" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="panelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1b212d" stop-opacity="0.94"/>
+      <stop offset="100%" stop-color="#161b25" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7aa2f7" stop-opacity="0.0"/>
+      <stop offset="20%" stop-color="#7aa2f7" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#9bb8fb" stop-opacity="1"/>
+      <stop offset="80%" stop-color="#7dcfff" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#7dcfff" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="tabActive" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34415c" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#2a3448" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="buttonPrimary" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3f5f95"/>
+      <stop offset="100%" stop-color="#30486f"/>
+    </linearGradient>
+    <linearGradient id="glassHighlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <filter id="windowShadow" x="-5%" y="-5%" width="112%" height="118%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.45"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.25"/>
+    </filter>
+    <filter id="softGlow" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="innerGlow" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2" result="blur"/>
+      <feOffset in="blur" dx="0" dy="1" result="offsetBlur"/>
+      <feComposite in="offsetBlur" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="innerShadow"/>
+      <feColorMatrix in="innerShadow" type="matrix" values="1 0 0 0 1  0 1 0 0 1  0 0 1 0 1  0 0 0 0.18 0" result="innerGlowColor"/>
+      <feComposite in="innerGlowColor" in2="SourceGraphic" operator="in"/>
+      <feComposite in2="SourceGraphic" operator="over"/>
+    </filter>
+
+    <clipPath id="windowClip">
+      <rect x="80" y="70" width="1280" height="760" rx="18" ry="18"/>
+    </clipPath>
+    <clipPath id="editorClip">
+      <rect x="340" y="182" width="990" height="428" rx="0"/>
+    </clipPath>
+    <clipPath id="sidebarClip">
+      <rect x="100" y="140" width="240" height="640" rx="0"/>
+    </clipPath>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1440" height="900" fill="url(#bg)"/>
+  <ellipse cx="220" cy="120" rx="420" ry="260" fill="url(#bgGlow1)"/>
+  <ellipse cx="1240" cy="120" rx="340" ry="220" fill="url(#bgGlow2)"/>
+  <ellipse cx="980" cy="760" rx="380" ry="220" fill="url(#bgGlow3)"/>
+  <!-- Subtle grid/noise suggestion -->
+  <g opacity="0.06" stroke="#9bb8fb" stroke-width="1">
+    <line x1="0" y1="150" x2="1440" y2="150"/>
+    <line x1="0" y1="300" x2="1440" y2="300"/>
+    <line x1="0" y1="450" x2="1440" y2="450"/>
+    <line x1="0" y1="600" x2="1440" y2="600"/>
+    <line x1="0" y1="750" x2="1440" y2="750"/>
+    <line x1="240" y1="0" x2="240" y2="900"/>
+    <line x1="480" y1="0" x2="480" y2="900"/>
+    <line x1="720" y1="0" x2="720" y2="900"/>
+    <line x1="960" y1="0" x2="960" y2="900"/>
+    <line x1="1200" y1="0" x2="1200" y2="900"/>
+  </g>
+
+  <!-- Window -->
+  <g filter="url(#windowShadow)">
+    <rect x="80" y="70" width="1280" height="760" rx="18" ry="18" fill="url(#windowGlass)"/>
+  </g>
+  <!-- Window border -->
+  <rect x="80.5" y="70.5" width="1279" height="759" rx="17.5" ry="17.5" fill="none" stroke="#9aaac6" stroke-opacity="0.28"/>
+  <rect x="81.5" y="71.5" width="1277" height="757" rx="16.5" ry="16.5" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+  <!-- Top highlight sheen -->
+  <path d="M98,71 L1342,71 Q1359,71 1359,88 L1359,130 L81,130 L81,88 Q81,71 98,71 Z" fill="url(#glassHighlight)" opacity="0.55"/>
+
+  <g clip-path="url(#windowClip)">
+    <!-- Titlebar -->
+    <rect x="80" y="70" width="1280" height="58" fill="url(#titlebarGrad)"/>
+    <rect x="80" y="127.5" width="1280" height="1" fill="#9aaac6" fill-opacity="0.18"/>
+
+    <!-- Window controls (mac-like dots, but neutral) -->
+    <circle cx="108" cy="99" r="6.5" fill="#f7768e" fill-opacity="0.9"/>
+    <circle cx="128" cy="99" r="6.5" fill="#e0af68" fill-opacity="0.9"/>
+    <circle cx="148" cy="99" r="6.5" fill="#8bd5a0" fill-opacity="0.9"/>
+
+    <!-- Logo / App name -->
+    <g transform="translate(180,84)">
+      <rect x="0" y="4" width="28" height="28" rx="8" fill="#30486f" stroke="#7aa2f7" stroke-opacity="0.55"/>
+      <path d="M8 25 L14 11 L20 25 M10.5 20 L17.5 20" fill="none" stroke="#9bb8fb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22.5" cy="9.5" r="2.2" fill="#7dcfff"/>
+      <text x="40" y="24" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20" font-weight="700" fill="#ecf0f5" letter-spacing="0.2">CoreIDE</text>
+      <text x="132" y="24" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#8d97a8">— рабочее пространство</text>
+    </g>
+
+    <!-- Top center project pill -->
+    <g transform="translate(640,82)">
+      <rect x="0" y="6" width="210" height="30" rx="15" fill="#1a2030" fill-opacity="0.85" stroke="#9aaac6" stroke-opacity="0.20"/>
+      <circle cx="18" cy="21" r="4" fill="#8bd5a0"/>
+      <text x="32" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#c8d2e2">coreide / main</text>
+      <path d="M180 17 L185 22 L190 17" fill="none" stroke="#8d97a8" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Top actions -->
+    <g transform="translate(1060,82)">
+      <rect x="0" y="6" width="104" height="30" rx="9" fill="url(#buttonPrimary)" stroke="#9bb8fb" stroke-opacity="0.45"/>
+      <path d="M16 21 L22 16 L22 19 L30 19 L30 23 L22 23 L22 26 Z" fill="#dce8ff"/>
+      <text x="38" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#dce8ff">Собрать</text>
+
+      <rect x="114" y="6" width="112" height="30" rx="9" fill="#232a38" fill-opacity="0.9" stroke="#9aaac6" stroke-opacity="0.25"/>
+      <path d="M132 15 L144 21 L132 27 Z" fill="#8bd5a0"/>
+      <text x="150" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#d6dce8">Запустить</text>
+    </g>
+
+    <!-- Sidebar -->
+    <rect x="80" y="128" width="260" height="662" fill="url(#sidebarGrad)"/>
+    <rect x="339.5" y="128" width="1" height="662" fill="#9aaac6" fill-opacity="0.16"/>
+    <!-- Sidebar header -->
+    <text x="104" y="160" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="700" letter-spacing="0.06em" fill="#9aaac6">ПРОЕКТ</text>
+    <rect x="292" y="144" width="28" height="24" rx="7" fill="#232a38" stroke="#9aaac6" stroke-opacity="0.18"/>
+    <text x="301" y="160" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" fill="#9aaac6">+</text>
+
+    <!-- File tree -->
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13">
+      <!-- src folder (open) -->
+      <g transform="translate(104,182)">
+        <path d="M0 5 L5 10 L0 15" fill="none" stroke="#8d97a8" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 3 L22 3 L25 7 L36 7 L36 20 L14 20 Z" fill="#7aa2f7" fill-opacity="0.25" stroke="#7aa2f7" stroke-opacity="0.6" stroke-width="1"/>
+        <text x="44" y="15" fill="#e6ebf3">src</text>
+      </g>
+      <!-- main.rs (active) -->
+      <g transform="translate(124,210)">
+        <rect x="-10" y="-4" width="196" height="28" rx="8" fill="#30486f" fill-opacity="0.55" stroke="#7aa2f7" stroke-opacity="0.35"/>
+        <rect x="-10" y="-4" width="3" height="28" rx="2" fill="#7aa2f7"/>
+        <path d="M8 4 L18 4 L22 8 L22 20 L8 20 Z" fill="none" stroke="#9bb8fb" stroke-width="1.1"/>
+        <path d="M18 4 L18 8 L22 8" fill="none" stroke="#9bb8fb" stroke-width="1.1"/>
+        <text x="30" y="15" fill="#ecf0f5" font-weight="500">main.rs</text>
+        <circle cx="168" cy="10" r="3" fill="#8bd5a0"/>
+      </g>
+      <!-- lib.rs -->
+      <g transform="translate(124,242)">
+        <path d="M8 4 L18 4 L22 8 L22 20 L8 20 Z" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <path d="M18 4 L18 8 L22 8" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <text x="30" y="15" fill="#b7c0ce">lib.rs</text>
+      </g>
+      <!-- ui.rs -->
+      <g transform="translate(124,270)">
+        <path d="M8 4 L18 4 L22 8 L22 20 L8 20 Z" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <path d="M18 4 L18 8 L22 8" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <text x="30" y="15" fill="#b7c0ce">ui.rs</text>
+      </g>
+      <!-- theme.rs -->
+      <g transform="translate(124,298)">
+        <path d="M8 4 L18 4 L22 8 L22 20 L8 20 Z" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <path d="M18 4 L18 8 L22 8" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <text x="30" y="15" fill="#b7c0ce">theme.rs</text>
+      </g>
+
+      <!-- docs folder -->
+      <g transform="translate(104,338)">
+        <path d="M0 5 L4 10 L0 15" fill="none" stroke="#8d97a8" stroke-width="1.4" stroke-linecap="round" transform="rotate(-90,2,10)"/>
+        <path d="M14 3 L22 3 L25 7 L36 7 L36 20 L14 20 Z" fill="#8d97a8" fill-opacity="0.12" stroke="#8d97a8" stroke-opacity="0.5" stroke-width="1"/>
+        <text x="44" y="15" fill="#c8d2e2">docs</text>
+      </g>
+      <!-- Cargo.toml -->
+      <g transform="translate(104,374)">
+        <path d="M14 4 L24 4 L28 8 L28 20 L14 20 Z" fill="none" stroke="#e0af68" stroke-opacity="0.75" stroke-width="1.1"/>
+        <path d="M24 4 L24 8 L28 8" fill="none" stroke="#e0af68" stroke-opacity="0.75" stroke-width="1.1"/>
+        <text x="36" y="15" fill="#c8d2e2">Cargo.toml</text>
+      </g>
+      <!-- README.md -->
+      <g transform="translate(104,402)">
+        <path d="M14 4 L24 4 L28 8 L28 20 L14 20 Z" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <path d="M24 4 L24 8 L28 8" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <text x="36" y="15" fill="#c8d2e2">README.md</text>
+      </g>
+      <!-- .gitignore -->
+      <g transform="translate(104,430)">
+        <path d="M14 4 L24 4 L28 8 L28 20 L14 20 Z" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <path d="M24 4 L24 8 L28 8" fill="none" stroke="#8d97a8" stroke-width="1.1"/>
+        <text x="36" y="15" fill="#9aa4b5">.gitignore</text>
+      </g>
+    </g>
+
+    <!-- Sidebar footer / outline hint -->
+    <g transform="translate(104,740)">
+      <rect x="0" y="0" width="212" height="34" rx="10" fill="#1a2030" fill-opacity="0.8" stroke="#9aaac6" stroke-opacity="0.14"/>
+      <circle cx="18" cy="17" r="5" fill="none" stroke="#7aa2f7" stroke-width="1.2"/>
+      <circle cx="18" cy="17" r="2" fill="#7aa2f7"/>
+      <text x="32" y="21" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" fill="#9aaac6">Цель: Liquid Glass UI</text>
+    </g>
+
+    <!-- Editor area background -->
+    <rect x="340" y="128" width="1020" height="502" fill="url(#editorGrad)"/>
+
+    <!-- Tab bar -->
+    <rect x="340" y="128" width="1020" height="42" fill="#1b2130" fill-opacity="0.92"/>
+    <rect x="340" y="169.5" width="1020" height="1" fill="#9aaac6" fill-opacity="0.16"/>
+    <!-- Active tab: main.rs -->
+    <g>
+      <rect x="348" y="132" width="150" height="34" rx="9" fill="url(#tabActive)" stroke="#7aa2f7" stroke-opacity="0.35"/>
+      <rect x="356" y="163" width="134" height="2" rx="1" fill="#7aa2f7"/>
+      <text x="372" y="154" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#ecf0f5">main.rs</text>
+      <circle cx="360" cy="149" r="3" fill="#9bb8fb" fill-opacity="0.9"/>
+      <text x="478" y="153" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8d97a8">×</text>
+    </g>
+    <!-- Inactive tab: lib.rs -->
+    <g>
+      <rect x="504" y="134" width="120" height="30" rx="8" fill="#1a2030" fill-opacity="0.55"/>
+      <text x="528" y="154" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#9aa4b5">lib.rs</text>
+      <text x="604" y="153" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#6f7a8d">×</text>
+    </g>
+    <!-- Inactive tab: theme.rs -->
+    <g>
+      <rect x="630" y="134" width="130" height="30" rx="8" fill="#1a2030" fill-opacity="0.35"/>
+      <text x="654" y="154" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#8d97a8">theme.rs</text>
+      <text x="742" y="153" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#6f7a8d">×</text>
+    </g>
+
+    <!-- Breadcrumb / path bar -->
+    <rect x="340" y="170" width="1020" height="28" fill="#181d28" fill-opacity="0.9"/>
+    <text x="362" y="189" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" fill="#7f8a9d">src  ›  main.rs  ›  fn main()</text>
+    <rect x="340" y="197.5" width="1020" height="1" fill="#9aaac6" fill-opacity="0.10"/>
+
+    <!-- Editor gutter + code -->
+    <g clip-path="url(#editorClip)" font-family="'Cascadia Mono', 'JetBrains Mono', Consolas, 'Liberation Mono', monospace" font-size="14">
+      <!-- gutter background -->
+      <rect x="340" y="198" width="58" height="432" fill="#141922" fill-opacity="0.75"/>
+      <rect x="397.5" y="198" width="1" height="432" fill="#9aaac6" fill-opacity="0.10"/>
+
+      <!-- Current line highlight -->
+      <rect x="398" y="332" width="932" height="28" fill="#7aa2f7" fill-opacity="0.08"/>
+      <rect x="340" y="332" width="58" height="28" fill="#7aa2f7" fill-opacity="0.10"/>
+
+      <!-- Line numbers -->
+      <g fill="#5f6b80" text-anchor="end">
+        <text x="384" y="242">1</text>
+        <text x="384" y="270">2</text>
+        <text x="384" y="298">3</text>
+        <text x="384" y="326">4</text>
+        <text x="384" y="354" fill="#9bb8fb">5</text>
+        <text x="384" y="382">6</text>
+        <text x="384" y="410">7</text>
+        <text x="384" y="438">8</text>
+        <text x="384" y="466">9</text>
+        <text x="384" y="494">10</text>
+        <text x="384" y="522">11</text>
+        <text x="384" y="550">12</text>
+        <text x="384" y="578">13</text>
+        <text x="384" y="606">14</text>
+      </g>
+
+      <!-- Code lines -->
+      <g>
+        <!-- 1 -->
+        <text x="420" y="242" fill="#bb9af7">use</text>
+        <text x="452" y="242" fill="#c0caf5"> coreide::app::CoreIDE;</text>
+        <!-- 2 -->
+        <text x="420" y="270" fill="#bb9af7">use</text>
+        <text x="452" y="270" fill="#c0caf5"> coreide::theme::LiquidGlassTheme;</text>
+        <!-- 3 -->
+        <text x="420" y="298" fill="#c0caf5"> </text>
+        <!-- 4 -->
+        <text x="420" y="326" fill="#bb9af7">fn</text>
+        <text x="444" y="326" fill="#7dcfff"> main</text>
+        <text x="484" y="326" fill="#c0caf5">() {</text>
+        <!-- 5 (current) -->
+        <text x="444" y="354" fill="#bb9af7">let</text>
+        <text x="476" y="354" fill="#c0caf5"> theme = </text>
+        <text x="548" y="354" fill="#7dcfff">LiquidGlassTheme</text>
+        <text x="684" y="354" fill="#c0caf5">::</text>
+        <text x="700" y="354" fill="#7dcfff">dark</text>
+        <text x="732" y="354" fill="#c0caf5">();</text>
+        <!-- 6 -->
+        <text x="444" y="382" fill="#bb9af7">let</text>
+        <text x="476" y="382" fill="#c0caf5"> app = </text>
+        <text x="532" y="382" fill="#7dcfff">CoreIDE</text>
+        <text x="596" y="382" fill="#c0caf5">::</text>
+        <text x="612" y="382" fill="#7dcfff">new</text>
+        <text x="644" y="382" fill="#c0caf5">(theme)</text>
+        <!-- 7 -->
+        <text x="476" y="410" fill="#c0caf5">.</text>
+        <text x="484" y="410" fill="#7dcfff">with_project</text>
+        <text x="588" y="410" fill="#c0caf5">(</text>
+        <text x="596" y="410" fill="#9ece6a">&quot;./coreide&quot;</text>
+        <text x="692" y="410" fill="#c0caf5">)</text>
+        <!-- 8 -->
+        <text x="476" y="438" fill="#c0caf5">.</text>
+        <text x="484" y="438" fill="#7dcfff">enable_plugins</text>
+        <text x="612" y="438" fill="#c0caf5">(</text>
+        <text x="620" y="438" fill="#ff9e64">true</text>
+        <text x="652" y="438" fill="#c0caf5">);</text>
+        <!-- 9 -->
+        <text x="420" y="466" fill="#c0caf5"> </text>
+        <!-- 10 -->
+        <text x="444" y="494" fill="#c0caf5">app.</text>
+        <text x="476" y="494" fill="#7dcfff">run</text>
+        <text x="500" y="494" fill="#c0caf5">();</text>
+        <!-- 11 -->
+        <text x="420" y="522" fill="#c0caf5">}</text>
+        <!-- 12 -->
+        <text x="420" y="550" fill="#c0caf5"> </text>
+        <!-- 13 comment -->
+        <text x="420" y="578" fill="#5f6f89" font-style="italic">// CoreIDE: быстро. красиво. по-русски.</text>
+        <!-- 14 -->
+        <text x="420" y="606" fill="#5f6f89"> </text>
+      </g>
+
+      <!-- Caret -->
+      <rect x="740" y="336" width="2" height="20" rx="1" fill="#9bb8fb" filter="url(#softGlow)"/>
+
+      <!-- Minimap -->
+      <g transform="translate(1260,210)">
+        <rect x="0" y="0" width="86" height="360" rx="6" fill="#11161f" fill-opacity="0.55" stroke="#9aaac6" stroke-opacity="0.10"/>
+        <g fill="#7aa2f7" fill-opacity="0.35">
+          <rect x="8" y="18" width="28" height="3" rx="1"/>
+          <rect x="8" y="28" width="44" height="3" rx="1"/>
+          <rect x="8" y="46" width="20" height="3" rx="1"/>
+          <rect x="8" y="56" width="52" height="3" rx="1" fill-opacity="0.55"/>
+          <rect x="8" y="66" width="38" height="3" rx="1"/>
+          <rect x="8" y="76" width="46" height="3" rx="1"/>
+          <rect x="8" y="86" width="30" height="3" rx="1"/>
+          <rect x="8" y="104" width="24" height="3" rx="1"/>
+          <rect x="8" y="122" width="56" height="3" rx="1" fill-opacity="0.25"/>
+        </g>
+        <rect x="2" y="40" width="82" height="52" rx="4" fill="#7aa2f7" fill-opacity="0.07" stroke="#7aa2f7" stroke-opacity="0.18"/>
+      </g>
+    </g>
+
+    <!-- Bottom panel -->
+    <rect x="340" y="630" width="1020" height="160" fill="url(#panelGrad)"/>
+    <rect x="340" y="629.5" width="1020" height="1" fill="#9aaac6" fill-opacity="0.20"/>
+
+    <!-- Panel tabs -->
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12">
+      <rect x="356" y="638" width="78" height="28" rx="8" fill="#2a3448" fill-opacity="0.9" stroke="#7aa2f7" stroke-opacity="0.25"/>
+      <text x="374" y="657" fill="#e6ebf3" font-weight="600">Вывод</text>
+      <rect x="364" y="664" width="62" height="2" rx="1" fill="#7aa2f7"/>
+
+      <text x="456" y="657" fill="#9aa4b5">Проблемы</text>
+      <rect x="526" y="646" width="18" height="16" rx="8" fill="#3a2a33" stroke="#f7768e" stroke-opacity="0.35"/>
+      <text x="531" y="658" fill="#f7768e" font-size="10">0</text>
+
+      <text x="566" y="657" fill="#9aa4b5">Терминал</text>
+      <text x="654" y="657" fill="#8d97a8">Порты</text>
+    </g>
+
+    <!-- Panel tool buttons right -->
+    <g transform="translate(1235,640)">
+      <rect x="0" y="0" width="26" height="24" rx="6" fill="#232a38" stroke="#9aaac6" stroke-opacity="0.18"/>
+      <text x="8" y="16" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#9aaac6">▢</text>
+      <rect x="32" y="0" width="26" height="24" rx="6" fill="#232a38" stroke="#9aaac6" stroke-opacity="0.18"/>
+      <text x="40" y="16" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#9aaac6">×</text>
+    </g>
+
+    <rect x="356" y="672" width="988" height="1" fill="#9aaac6" fill-opacity="0.10"/>
+
+    <!-- Output content -->
+    <g font-family="'Cascadia Mono', 'JetBrains Mono', Consolas, 'Liberation Mono', monospace" font-size="12">
+      <text x="370" y="700" fill="#8d97a8">[14:22:08]</text>
+      <text x="446" y="700" fill="#8bd5a0">✔</text>
+      <text x="462" y="700" fill="#c8d2e2">Сборка завершена успешно</text>
+      <text x="660" y="700" fill="#7f8a9d">(target/debug/coreide, 1.8s)</text>
+
+      <text x="370" y="724" fill="#8d97a8">[14:22:09]</text>
+      <text x="446" y="724" fill="#7aa2f7">●</text>
+      <text x="462" y="724" fill="#c8d2e2">Запуск:</text>
+      <text x="520" y="724" fill="#9ece6a">./target/debug/coreide</text>
+
+      <text x="370" y="748" fill="#8d97a8">[14:22:09]</text>
+      <text x="446" y="748" fill="#7dcfff">ℹ</text>
+      <text x="462" y="748" fill="#b7c0ce">Тема Liquid Glass загружена. Готово к работе.</text>
+
+      <!-- subtle cursor line in panel -->
+      <rect x="370" y="762" width="7" height="14" fill="#9bb8fb" fill-opacity="0.7"/>
+    </g>
+
+    <!-- Status bar -->
+    <rect x="80" y="790" width="1280" height="40" fill="#171c27" fill-opacity="0.96"/>
+    <rect x="80" y="789.5" width="1280" height="1" fill="#9aaac6" fill-opacity="0.18"/>
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11">
+      <circle cx="106" cy="810" r="4" fill="#8bd5a0"/>
+      <text x="118" y="814" fill="#aeb8ca">Готово</text>
+      <text x="180" y="814" fill="#6f7a8d">|</text>
+      <text x="196" y="814" fill="#9aaac6">main</text>
+      <text x="236" y="814" fill="#6f7a8d">|</text>
+      <text x="252" y="814" fill="#9aaac6">0 проблем</text>
+
+      <text x="1040" y="814" fill="#8d97a8">UTF-8</text>
+      <text x="1092" y="814" fill="#8d97a8">LF</text>
+      <text x="1124" y="814" fill="#8d97a8">Rust</text>
+      <text x="1168" y="814" fill="#8d97a8">Ln 5, Col 33</text>
+      <text x="1268" y="814" fill="#7aa2f7">Spaces: 4</text>
+    </g>
+
+    <!-- Accent line under titlebar -->
+    <rect x="180" y="127" width="520" height="1.5" fill="url(#accentLine)" opacity="0.9"/>
+  </g>
+
+  <!-- Outer soft reflection line -->
+  <path d="M98,70.5 L1342,70.5" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1"/>
+
+  <!-- Caption below window -->
+  <text x="720" y="868" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#8d97a8" letter-spacing="0.2">CoreIDE — концепт интерфейса в стиле Liquid Glass (тёмная тема)</text>
+</svg>

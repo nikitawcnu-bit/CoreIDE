@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Local configuration (SDK path, secrets) - do not commit
+local.properties
+
+# IntelliJ / Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Android / profiling
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keystore files (if ever created locally)
+*.jks
+*.keystore
+
+# OS noise
+.DS_Store
+Thumbs.db

@@ -17,14 +17,13 @@ pub async fn register(
     State(state): State<AppState>,
     AppJson(payload): AppJson<RegisterRequest>,
 ) -> Result<Json<AuthResponse>, ApiError> {
-    validate_email(&payload.email)?;
-    validate_password(&payload.password)?;
-    let email = payload.email.trim().to_lowercase();
+    let email = normalize_email(&payload.email)?;
+    let password = normalize_password(&payload.password)?;
     let display_name = normalize_display_name(payload.display_name, &email)?;
 
     if let Some(sb) = &state.supabase {
         let session = sb
-            .sign_up(&email, &payload.password, &display_name)
+            .sign_up(&email, &password, &display_name)
             .await
             .map_err(map_supabase_err)?;
         info!("auth.register success mode=supabase email={}", email);
@@ -36,7 +35,7 @@ pub async fn register(
     }
 
     let (user, token) = state
-        .register_user(email.clone(), payload.password, display_name)
+        .register_user(email.clone(), password, display_name)
         .await
         .map_err(|code| {
             warn!(
@@ -67,13 +66,12 @@ pub async fn login(
     State(state): State<AppState>,
     AppJson(payload): AppJson<LoginRequest>,
 ) -> Result<Json<AuthResponse>, ApiError> {
-    validate_email(&payload.email)?;
-    validate_password(&payload.password)?;
-    let email = payload.email.trim().to_lowercase();
+    let email = normalize_email(&payload.email)?;
+    let password = normalize_password(&payload.password)?;
 
     if let Some(sb) = &state.supabase {
         let session = sb
-            .password_login(&email, &payload.password)
+            .password_login(&email, &password)
             .await
             .map_err(map_supabase_err)?;
         info!("auth.login success mode=supabase email={}", email);
@@ -81,7 +79,7 @@ pub async fn login(
     }
 
     let (user, token) = state
-        .login_user(&email, &payload.password)
+        .login_user(&email, &password)
         .await
         .map_err(|_| {
             warn!("auth.login failed mode=local email={}", email);
@@ -204,7 +202,7 @@ pub async fn config(State(state): State<AppState>) -> Json<AuthConfigResponse> {
     })
 }
 
-fn validate_email(email: &str) -> Result<(), ApiError> {
+fn normalize_email(email: &str) -> Result<String, ApiError> {
     let email = email.trim();
     if email.is_empty() || email.len() > 254 {
         return Err(ApiError::bad_request(
@@ -231,11 +229,12 @@ fn validate_email(email: &str) -> Result<(), ApiError> {
             "Email must be a valid email address",
         ));
     }
-    Ok(())
+    Ok(email.to_lowercase())
 }
 
-fn validate_password(password: &str) -> Result<(), ApiError> {
-    if password.trim().is_empty() {
+fn normalize_password(password: &str) -> Result<String, ApiError> {
+    let password = password.trim();
+    if password.is_empty() {
         return Err(ApiError::bad_request(
             "weak_password",
             "Password must be at least 6 characters",
@@ -259,7 +258,7 @@ fn validate_password(password: &str) -> Result<(), ApiError> {
             "Password contains invalid characters",
         ));
     }
-    Ok(())
+    Ok(password.to_string())
 }
 
 fn normalize_display_name(display_name: Option<String>, email: &str) -> Result<String, ApiError> {

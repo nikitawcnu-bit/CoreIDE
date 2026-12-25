@@ -51,14 +51,14 @@ CorePair не заменяет desktop IDE и не является cloud-first 
 - MCP JSON-RPC (`POST /mcp`): `initialize`, `ping`, `tools/list`, `tools/call`, `notifications/initialized`.
 - MCP tools: `ping`, `get_server_info`, `server_status`, `list_agents`, `get_agent`, `create_pair_code`, `get_pair_status`, `revoke_agent`.
 - Mobile web panel (`corepair-server/static/mobile.html`) для ручных проверок health/auth/pairing/agents/MCP.
-- WebSocket `/ws` (hello/ack/ping/pong/ошибки/лимиты), без auth и без event-bus логики.
+- WebSocket `/ws` (server `hello`, `ping -> pong`, `hello -> hello_ack`, ошибки/лимиты), без auth и без event-bus логики.
 
 ### Ограничения текущей реализации
 
 - **In-memory storage**: пользователи, сессии, pending codes, агенты и токены агентов теряются при перезапуске.
-- **Local auth — MVP stub**: пароль хранится в памяти в plaintext; нет hashing/salt, lockout/rate limit, восстановления.
+- **Local auth — MVP stub**: пароль хранится в памяти в plaintext; нет hashing/salt, lockout и полноценной anti-bruteforce политики, восстановления (есть базовый rate limit на часть auth-операций).
 - **Нет полноценной модели владения**: owner-check проверяет, что Bearer token принадлежит валидному пользователю, но агенты/коды не привязаны к конкретному owner в состоянии.
-- **Нет rate limiting / audit log / RBAC / tenant isolation**.
+- **Rate limiting базовый, не полный**: есть фиксированные окна/429 для части чувствительных операций (pairing/auth/heartbeat) и лимиты WS; нет единой anti-abuse политики, audit log, RBAC, tenant isolation.
 - **CORS permissive по умолчанию**.
 - **`verification_uri` в pairing — placeholder** (`https://pair.coreide.local/device`).
 - **WS — stub**, не production realtime-канал.
@@ -385,7 +385,7 @@ curl -X POST http://127.0.0.1:8787/mcp \
 ### 8.3 Ограничения безопасности pairing (MVP)
 
 - Нет привязки pairing/агента к конкретному owner в данных (только проверка валидности user token).
-- Нет rate limit на `confirm/poll/create`.
+- Есть базовый rate limit (фиксированные окна, HTTP 429 `rate_limited`) на `create/confirm/poll`, но нет полноценной anti-abuse политики и распределённых лимитов.
 - Нет одноразового короткоживущего подтверждения через отдельный доверенный UI-flow с binding к сессии владельца устройства.
 - `access_token` агента выдаётся в ответе confirm/poll после подтверждения (удобно для MVP, но требует осторожного обращения на клиенте).
 
@@ -404,7 +404,7 @@ curl -X POST http://127.0.0.1:8787/mcp \
   - неизвестный тип -> `error (unknown_message_type)`
 - plain text -> `ack`;
 - binary -> `error (unsupported_binary)`;
-- лимиты: idle timeout 120s, max 256 сообщений на соединение, max размер text 16KB.
+- лимиты: idle timeout 120s, max 256 сообщений на соединение, max размер text 16KB; при превышении лимита сообщений сервер возвращает JSON-ошибку `rate_limited` и закрывает соединение (code `1008`).
 
 Нет auth, подписок, replay, синхронизации состояния агентов.
 
@@ -464,7 +464,7 @@ gradle assembleDebug
 
 - In-memory состояние без персистентности.
 - Local auth хранит пароли в plaintext (только dev/MVP).
-- Нет rate limiting и audit log.
+- Rate limiting базовый (фиксированные окна, 429 на части endpoint'ов) и лимиты WS-соединений; нет полноценной anti-abuse политики и audit log.
 - Нет RBAC/tenant isolation и нет owner-binding сущностей в данных.
 - Owner-check на отдельных endpoints есть, но это не полноценная авторизационная модель владения ресурсами.
 - CORS по умолчанию permissive.
@@ -478,5 +478,5 @@ gradle assembleDebug
 1. Добавить persistent storage (SQLite/Postgres) и owner-binding для users/agents/pairing codes.
 2. Перевести local auth на безопасное хранение паролей и нормальный session lifecycle (или оставить только Supabase режим вне dev).
 3. Ввести полноценную authZ-модель (ownership/RBAC) и привести клиентов (mobile web/Android) к единым auth-требованиям API.
-4. Добавить rate limiting, audit log, structured security events.
+4. Усилить rate limiting (единая политика, лимиты на все чувствительные пути), добавить audit log и structured security events.
 5. Доработать MCP/WS (auth, scopes, реальные события, подписки) и синхронизировать документацию/клиентов.

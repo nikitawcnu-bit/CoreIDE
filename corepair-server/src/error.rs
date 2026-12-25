@@ -64,35 +64,29 @@ impl ApiError {
             "invalid_token" => Self::unauthorized(code, "Invalid or expired token"),
             "invalid_agent_token" => Self::unauthorized(code, "Invalid agent token"),
             "invalid_authorization" => {
-                Self::unauthorized(code, "Authorization header must use Bearer scheme")
+                Self::unauthorized(code, "Invalid authorization header")
             }
-            "missing_authorization" => Self::unauthorized(code, "Missing Authorization header"),
-            "user_already_exists" => Self::conflict(code, "User with this email already exists"),
-            "device_code_not_found" => Self::not_found(code, "Device code was not found"),
-            "device_code_expired" => Self::gone(code, "Device code has expired"),
-            "agent_not_found" => Self::not_found(code, "Agent was not found"),
-            "invalid_device_code" => Self::bad_request(code, "device_code is required"),
-            "invalid_user_code" => Self::bad_request(code, "user_code is required"),
-            "invalid_refresh_token" => Self::bad_request(code, "refresh_token is required"),
-            "refresh_not_supported" => Self::bad_request(
-                code,
-                "Refresh is only available when Supabase auth is configured",
-            ),
+            "missing_authorization" => Self::unauthorized(code, "Authorization required"),
+            "user_already_exists" => Self::conflict(code, "User already exists"),
+            "device_code_not_found" => Self::not_found(code, "Pairing code not found"),
+            "device_code_expired" => Self::gone(code, "Pairing code expired"),
+            "agent_not_found" => Self::not_found(code, "Agent not found"),
+            "invalid_device_code" => Self::bad_request(code, "Device code is required"),
+            "invalid_user_code" => Self::bad_request(code, "User code is required"),
+            "invalid_refresh_token" => Self::bad_request(code, "Refresh token is required"),
+            "refresh_not_supported" => Self::bad_request(code, "Refresh is not available"),
             "rate_limited" => {
-                Self::too_many_requests(code, "Too many requests. Please try again later.")
+                Self::too_many_requests(code, "Too many requests. Please try again later")
             }
-            "user_limit_reached" => Self::too_many_requests(
-                code,
-                "Server user limit reached. Please try again later.",
-            ),
-            "session_limit_reached" => Self::too_many_requests(
-                code,
-                "Server session limit reached. Please try again later.",
-            ),
-            "agent_limit_reached" => Self::too_many_requests(
-                code,
-                "Server agent limit reached. Please try again later.",
-            ),
+            "user_limit_reached" => {
+                Self::too_many_requests(code, "User limit reached. Please try again later")
+            }
+            "session_limit_reached" => {
+                Self::too_many_requests(code, "Session limit reached. Please try again later")
+            }
+            "agent_limit_reached" => {
+                Self::too_many_requests(code, "Agent limit reached. Please try again later")
+            }
             _ => {
                 warn!("api.error.unhandled_code code={}", code);
                 Self::new(

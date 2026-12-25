@@ -1,4 +1,4 @@
-﻿use eframe::egui::Color32;
+use eframe::egui::Color32;
 
 /// Material-inspired тема CoreIDE.
 ///
@@ -393,7 +393,11 @@ impl MaterialTheme {
             Color32::from_rgba_unmultiplied(24, 28, 36, 24)
         };
         let glass_panel = with_alpha(
-            mix(surface_container_high, glass_tint, if dark { 0.30 } else { 0.40 }),
+            mix(
+                surface_container_high,
+                glass_tint,
+                if dark { 0.30 } else { 0.40 },
+            ),
             if dark { 202 } else { 220 },
         );
         let glass_panel_hover = with_alpha(
@@ -407,12 +411,20 @@ impl MaterialTheme {
 
         // Multi-layer glass stack (window -> panel -> card -> modal).
         let glass_card = with_alpha(
-            mix(glass_panel, surface_container_highest, if dark { 0.22 } else { 0.18 }),
+            mix(
+                glass_panel,
+                surface_container_highest,
+                if dark { 0.22 } else { 0.18 },
+            ),
             if dark { 214 } else { 228 },
         );
         let glass_modal = with_alpha(
-            mix(surface_container_high, background, if dark { 0.14 } else { 0.10 }),
-            if dark { 242 } else { 242 },
+            mix(
+                surface_container_high,
+                background,
+                if dark { 0.14 } else { 0.10 },
+            ),
+            242,
         );
         let glass_sheen_top = if dark {
             Color32::from_rgba_unmultiplied(255, 255, 255, 26)
@@ -634,7 +646,10 @@ impl MaterialTheme {
             top: with_alpha(subtle_top, if dark { 220 } else { 236 }),
             bottom: with_alpha(subtle_bottom, if dark { 235 } else { 244 }),
             sheen: with_alpha(Color32::from_rgb(255, 255, 255), if dark { 18 } else { 70 }),
-            border: with_alpha(mix(glass_border, primary, 0.20), if dark { 120 } else { 140 }),
+            border: with_alpha(
+                mix(glass_border, primary, 0.20),
+                if dark { 120 } else { 140 },
+            ),
         };
 
         let shadow_panel_cache = ShadowSpec {
@@ -676,7 +691,11 @@ impl MaterialTheme {
 
         let inner_glow_cache = glass_inner_glow;
         let inner_glow_emphasized_cache = with_alpha(
-            mix(primary, Color32::from_rgb(255, 255, 255), if dark { 0.18 } else { 0.28 }),
+            mix(
+                primary,
+                Color32::from_rgb(255, 255, 255),
+                if dark { 0.18 } else { 0.28 },
+            ),
             if dark { 42 } else { 48 },
         );
 
@@ -928,9 +947,21 @@ impl MaterialTheme {
     pub fn on_status_container(&self, kind: StatusKind) -> Color32 {
         let bg = self.status_container(kind);
         let preferred = match kind {
-            StatusKind::Ok => mix(self.ok, self.on_surface, if self.dark { 0.35 } else { 0.55 }),
-            StatusKind::Warn => mix(self.warn, self.on_surface, if self.dark { 0.35 } else { 0.60 }),
-            StatusKind::Error => mix(self.error, self.on_surface, if self.dark { 0.35 } else { 0.55 }),
+            StatusKind::Ok => mix(
+                self.ok,
+                self.on_surface,
+                if self.dark { 0.35 } else { 0.55 },
+            ),
+            StatusKind::Warn => mix(
+                self.warn,
+                self.on_surface,
+                if self.dark { 0.35 } else { 0.60 },
+            ),
+            StatusKind::Error => mix(
+                self.error,
+                self.on_surface,
+                if self.dark { 0.35 } else { 0.55 },
+            ),
         };
         if contrast_ratio(preferred, bg) >= 4.5 {
             preferred
@@ -1375,27 +1406,87 @@ impl UiTokens {
     /// Role-based type scale with line heights (px). `tabular` marks numeric/data roles
     /// that should prefer tabular figures where the font/runtime supports it.
     pub const TYPE_ROLE: TypographyRoleTokens = TypographyRoleTokens {
-        micro: TypeRoleSpec { size: 11.0, line_height: 14.0, tabular: false },
-        caption: TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: false },
-        body: TypeRoleSpec { size: 14.0, line_height: 20.0, tabular: false },
-        body_sm: TypeRoleSpec { size: 13.0, line_height: 18.0, tabular: false },
-        title_sm: TypeRoleSpec { size: 16.0, line_height: 22.0, tabular: false },
-        title: TypeRoleSpec { size: 20.0, line_height: 28.0, tabular: false },
-        headline: TypeRoleSpec { size: 24.0, line_height: 32.0, tabular: false },
-        code: TypeRoleSpec { size: 13.0, line_height: 18.0, tabular: false },
-        code_sm: TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: false },
-        metric: TypeRoleSpec { size: 20.0, line_height: 24.0, tabular: true },
-        line_number: TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: true },
+        micro: TypeRoleSpec {
+            size: 11.0,
+            line_height: 14.0,
+            tabular: false,
+        },
+        caption: TypeRoleSpec {
+            size: 12.0,
+            line_height: 16.0,
+            tabular: false,
+        },
+        body: TypeRoleSpec {
+            size: 14.0,
+            line_height: 20.0,
+            tabular: false,
+        },
+        body_sm: TypeRoleSpec {
+            size: 13.0,
+            line_height: 18.0,
+            tabular: false,
+        },
+        title_sm: TypeRoleSpec {
+            size: 16.0,
+            line_height: 22.0,
+            tabular: false,
+        },
+        title: TypeRoleSpec {
+            size: 20.0,
+            line_height: 28.0,
+            tabular: false,
+        },
+        headline: TypeRoleSpec {
+            size: 24.0,
+            line_height: 32.0,
+            tabular: false,
+        },
+        code: TypeRoleSpec {
+            size: 13.0,
+            line_height: 18.0,
+            tabular: false,
+        },
+        code_sm: TypeRoleSpec {
+            size: 12.0,
+            line_height: 16.0,
+            tabular: false,
+        },
+        metric: TypeRoleSpec {
+            size: 20.0,
+            line_height: 24.0,
+            tabular: true,
+        },
+        line_number: TypeRoleSpec {
+            size: 12.0,
+            line_height: 16.0,
+            tabular: true,
+        },
     };
 
     /// Доп. роль: подпись/лейбл.
-    pub const TYPE_LABEL: TypeRoleSpec = TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: false };
+    pub const TYPE_LABEL: TypeRoleSpec = TypeRoleSpec {
+        size: 12.0,
+        line_height: 16.0,
+        tabular: false,
+    };
     /// Доп. роль: кнопка.
-    pub const TYPE_BUTTON: TypeRoleSpec = TypeRoleSpec { size: 13.0, line_height: 16.0, tabular: false };
+    pub const TYPE_BUTTON: TypeRoleSpec = TypeRoleSpec {
+        size: 13.0,
+        line_height: 16.0,
+        tabular: false,
+    };
     /// Доп. роль: overline.
-    pub const TYPE_OVERLINE: TypeRoleSpec = TypeRoleSpec { size: 11.0, line_height: 14.0, tabular: false };
+    pub const TYPE_OVERLINE: TypeRoleSpec = TypeRoleSpec {
+        size: 11.0,
+        line_height: 14.0,
+        tabular: false,
+    };
     /// Доп. роль: статус/счётчик.
-    pub const TYPE_STATUS: TypeRoleSpec = TypeRoleSpec { size: 12.0, line_height: 16.0, tabular: true };
+    pub const TYPE_STATUS: TypeRoleSpec = TypeRoleSpec {
+        size: 12.0,
+        line_height: 16.0,
+        tabular: true,
+    };
 
     /// Шкала elevation (условные уровни).
     pub const ELEVATION: ElevationTokens = ElevationTokens {
@@ -1588,7 +1679,11 @@ pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
 #[allow(dead_code)]
 #[inline]
 pub fn lighten(color: Color32, amount: f32) -> Color32 {
-    let amount = if amount.is_finite() { amount.clamp(-1.0, 1.0) } else { 0.0 };
+    let amount = if amount.is_finite() {
+        amount.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    };
     let (h, s, l) = rgb_to_hsl(color);
     let l = (l + amount).clamp(0.0, 1.0);
     with_alpha(hsl_to_rgb(h, s, l), color.a())
@@ -1721,7 +1816,11 @@ fn hsl_to_rgb(h: f32, s: f32, l: f32) -> Color32 {
         _ => (c, 0.0, x),
     };
     let m = l - c / 2.0;
-    Color32::from_rgb(clamp_u8((r1 + m) * 255.0), clamp_u8((g1 + m) * 255.0), clamp_u8((b1 + m) * 255.0))
+    Color32::from_rgb(
+        clamp_u8((r1 + m) * 255.0),
+        clamp_u8((g1 + m) * 255.0),
+        clamp_u8((b1 + m) * 255.0),
+    )
 }
 
 #[cfg(test)]
@@ -1756,7 +1855,10 @@ mod tests {
         assert_eq!(a.on_surface, b.on_surface);
         assert_eq!(a.glass_panel, b.glass_panel);
         assert_eq!(a.focus_ring(), b.focus_ring());
-        assert_eq!(a.glass_fill(GlassKind::Modal), b.glass_fill(GlassKind::Modal));
+        assert_eq!(
+            a.glass_fill(GlassKind::Modal),
+            b.glass_fill(GlassKind::Modal)
+        );
 
         let c = MaterialTheme::coreide_default(false);
         let d = MaterialTheme::coreide_default(false);
@@ -1815,15 +1917,33 @@ mod tests {
             let t = MaterialTheme::coreide_default(dark);
             // Достаточная непрозрачность для "стекла" (не исчезает на фоне окна).
             assert!(t.glass.a() >= 170, "glass too transparent ({dark})");
-            assert!(t.glass_panel.a() >= t.glass.a(), "panel should be >= glass ({dark})");
-            assert!(t.glass_card.a() >= t.glass.a(), "card should be >= glass ({dark})");
-            assert!(t.glass_modal.a() >= t.glass_panel.a(), "modal should be >= panel ({dark})");
+            assert!(
+                t.glass_panel.a() >= t.glass.a(),
+                "panel should be >= glass ({dark})"
+            );
+            assert!(
+                t.glass_card.a() >= t.glass.a(),
+                "card should be >= glass ({dark})"
+            );
+            assert!(
+                t.glass_modal.a() >= t.glass_panel.a(),
+                "modal should be >= panel ({dark})"
+            );
             assert!(t.glass_modal.a() >= 230, "modal should be dense ({dark})");
 
             // Glass fills (actual window/panel fills) are also opaque enough.
-            for kind in [GlassKind::Sidebar, GlassKind::Panel, GlassKind::Popover, GlassKind::Modal] {
+            for kind in [
+                GlassKind::Sidebar,
+                GlassKind::Panel,
+                GlassKind::Popover,
+                GlassKind::Modal,
+            ] {
                 let fill = t.glass_fill(kind);
-                assert!(fill.a() >= 170, "glass_fill {:?} too transparent ({dark})", kind);
+                assert!(
+                    fill.a() >= 170,
+                    "glass_fill {:?} too transparent ({dark})",
+                    kind
+                );
                 let bg = t.effective_glass_bg(kind);
                 // Effective bg must be fully opaque after compositing over opaque surface.
                 assert_eq!(bg.a(), 255);
@@ -1838,34 +1958,95 @@ mod tests {
             let mode = if dark { "dark" } else { "light" };
 
             // Main text on core surfaces
-            assert_aa_text(t.on_surface, t.background, &format!("{mode} on_surface/background"));
-            assert_aa_text(t.on_surface, t.surface, &format!("{mode} on_surface/surface"));
-            assert_aa_text(t.on_surface, t.surface_container, &format!("{mode} on_surface/surface_container"));
-            assert_aa_text(t.on_surface, t.surface_container_high, &format!("{mode} on_surface/surface_container_high"));
-            assert_aa_text(t.on_surface_variant, t.surface, &format!("{mode} on_surface_variant/surface"));
-            assert_aa_text(t.on_surface_variant, t.surface_container, &format!("{mode} on_surface_variant/surface_container"));
+            assert_aa_text(
+                t.on_surface,
+                t.background,
+                &format!("{mode} on_surface/background"),
+            );
+            assert_aa_text(
+                t.on_surface,
+                t.surface,
+                &format!("{mode} on_surface/surface"),
+            );
+            assert_aa_text(
+                t.on_surface,
+                t.surface_container,
+                &format!("{mode} on_surface/surface_container"),
+            );
+            assert_aa_text(
+                t.on_surface,
+                t.surface_container_high,
+                &format!("{mode} on_surface/surface_container_high"),
+            );
+            assert_aa_text(
+                t.on_surface_variant,
+                t.surface,
+                &format!("{mode} on_surface_variant/surface"),
+            );
+            assert_aa_text(
+                t.on_surface_variant,
+                t.surface_container,
+                &format!("{mode} on_surface_variant/surface_container"),
+            );
 
             // Primary/content pairs
-            assert_aa_text(t.on_primary, t.primary, &format!("{mode} on_primary/primary"));
-            assert_aa_text(t.on_primary_container, t.primary_container, &format!("{mode} on_primary_container/primary_container"));
-            assert_aa_text(t.on_secondary_container, t.secondary_container, &format!("{mode} on_secondary_container/secondary_container"));
-            assert_aa_text(t.on_tertiary_container, t.tertiary_container, &format!("{mode} on_tertiary_container/tertiary_container"));
+            assert_aa_text(
+                t.on_primary,
+                t.primary,
+                &format!("{mode} on_primary/primary"),
+            );
+            assert_aa_text(
+                t.on_primary_container,
+                t.primary_container,
+                &format!("{mode} on_primary_container/primary_container"),
+            );
+            assert_aa_text(
+                t.on_secondary_container,
+                t.secondary_container,
+                &format!("{mode} on_secondary_container/secondary_container"),
+            );
+            assert_aa_text(
+                t.on_tertiary_container,
+                t.tertiary_container,
+                &format!("{mode} on_tertiary_container/tertiary_container"),
+            );
 
             // Status pairs
             assert_aa_text(t.on_ok, t.ok, &format!("{mode} on_ok/ok"));
             assert_aa_text(t.on_warn, t.warn, &format!("{mode} on_warn/warn"));
             assert_aa_text(t.on_error, t.error, &format!("{mode} on_error/error"));
-            assert_aa_text(t.on_status_container(StatusKind::Ok), t.status_container(StatusKind::Ok), &format!("{mode} on_ok_container"));
-            assert_aa_text(t.on_status_container(StatusKind::Warn), t.status_container(StatusKind::Warn), &format!("{mode} on_warn_container"));
-            assert_aa_text(t.on_status_container(StatusKind::Error), t.status_container(StatusKind::Error), &format!("{mode} on_error_container"));
+            assert_aa_text(
+                t.on_status_container(StatusKind::Ok),
+                t.status_container(StatusKind::Ok),
+                &format!("{mode} on_ok_container"),
+            );
+            assert_aa_text(
+                t.on_status_container(StatusKind::Warn),
+                t.status_container(StatusKind::Warn),
+                &format!("{mode} on_warn_container"),
+            );
+            assert_aa_text(
+                t.on_status_container(StatusKind::Error),
+                t.status_container(StatusKind::Error),
+                &format!("{mode} on_error_container"),
+            );
 
             // Glass text readability (primary text should be AA on effective glass bg)
-            for kind in [GlassKind::Sidebar, GlassKind::Panel, GlassKind::Popover, GlassKind::Modal] {
+            for kind in [
+                GlassKind::Sidebar,
+                GlassKind::Panel,
+                GlassKind::Popover,
+                GlassKind::Modal,
+            ] {
                 let bg = t.effective_glass_bg(kind);
                 let fg = t.on_glass(kind);
                 let fg2 = t.on_glass_variant(kind);
                 assert_aa_text(fg, bg, &format!("{mode} on_glass({kind:?})"));
-                assert!(contrast_ratio(fg2, bg) >= 3.8, "{mode} on_glass_variant({kind:?}) too low: {}", contrast_ratio(fg2, bg));
+                assert!(
+                    contrast_ratio(fg2, bg) >= 3.8,
+                    "{mode} on_glass_variant({kind:?}) too low: {}",
+                    contrast_ratio(fg2, bg)
+                );
             }
         }
     }
@@ -1880,12 +2061,20 @@ mod tests {
             for (name, bg) in [
                 ("surface", t.surface),
                 ("surface_container", t.surface_container),
-                ("glass_panel", composite_over(t.glass_panel, t.surface_container)),
+                (
+                    "glass_panel",
+                    composite_over(t.glass_panel, t.surface_container),
+                ),
             ] {
                 assert_non_text_min(ring, bg, 2.8, &format!("{mode} focus_ring/{name}"));
             }
             // Strong ring should also remain visible as a non-text indicator.
-            assert_non_text_min(t.focus_ring_strong(), t.surface, 2.8, &format!("{mode} focus_ring_strong/surface"));
+            assert_non_text_min(
+                t.focus_ring_strong(),
+                t.surface,
+                2.8,
+                &format!("{mode} focus_ring_strong/surface"),
+            );
         }
     }
 
@@ -1899,7 +2088,10 @@ mod tests {
         assert_eq!(g, t.glass_gradient(GlassKind::Panel));
         let s = t.shadow_spec(ShadowKind::Popover);
         assert_eq!(s.blur, 28);
-        assert_eq!(t.interactive_stroke(InteractiveState::Focused), t.focus_ring());
+        assert_eq!(
+            t.interactive_stroke(InteractiveState::Focused),
+            t.focus_ring()
+        );
         assert_eq!(t.inner_glow(false), t.glass_inner_glow);
     }
 
@@ -1910,12 +2102,25 @@ mod tests {
         // Core surfaces in light theme must keep text readable.
         assert_aa_text(t.on_surface, t.background, "light on_surface/background");
         assert_aa_text(t.on_surface, t.surface, "light on_surface/surface");
-        assert_aa_text(t.on_surface_variant, t.surface_container, "light on_surface_variant/surface_container");
-        assert_aa_text(t.primary, t.surface, "light primary/surface (accent readable)");
+        assert_aa_text(
+            t.on_surface_variant,
+            t.surface_container,
+            "light on_surface_variant/surface_container",
+        );
+        assert_aa_text(
+            t.primary,
+            t.surface,
+            "light primary/surface (accent readable)",
+        );
         assert_aa_text(t.on_primary, t.primary, "light on_primary/primary");
 
         // Glass should not wash out text (effective opaque bg used for checks).
-        for kind in [GlassKind::Sidebar, GlassKind::Panel, GlassKind::Popover, GlassKind::Modal] {
+        for kind in [
+            GlassKind::Sidebar,
+            GlassKind::Panel,
+            GlassKind::Popover,
+            GlassKind::Modal,
+        ] {
             let bg = t.effective_glass_bg(kind);
             assert_aa_text(t.on_glass(kind), bg, &format!("light on_glass({kind:?})"));
             let variant = t.on_glass_variant(kind);
@@ -1927,8 +2132,14 @@ mod tests {
         }
 
         // Light glass should remain translucent/tinted (not fully opaque "milky" fill).
-        assert!(t.glass_fill(GlassKind::Panel).a() < 245, "light panel glass should not be near-opaque");
-        assert!(t.glass_fill(GlassKind::Sidebar).a() < 235, "light sidebar glass should keep some translucency");
+        assert!(
+            t.glass_fill(GlassKind::Panel).a() < 245,
+            "light panel glass should not be near-opaque"
+        );
+        assert!(
+            t.glass_fill(GlassKind::Sidebar).a() < 235,
+            "light sidebar glass should keep some translucency"
+        );
     }
 
     #[test]
@@ -1966,7 +2177,11 @@ mod tests {
             let mode = if dark { "dark" } else { "light" };
 
             // Explicit running badge contrast (build/run status indicator).
-            assert_aa_text(t.on_badge(BadgeKind::Running), t.badge_color(BadgeKind::Running), &format!("{mode} running badge solid"));
+            assert_aa_text(
+                t.on_badge(BadgeKind::Running),
+                t.badge_color(BadgeKind::Running),
+                &format!("{mode} running badge solid"),
+            );
             assert_aa_text(
                 t.on_badge_container(BadgeKind::Running),
                 t.badge_container(BadgeKind::Running),
@@ -1974,11 +2189,26 @@ mod tests {
             );
 
             // Build status helpers map to existing badge/status palette.
-            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Idle), BadgeKind::Neutral);
-            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Running), BadgeKind::Running);
-            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Success), BadgeKind::Ok);
-            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Failed), BadgeKind::Error);
-            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Cancelled), BadgeKind::Warn);
+            assert_eq!(
+                MaterialTheme::build_status_badge_kind(BuildStatusKind::Idle),
+                BadgeKind::Neutral
+            );
+            assert_eq!(
+                MaterialTheme::build_status_badge_kind(BuildStatusKind::Running),
+                BadgeKind::Running
+            );
+            assert_eq!(
+                MaterialTheme::build_status_badge_kind(BuildStatusKind::Success),
+                BadgeKind::Ok
+            );
+            assert_eq!(
+                MaterialTheme::build_status_badge_kind(BuildStatusKind::Failed),
+                BadgeKind::Error
+            );
+            assert_eq!(
+                MaterialTheme::build_status_badge_kind(BuildStatusKind::Cancelled),
+                BadgeKind::Warn
+            );
 
             // Build output/status text colors must stay readable on common output surfaces.
             let output_bgs = [
@@ -1986,16 +2216,38 @@ mod tests {
                 ("surface_container", t.surface_container),
                 ("surface_container_low", t.surface_container_low),
                 ("surface_container_high", t.surface_container_high),
-                ("glass_panel_effective", t.effective_glass_bg(GlassKind::Panel)),
+                (
+                    "glass_panel_effective",
+                    t.effective_glass_bg(GlassKind::Panel),
+                ),
             ];
             for (name, bg) in output_bgs {
-                assert_aa_text(t.build_status_color(BuildStatusKind::Success), bg, &format!("{mode} build success text/{name}"));
-                assert_aa_text(t.build_status_color(BuildStatusKind::Failed), bg, &format!("{mode} build failed text/{name}"));
-                assert_aa_text(t.build_status_color(BuildStatusKind::Running), bg, &format!("{mode} build running text/{name}"));
-                assert_aa_text(t.build_status_color(BuildStatusKind::Cancelled), bg, &format!("{mode} build cancelled text/{name}"));
+                assert_aa_text(
+                    t.build_status_color(BuildStatusKind::Success),
+                    bg,
+                    &format!("{mode} build success text/{name}"),
+                );
+                assert_aa_text(
+                    t.build_status_color(BuildStatusKind::Failed),
+                    bg,
+                    &format!("{mode} build failed text/{name}"),
+                );
+                assert_aa_text(
+                    t.build_status_color(BuildStatusKind::Running),
+                    bg,
+                    &format!("{mode} build running text/{name}"),
+                );
+                assert_aa_text(
+                    t.build_status_color(BuildStatusKind::Cancelled),
+                    bg,
+                    &format!("{mode} build cancelled text/{name}"),
+                );
                 // Idle uses secondary text tone.
-                assert!(contrast_ratio(t.build_status_color(BuildStatusKind::Idle), bg) >= 4.0,
-                    "{mode} build idle text/{name} too low: {:.2}", contrast_ratio(t.build_status_color(BuildStatusKind::Idle), bg));
+                assert!(
+                    contrast_ratio(t.build_status_color(BuildStatusKind::Idle), bg) >= 4.0,
+                    "{mode} build idle text/{name} too low: {:.2}",
+                    contrast_ratio(t.build_status_color(BuildStatusKind::Idle), bg)
+                );
             }
 
             // Container helpers remain AA.
@@ -2008,7 +2260,11 @@ mod tests {
             ] {
                 let c = t.build_status_container(kind);
                 let fg = t.build_status_on_container(kind);
-                assert_aa_text(fg, c, &format!("{mode} build_status_on_container({kind:?})"));
+                assert_aa_text(
+                    fg,
+                    c,
+                    &format!("{mode} build_status_on_container({kind:?})"),
+                );
             }
         }
     }
@@ -2024,13 +2280,26 @@ mod tests {
             // Selection overlay should produce a visible delta from the field background.
             let delta = ((selection.r() as i16 - field_bg.r() as i16).abs()
                 + (selection.g() as i16 - field_bg.g() as i16).abs()
-                + (selection.b() as i16 - field_bg.b() as i16).abs()) as i32;
-            assert!(delta >= 8, "{mode} selection overlay too weak on search field: delta={delta}");
+                + (selection.b() as i16 - field_bg.b() as i16).abs())
+                as i32;
+            assert!(
+                delta >= 8,
+                "{mode} selection overlay too weak on search field: delta={delta}"
+            );
 
             // Focus indicator (used as TextEdit selection stroke / focused border) stays visible.
-            assert_non_text_min(t.focus_ring(), field_bg, 2.8, &format!("{mode} focus_ring/search_field"));
-            assert_non_text_min(t.interactive_stroke(InteractiveState::Focused), field_bg, 2.8, &format!("{mode} focused stroke/search_field"));
+            assert_non_text_min(
+                t.focus_ring(),
+                field_bg,
+                2.8,
+                &format!("{mode} focus_ring/search_field"),
+            );
+            assert_non_text_min(
+                t.interactive_stroke(InteractiveState::Focused),
+                field_bg,
+                2.8,
+                &format!("{mode} focused stroke/search_field"),
+            );
         }
     }
 }
-

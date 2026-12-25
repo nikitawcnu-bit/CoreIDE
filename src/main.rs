@@ -1,4 +1,4 @@
-﻿mod theme;
+mod theme;
 
 use eframe::egui;
 use egui::{Color32, FontId, RichText, Stroke, Vec2};
@@ -63,7 +63,9 @@ struct Settings {
     account: AccountState,
 }
 
-fn default_true() -> bool { true }
+fn default_true() -> bool {
+    true
+}
 
 impl Default for Settings {
     fn default() -> Self {
@@ -135,7 +137,11 @@ struct FileEntry {
 impl EditorTab {
     fn from_path(path: PathBuf) -> std::io::Result<Self> {
         let content = fs::read_to_string(&path)?;
-        let title = path.file_name().and_then(|s| s.to_str()).unwrap_or("untitled").to_string();
+        let title = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("untitled")
+            .to_string();
         let language = detect_language(&path, &content);
         Ok(Self {
             title,
@@ -155,7 +161,9 @@ impl EditorTab {
         Self {
             title: format!("untitled-{index}.rs"),
             path: None,
-            content: String::from("// Welcome to CoreIDE\nfn main() {\n    println!(\"Hello from CoreIDE!\");\n}\n"),
+            content: String::from(
+                "// Welcome to CoreIDE\nfn main() {\n    println!(\"Hello from CoreIDE!\");\n}\n",
+            ),
             dirty: false,
             language: "Rust".to_string(),
             cursor_line: 1,
@@ -166,19 +174,37 @@ impl EditorTab {
         }
     }
 
-    fn line_count(&self) -> usize { count_lines(&self.content) }
+    fn line_count(&self) -> usize {
+        count_lines(&self.content)
+    }
     #[allow(dead_code)]
     fn display_name(&self) -> String {
-        if self.dirty { format!("● {}", self.title) } else { self.title.clone() }
+        if self.dirty {
+            format!("● {}", self.title)
+        } else {
+            self.title.clone()
+        }
     }
-    fn bump_revision(&mut self) { self.revision = self.revision.wrapping_add(1); }
+    fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BottomTab { Terminal, Problems, Output }
+enum BottomTab {
+    Terminal,
+    Problems,
+    Output,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RunStatus { Idle, Running, Success, Failed, Stopped }
+enum RunStatus {
+    Idle,
+    Running,
+    Success,
+    Failed,
+    Stopped,
+}
 
 #[derive(Debug, Clone)]
 struct OutputLink {
@@ -231,7 +257,12 @@ impl Default for RunTask {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SidebarTab { Explorer, Search, Settings, Account }
+enum SidebarTab {
+    Explorer,
+    Search,
+    Settings,
+    Account,
+}
 
 #[derive(Debug, Clone)]
 struct ProjectSearchResult {
@@ -278,8 +309,15 @@ impl Default for ProjectSearchState {
 
 enum ProjectSearchMessage {
     Result(ProjectSearchResult),
-    Progress { searched_files: usize, matched_count: usize },
-    Done { searched_files: usize, matched_count: usize, truncated: bool },
+    Progress {
+        searched_files: usize,
+        matched_count: usize,
+    },
+    Done {
+        searched_files: usize,
+        matched_count: usize,
+        truncated: bool,
+    },
     Error(String),
 }
 
@@ -292,30 +330,136 @@ struct CommandAction {
 
 fn command_actions() -> &'static [CommandAction] {
     &[
-        CommandAction { id: "open", label: "Открыть файл", detail: "Ctrl+O" },
-        CommandAction { id: "open_folder", label: "Открыть папку", detail: "Выбрать корень проводника" },
-        CommandAction { id: "save", label: "Сохранить", detail: "Ctrl+S" },
-        CommandAction { id: "save_as", label: "Сохранить как", detail: "Выбор пути" },
-        CommandAction { id: "save_all", label: "Сохранить все", detail: "Сохранить все изменённые вкладки" },
-        CommandAction { id: "new", label: "Новая вкладка", detail: "Ctrl+N" },
-        CommandAction { id: "close_tab", label: "Закрыть вкладку", detail: "Ctrl+W" },
-        CommandAction { id: "next_tab", label: "Следующая вкладка", detail: "Ctrl+Tab" },
-        CommandAction { id: "prev_tab", label: "Предыдущая вкладка", detail: "Ctrl+Shift+Tab" },
-        CommandAction { id: "find", label: "Найти в файле", detail: "Ctrl+F" },
-        CommandAction { id: "search_project", label: "Поиск по проекту", detail: "Ctrl+Shift+F" },
-        CommandAction { id: "build", label: "Собрать проект", detail: "cargo build в папке проекта" },
-        CommandAction { id: "run", label: "Запустить проект", detail: "cargo run в папке проекта" },
-        CommandAction { id: "stop_task", label: "Остановить задачу", detail: "Остановить текущую сборку/запуск" },
-        CommandAction { id: "clear_output", label: "Очистить вывод", detail: "Очистить панель вывода сборки" },
-        CommandAction { id: "toggle_sidebar", label: "Показать/скрыть боковую панель", detail: "Проводник / настройки / аккаунт" },
-        CommandAction { id: "toggle_panel", label: "Показать/скрыть нижнюю панель", detail: "Терминал / проблемы / вывод" },
-        CommandAction { id: "toggle_wrap", label: "Переключить перенос строк", detail: "Визуальный перенос длинных строк" },
-        CommandAction { id: "toggle_theme", label: "Переключить тему", detail: "Светлая / тёмная" },
-        CommandAction { id: "settings", label: "Открыть настройки", detail: "Ctrl+," },
-        CommandAction { id: "account", label: "Открыть аккаунт", detail: "Локальный профиль" },
-        CommandAction { id: "explorer", label: "Открыть проводник", detail: "Файлы проекта" },
-        CommandAction { id: "sync", label: "Синхронизировать аккаунт", detail: "Локальный заглушечный режим" },
-        CommandAction { id: "clear_recent", label: "Очистить недавние файлы", detail: "Удалить список недавних" },
+        CommandAction {
+            id: "open",
+            label: "Открыть файл",
+            detail: "Ctrl+O",
+        },
+        CommandAction {
+            id: "open_folder",
+            label: "Открыть папку",
+            detail: "Выбрать корень проводника",
+        },
+        CommandAction {
+            id: "save",
+            label: "Сохранить",
+            detail: "Ctrl+S",
+        },
+        CommandAction {
+            id: "save_as",
+            label: "Сохранить как",
+            detail: "Выбор пути",
+        },
+        CommandAction {
+            id: "save_all",
+            label: "Сохранить все",
+            detail: "Сохранить все изменённые вкладки",
+        },
+        CommandAction {
+            id: "new",
+            label: "Новая вкладка",
+            detail: "Ctrl+N",
+        },
+        CommandAction {
+            id: "close_tab",
+            label: "Закрыть вкладку",
+            detail: "Ctrl+W",
+        },
+        CommandAction {
+            id: "next_tab",
+            label: "Следующая вкладка",
+            detail: "Ctrl+Tab",
+        },
+        CommandAction {
+            id: "prev_tab",
+            label: "Предыдущая вкладка",
+            detail: "Ctrl+Shift+Tab",
+        },
+        CommandAction {
+            id: "find",
+            label: "Найти в файле",
+            detail: "Ctrl+F",
+        },
+        CommandAction {
+            id: "search_project",
+            label: "Поиск по проекту",
+            detail: "Ctrl+Shift+F",
+        },
+        CommandAction {
+            id: "build",
+            label: "Собрать проект",
+            detail: "cargo build в папке проекта",
+        },
+        CommandAction {
+            id: "run",
+            label: "Запустить проект",
+            detail: "cargo run в папке проекта",
+        },
+        CommandAction {
+            id: "stop_task",
+            label: "Остановить задачу",
+            detail: "Остановить текущую сборку/запуск",
+        },
+        CommandAction {
+            id: "clear_output",
+            label: "Очистить вывод",
+            detail: "Очистить панель вывода сборки",
+        },
+        CommandAction {
+            id: "toggle_sidebar",
+            label: "Показать/скрыть боковую панель",
+            detail: "Проводник / настройки / аккаунт",
+        },
+        CommandAction {
+            id: "toggle_panel",
+            label: "Показать/скрыть нижнюю панель",
+            detail: "Терминал / проблемы / вывод",
+        },
+        CommandAction {
+            id: "toggle_wrap",
+            label: "Переключить перенос строк",
+            detail: "Визуальный перенос длинных строк",
+        },
+        CommandAction {
+            id: "toggle_theme",
+            label: "Переключить тему",
+            detail: "Светлая / тёмная",
+        },
+        CommandAction {
+            id: "settings",
+            label: "??????? ?????????",
+            detail: "Ctrl+,",
+        },
+        CommandAction {
+            id: "show_output",
+            label: "???????? ?????",
+            detail: "??????? ?????? ?????? ?? ??????? ???????",
+        },
+        CommandAction {
+            id: "open_project_folder",
+            label: "??????? ????? ???????",
+            detail: "??????? ??????? ????? ??????? ? ???????",
+        },
+        CommandAction {
+            id: "account",
+            label: "??????? ???????",
+            detail: "????????? ???????",
+        },
+        CommandAction {
+            id: "explorer",
+            label: "??????? ?????????",
+            detail: "????? ???????",
+        },
+        CommandAction {
+            id: "sync",
+            label: "Синхронизировать аккаунт",
+            detail: "Локальный заглушечный режим",
+        },
+        CommandAction {
+            id: "clear_recent",
+            label: "Очистить недавние файлы",
+            detail: "Удалить список недавних",
+        },
     ]
 }
 
@@ -423,44 +567,64 @@ impl CoreIdeApp {
                 }
             }
         }
-        if app.active_tab >= app.tabs.len() { app.active_tab = 0; }
+        if app.active_tab >= app.tabs.len() {
+            app.active_tab = 0;
+        }
         app
     }
 
-    fn theme(&self) -> &theme::MaterialTheme { &self.cached_theme }
+    fn theme(&self) -> &theme::MaterialTheme {
+        &self.cached_theme
+    }
 
     fn refresh_theme(&mut self) {
-        if self.cached_theme_seed != self.settings.seed_color || self.cached_theme_dark != self.settings.dark_mode {
-            self.cached_theme = theme::MaterialTheme::from_seed(self.settings.seed_color, self.settings.dark_mode);
+        if self.cached_theme_seed != self.settings.seed_color
+            || self.cached_theme_dark != self.settings.dark_mode
+        {
+            self.cached_theme =
+                theme::MaterialTheme::from_seed(self.settings.seed_color, self.settings.dark_mode);
             self.cached_theme_seed = self.settings.seed_color;
             self.cached_theme_dark = self.settings.dark_mode;
         }
     }
 
-    fn active_tab(&self) -> Option<&EditorTab> { self.tabs.get(self.active_tab) }
+    fn active_tab(&self) -> Option<&EditorTab> {
+        self.tabs.get(self.active_tab)
+    }
 
     fn log(&mut self, msg: impl Into<String>) {
         let msg = msg.into();
-        if msg.is_empty() { return; }
+        if msg.is_empty() {
+            return;
+        }
         self.status = msg.clone();
-        self.action_log.push(format!("[{}] {}", now_human_timestamp(), msg));
+        self.action_log
+            .push(format!("[{}] {}", now_human_timestamp(), msg));
         if self.action_log.len() > MAX_LOG_LINES {
             let drop_n = self.action_log.len() - MAX_LOG_LINES;
             self.action_log.drain(0..drop_n);
         }
     }
 
-    fn mark_settings_dirty(&mut self) { self.settings_dirty = true; }
+    fn mark_settings_dirty(&mut self) {
+        self.settings_dirty = true;
+    }
 
     fn persist_settings(&mut self, force: bool) {
         let now = now_ms();
-        if !self.settings_dirty && !force { return; }
-        if !force && now.saturating_sub(self.last_settings_save_ms) < SETTINGS_SAVE_DEBOUNCE_MS { return; }
+        if !self.settings_dirty && !force {
+            return;
+        }
+        if !force && now.saturating_sub(self.last_settings_save_ms) < SETTINGS_SAVE_DEBOUNCE_MS {
+            return;
+        }
         match save_settings(&self.settings) {
             Ok(path) => {
                 self.settings_dirty = false;
                 self.last_settings_save_ms = now;
-                if force { self.status = format!("Настройки сохранены: {}", path.display()); }
+                if force {
+                    self.status = format!("Настройки сохранены: {}", path.display());
+                }
             }
             Err(e) => {
                 self.status = format!("Ошибка сохранения настроек: {e}");
@@ -510,11 +674,18 @@ impl CoreIdeApp {
             self.log(format!("Папка: {}", self.explorer_dir.display()));
             return;
         }
-        if let Some((idx, _)) = self.tabs.iter().enumerate().find(|(_, t)| t.path.as_ref() == Some(&path)) {
+        if let Some((idx, _)) = self
+            .tabs
+            .iter()
+            .enumerate()
+            .find(|(_, t)| t.path.as_ref() == Some(&path))
+        {
             self.pending_close_tab = None;
             self.active_tab = idx;
             self.invalidate_find();
-            if self.find_open { self.recompute_find_matches(); }
+            if self.find_open {
+                self.recompute_find_matches();
+            }
             self.log(format!("Файл уже открыт: {}", path.display()));
             return;
         }
@@ -525,7 +696,9 @@ impl CoreIdeApp {
                 self.active_tab = self.tabs.len() - 1;
                 self.pending_close_tab = None;
                 self.invalidate_find();
-                if self.find_open { self.recompute_find_matches(); }
+                if self.find_open {
+                    self.recompute_find_matches();
+                }
                 self.log(format!("Открыт файл: {}", path.display()));
             }
             Err(e) => self.log(format!("Ошибка открытия: {e}")),
@@ -533,7 +706,9 @@ impl CoreIdeApp {
     }
 
     fn save_active(&mut self) -> bool {
-        let Some(tab_index) = self.tabs.get(self.active_tab).map(|_| self.active_tab) else { return false; };
+        let Some(tab_index) = self.tabs.get(self.active_tab).map(|_| self.active_tab) else {
+            return false;
+        };
         let (path, content) = {
             let tab = &self.tabs[tab_index];
             (tab.path.clone(), tab.content.clone())
@@ -541,7 +716,9 @@ impl CoreIdeApp {
         let path = if let Some(p) = path {
             p
         } else {
-            let Some(tab) = self.tabs.get(tab_index) else { return false; };
+            let Some(tab) = self.tabs.get(tab_index) else {
+                return false;
+            };
             let Some(p) = FileDialog::new().set_file_name(&tab.title).save_file() else {
                 self.status = "Сохранение отменено.".to_string();
                 return false;
@@ -552,7 +729,9 @@ impl CoreIdeApp {
     }
 
     fn save_active_as(&mut self) -> bool {
-        let Some(tab_index) = self.tabs.get(self.active_tab).map(|_| self.active_tab) else { return false; };
+        let Some(tab_index) = self.tabs.get(self.active_tab).map(|_| self.active_tab) else {
+            return false;
+        };
         let (default_name, content) = {
             let tab = &self.tabs[tab_index];
             (tab.title.clone(), tab.content.clone())
@@ -565,7 +744,9 @@ impl CoreIdeApp {
     }
 
     fn save_tab_by_index(&mut self, tab_index: usize) -> bool {
-        let Some(tab) = self.tabs.get(tab_index) else { return false; };
+        let Some(tab) = self.tabs.get(tab_index) else {
+            return false;
+        };
         let (path, content, title) = (tab.path.clone(), tab.content.clone(), tab.title.clone());
         let path = if let Some(p) = path {
             p
@@ -587,7 +768,13 @@ impl CoreIdeApp {
     }
 
     fn save_all_dirty(&mut self) {
-        let dirty_indices: Vec<usize> = self.tabs.iter().enumerate().filter(|(_, t)| t.dirty).map(|(i, _)| i).collect();
+        let dirty_indices: Vec<usize> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.dirty)
+            .map(|(i, _)| i)
+            .collect();
         if dirty_indices.is_empty() {
             self.log("Нет несохранённых изменений");
             return;
@@ -596,7 +783,11 @@ impl CoreIdeApp {
         let mut failed = 0usize;
         for idx in dirty_indices {
             if self.tabs.get(idx).map(|t| t.dirty).unwrap_or(false) {
-                if self.save_tab_by_index(idx) { saved += 1; } else { failed += 1; }
+                if self.save_tab_by_index(idx) {
+                    saved += 1;
+                } else {
+                    failed += 1;
+                }
             }
         }
         if failed == 0 {
@@ -610,20 +801,25 @@ impl CoreIdeApp {
         // Atomic save: write to a temp file next to target, then rename.
         let tmp_path = path.with_extension(format!(
             "{}tmp-coreide",
-            path.extension().and_then(|s| s.to_str()).map(|s| format!("{s}.")).unwrap_or_default()
+            path.extension()
+                .and_then(|s| s.to_str())
+                .map(|s| format!("{s}."))
+                .unwrap_or_default()
         ));
-        let write_result = fs::write(&tmp_path, &content).and_then(|_| {
-            // On Windows rename fails if target exists; remove target then rename.
-            if path.exists() {
-                // Best-effort: keep old file if rename fails by writing directly as fallback.
-                fs::remove_file(&path)?;
-            }
-            fs::rename(&tmp_path, &path)
-        }).or_else(|_| {
-            // Fallback: direct write (e.g. some FS/permission edge cases)
-            let _ = fs::remove_file(&tmp_path);
-            fs::write(&path, &content)
-        });
+        let write_result = fs::write(&tmp_path, &content)
+            .and_then(|_| {
+                // On Windows rename fails if target exists; remove target then rename.
+                if path.exists() {
+                    // Best-effort: keep old file if rename fails by writing directly as fallback.
+                    fs::remove_file(&path)?;
+                }
+                fs::rename(&tmp_path, &path)
+            })
+            .or_else(|_| {
+                // Fallback: direct write (e.g. some FS/permission edge cases)
+                let _ = fs::remove_file(&tmp_path);
+                fs::write(&path, &content)
+            });
 
         match write_result {
             Ok(_) => {
@@ -631,7 +827,11 @@ impl CoreIdeApp {
                 if let Some(tab) = self.tabs.get_mut(tab_index) {
                     tab.dirty = false;
                     tab.path = Some(path.clone());
-                    tab.title = path.file_name().and_then(|s| s.to_str()).unwrap_or("без имени").to_string();
+                    tab.title = path
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("без имени")
+                        .to_string();
                     if self.settings.auto_detect_language || tab.language == "Plain Text" {
                         tab.language = detected;
                     }
@@ -655,19 +855,24 @@ impl CoreIdeApp {
         self.active_tab = self.tabs.len() - 1;
         self.pending_close_tab = None;
         self.invalidate_find();
-        if self.find_open { self.recompute_find_matches(); }
+        if self.find_open {
+            self.recompute_find_matches();
+        }
         self.log("Создана новая вкладка");
     }
 
     fn close_tab(&mut self, idx: usize) {
-        if idx >= self.tabs.len() { return; }
+        if idx >= self.tabs.len() {
+            return;
+        }
         let (title, dirty) = {
             let tab = &self.tabs[idx];
             (tab.title.clone(), tab.dirty)
         };
         if dirty && self.pending_close_tab != Some(idx) {
             self.pending_close_tab = Some(idx);
-            self.status = format!("Вкладка «{title}» изменена. Сохраните или закройте без сохранения.");
+            self.status =
+                format!("Вкладка «{title}» изменена. Сохраните или закройте без сохранения.");
             return;
         }
         self.pending_close_tab = None;
@@ -678,8 +883,12 @@ impl CoreIdeApp {
             self.active_tab = 0;
             self.pending_close_tab = None;
             self.invalidate_find();
-            if self.find_open { self.recompute_find_matches(); }
-            self.log(format!("??????? <{title}> ???????. ???????? ???? ??? ???????? ?????."));
+            if self.find_open {
+                self.recompute_find_matches();
+            }
+            self.log(format!(
+                "??????? <{title}> ???????. ???????? ???? ??? ???????? ?????."
+            ));
             return;
         }
 
@@ -690,7 +899,9 @@ impl CoreIdeApp {
             self.active_tab -= 1;
         }
         self.invalidate_find();
-        if self.find_open { self.recompute_find_matches(); }
+        if self.find_open {
+            self.recompute_find_matches();
+        }
         self.log(format!("Закрыта вкладка: {title}"));
     }
 
@@ -707,8 +918,13 @@ impl CoreIdeApp {
     }
 
     fn save_and_close_pending(&mut self) {
-        let Some(idx) = self.pending_close_tab else { return; };
-        if idx >= self.tabs.len() { self.pending_close_tab = None; return; }
+        let Some(idx) = self.pending_close_tab else {
+            return;
+        };
+        if idx >= self.tabs.len() {
+            self.pending_close_tab = None;
+            return;
+        }
         if self.save_tab_by_index(idx) {
             // saved successfully, now close (no longer dirty)
             let idx2 = idx.min(self.tabs.len().saturating_sub(1));
@@ -729,16 +945,24 @@ impl CoreIdeApp {
             self.pending_close_tab = None;
             self.active_tab = (self.active_tab + 1) % self.tabs.len();
             self.invalidate_find();
-            if self.find_open { self.recompute_find_matches(); }
+            if self.find_open {
+                self.recompute_find_matches();
+            }
         }
     }
 
     fn prev_tab(&mut self) {
         if !self.tabs.is_empty() {
             self.pending_close_tab = None;
-            self.active_tab = if self.active_tab == 0 { self.tabs.len() - 1 } else { self.active_tab - 1 };
+            self.active_tab = if self.active_tab == 0 {
+                self.tabs.len() - 1
+            } else {
+                self.active_tab - 1
+            };
             self.invalidate_find();
-            if self.find_open { self.recompute_find_matches(); }
+            if self.find_open {
+                self.recompute_find_matches();
+            }
         }
     }
 
@@ -746,7 +970,14 @@ impl CoreIdeApp {
         self.settings.dark_mode = !self.settings.dark_mode;
         self.refresh_theme();
         self.mark_settings_dirty();
-        self.log(format!("Тема: {}", if self.settings.dark_mode { "тёмная" } else { "светлая" }));
+        self.log(format!(
+            "Тема: {}",
+            if self.settings.dark_mode {
+                "тёмная"
+            } else {
+                "светлая"
+            }
+        ));
     }
 
     fn sync_account_stub(&mut self) {
@@ -787,7 +1018,11 @@ impl CoreIdeApp {
                     return None;
                 }
                 let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if s.is_empty() { None } else { Some(s) }
+                if s.is_empty() {
+                    None
+                } else {
+                    Some(s)
+                }
             })();
             let _ = tx.send(result);
         });
@@ -827,7 +1062,10 @@ impl CoreIdeApp {
         //  --> src/main.rs:10:5
         // src/main.rs:10:5: error...
         let trimmed = line.trim();
-        let candidates = [trimmed, trimmed.strip_prefix("-->").unwrap_or(trimmed).trim()];
+        let candidates = [
+            trimmed,
+            trimmed.strip_prefix("-->").unwrap_or(trimmed).trim(),
+        ];
         for cand in candidates {
             if let Some(link) = Self::parse_path_line_col(cand, cwd) {
                 return Some(link);
@@ -850,18 +1088,36 @@ impl CoreIdeApp {
                 let line_s = parts.next().unwrap_or("");
                 let col_s = parts.next().unwrap_or("");
                 if !line_s.is_empty() && line_s.chars().all(|c| c.is_ascii_digit()) {
-                    let col_ok = !col_s.is_empty() && col_s.chars().take_while(|c| c.is_ascii_digit()).count() > 0;
+                    let col_ok = !col_s.is_empty()
+                        && col_s.chars().take_while(|c| c.is_ascii_digit()).count() > 0;
                     if col_ok {
                         let line_n: usize = line_s.parse().ok()?;
-                        let col_n: usize = col_s.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()?;
-                        if line_n == 0 { i += 1; continue; }
+                        let col_n: usize = col_s
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect::<String>()
+                            .parse()
+                            .ok()?;
+                        if line_n == 0 {
+                            i += 1;
+                            continue;
+                        }
                         let path_str = s[..i].trim();
                         let path_str = path_str.trim_start_matches("-->").trim();
-                        let path_str = path_str.trim_matches(|c: char| c == '"' || c == '\'' || c == '(' || c == ')');
-                        if path_str.is_empty() { i += 1; continue; }
+                        let path_str = path_str
+                            .trim_matches(|c: char| c == '"' || c == '\'' || c == '(' || c == ')');
+                        if path_str.is_empty() {
+                            i += 1;
+                            continue;
+                        }
                         // ignore obvious non-path prefixes like "error"
-                        if path_str.eq_ignore_ascii_case("error") || path_str.eq_ignore_ascii_case("warning") || path_str.eq_ignore_ascii_case("note") || path_str.eq_ignore_ascii_case("help") {
-                            i += 1; continue;
+                        if path_str.eq_ignore_ascii_case("error")
+                            || path_str.eq_ignore_ascii_case("warning")
+                            || path_str.eq_ignore_ascii_case("note")
+                            || path_str.eq_ignore_ascii_case("help")
+                        {
+                            i += 1;
+                            continue;
                         }
                         let mut p = PathBuf::from(path_str);
                         if p.is_relative() {
@@ -869,9 +1125,14 @@ impl CoreIdeApp {
                         }
                         // Basic sanity: must have extension or exist-like segment
                         let has_ext = p.extension().is_some();
-                        let looks_like_path = has_ext || path_str.contains('/') || path_str.contains('\\');
+                        let looks_like_path =
+                            has_ext || path_str.contains('/') || path_str.contains('\\');
                         if looks_like_path {
-                            return Some(OutputLink { path: p, line: line_n, col: col_n.max(1) });
+                            return Some(OutputLink {
+                                path: p,
+                                line: line_n,
+                                col: col_n.max(1),
+                            });
                         }
                     }
                 }
@@ -897,7 +1158,9 @@ impl CoreIdeApp {
                 events.push(ev);
             }
         }
-        if events.is_empty() { return; }
+        if events.is_empty() {
+            return;
+        }
         let mut finished = false;
         for ev in events {
             match ev {
@@ -929,7 +1192,9 @@ impl CoreIdeApp {
                         self.log("Задача завершена успешно (код 0)");
                     } else {
                         self.run_task.status = RunStatus::Failed;
-                        let code_text = code.map(|c| c.to_string()).unwrap_or_else(|| "?".to_string());
+                        let code_text = code
+                            .map(|c| c.to_string())
+                            .unwrap_or_else(|| "?".to_string());
                         self.push_run_output(format!("[завершено с ошибкой: код {code_text}]"));
                         self.status = format!("Задача завершилась с ошибкой (код {code_text})");
                         self.log(format!("Задача завершилась с ошибкой (код {code_text})"));
@@ -952,9 +1217,17 @@ impl CoreIdeApp {
             self.status = "Задача уже выполняется".to_string();
             return;
         }
-        let cwd = if self.explorer_dir.exists() { self.explorer_dir.clone() } else { std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")) };
+        let cwd = if self.explorer_dir.exists() {
+            self.explorer_dir.clone()
+        } else {
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+        };
         self.run_task.status = RunStatus::Running;
-        self.run_task.command = if args.is_empty() { program.to_string() } else { format!("{} {}", program, args.join(" ")) };
+        self.run_task.command = if args.is_empty() {
+            program.to_string()
+        } else {
+            format!("{} {}", program, args.join(" "))
+        };
         self.run_task.cwd = cwd.clone();
         self.run_task.output.clear();
         self.run_task.exit_code = None;
@@ -1013,7 +1286,9 @@ impl CoreIdeApp {
                     let reader = BufReader::new(out);
                     for line in reader.lines() {
                         match line {
-                            Ok(l) => { let _ = tx_out.send(RunEvent::Line(l)); }
+                            Ok(l) => {
+                                let _ = tx_out.send(RunEvent::Line(l));
+                            }
                             Err(_) => break,
                         }
                     }
@@ -1025,7 +1300,9 @@ impl CoreIdeApp {
                     let reader = BufReader::new(err);
                     for line in reader.lines() {
                         match line {
-                            Ok(l) => { let _ = tx_err.send(RunEvent::Line(l)); }
+                            Ok(l) => {
+                                let _ = tx_err.send(RunEvent::Line(l));
+                            }
                             Err(_) => break,
                         }
                     }
@@ -1042,13 +1319,17 @@ impl CoreIdeApp {
                                 done = Some(status.code());
                             }
                             Ok(None) => {}
-                            Err(_) => { done = Some(None); }
+                            Err(_) => {
+                                done = Some(None);
+                            }
                         }
                     } else {
                         done = Some(None);
                     }
                 }
-                if let Some(c) = done { break c; }
+                if let Some(c) = done {
+                    break c;
+                }
                 if cancel.load(Ordering::SeqCst) {
                     if let Ok(mut guard) = child_slot.lock() {
                         if let Some(child) = guard.as_mut() {
@@ -1059,8 +1340,12 @@ impl CoreIdeApp {
                 thread::sleep(Duration::from_millis(30));
             };
 
-            if let Some(h) = handle_out { let _ = h.join(); }
-            if let Some(h) = handle_err { let _ = h.join(); }
+            if let Some(h) = handle_out {
+                let _ = h.join();
+            }
+            if let Some(h) = handle_err {
+                let _ = h.join();
+            }
             let _ = tx.send(RunEvent::Finished(code));
         });
     }
@@ -1091,12 +1376,19 @@ impl CoreIdeApp {
 
     fn goto_file_line(&mut self, path: PathBuf, line: usize, col: usize) {
         // Open file if needed
-        let target = if path.is_absolute() { path } else { self.run_task.cwd.join(&path) };
+        let target = if path.is_absolute() {
+            path
+        } else {
+            self.run_task.cwd.join(&path)
+        };
         if !target.exists() {
             self.log(format!("Файл не найден: {}", target.display()));
             return;
         }
-        let already_open = self.tabs.iter().position(|t| t.path.as_ref() == Some(&target));
+        let already_open = self
+            .tabs
+            .iter()
+            .position(|t| t.path.as_ref() == Some(&target));
         if let Some(idx) = already_open {
             self.active_tab = idx;
         } else {
@@ -1131,40 +1423,108 @@ impl CoreIdeApp {
 
     fn execute_command(&mut self, raw: &str) {
         let cmd = raw.trim();
-        if cmd.is_empty() { return; }
+        if cmd.is_empty() {
+            return;
+        }
         let lower = cmd.to_lowercase();
         match lower.as_str() {
             "help" | "?" => {
                 self.log("Команды: open, open folder, save, save as, new, close, next, prev, find, search project, build, run, stop, clear output, settings, account, explorer, theme dark/light, font +/-, wrap, sidebar, panel, sync, clear recent");
             }
-            "settings" => { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; self.log("Открыты настройки"); }
-            "account" => { self.sidebar_tab = SidebarTab::Account; self.settings.show_sidebar = true; self.log("Открыт аккаунт"); }
-            "explorer" => { self.sidebar_tab = SidebarTab::Explorer; self.settings.show_sidebar = true; self.log("Открыт проводник"); }
+            "settings" => {
+                self.sidebar_tab = SidebarTab::Settings;
+                self.settings.show_sidebar = true;
+                self.log("Открыты настройки");
+            }
+            "account" => {
+                self.sidebar_tab = SidebarTab::Account;
+                self.settings.show_sidebar = true;
+                self.log("Открыт аккаунт");
+            }
+            "explorer" => {
+                self.sidebar_tab = SidebarTab::Explorer;
+                self.settings.show_sidebar = true;
+                self.log("Открыт проводник");
+            }
             "new" => self.new_tab(),
             "open" => self.open_file_dialog(),
             "open folder" | "folder" => self.open_folder_dialog(),
-            "save" => { self.save_active(); }
-            "save as" | "saveas" => { self.save_active_as(); }
+            "save" => {
+                self.save_active();
+            }
+            "save as" | "saveas" => {
+                self.save_active_as();
+            }
             "save all" | "saveall" => self.save_all_dirty(),
             "close" | "close tab" => self.close_active_tab(),
             "next" | "next tab" => self.next_tab(),
             "prev" | "previous" | "prev tab" => self.prev_tab(),
-            "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); self.log("Открыта панель поиска"); }
-            "search project" | "project search" | "search" | "grep" | "global search" => { self.open_project_search(); }
+            "find" => {
+                self.find_open = true;
+                self.find_focus_next = true;
+                self.recompute_find_matches();
+                self.log("Открыта панель поиска");
+            }
+            "search project" | "project search" | "search" | "grep" | "global search" => {
+                self.open_project_search();
+            }
             "build" | "cargo build" => self.run_build(),
             "run" | "cargo run" => self.run_project(),
             "stop" | "cancel" | "stop task" => self.stop_run_task(),
             "clear output" | "clear" => self.clear_run_output(),
-            "theme dark" | "dark" => { self.settings.dark_mode = true; self.refresh_theme(); self.mark_settings_dirty(); self.log("Тема: тёмная"); }
-            "theme light" | "light" => { self.settings.dark_mode = false; self.refresh_theme(); self.mark_settings_dirty(); self.log("Тема: светлая"); }
+            "theme dark" | "dark" => {
+                self.settings.dark_mode = true;
+                self.refresh_theme();
+                self.mark_settings_dirty();
+                self.log("Тема: тёмная");
+            }
+            "theme light" | "light" => {
+                self.settings.dark_mode = false;
+                self.refresh_theme();
+                self.mark_settings_dirty();
+                self.log("Тема: светлая");
+            }
             "theme" | "toggle theme" => self.toggle_theme(),
-            "font +" | "font+" | "zoom in" => { self.settings.font_size = (self.settings.font_size + 1.0).min(28.0); self.mark_settings_dirty(); self.log(format!("Размер шрифта: {}", self.settings.font_size as i32)); }
-            "font -" | "font-" | "zoom out" => { self.settings.font_size = (self.settings.font_size - 1.0).max(10.0); self.mark_settings_dirty(); self.log(format!("Размер шрифта: {}", self.settings.font_size as i32)); }
-            "wrap" => { self.settings.word_wrap = !self.settings.word_wrap; self.mark_settings_dirty(); self.log(format!("Перенос строк: {}", on_off(self.settings.word_wrap))); }
-            "sidebar" => { self.settings.show_sidebar = !self.settings.show_sidebar; self.mark_settings_dirty(); self.log(format!("Боковая панель: {}", on_off(self.settings.show_sidebar))); }
-            "panel" => { self.settings.show_bottom_panel = !self.settings.show_bottom_panel; self.mark_settings_dirty(); self.log(format!("Нижняя панель: {}", on_off(self.settings.show_bottom_panel))); }
+            "font +" | "font+" | "zoom in" => {
+                self.settings.font_size = (self.settings.font_size + 1.0).min(28.0);
+                self.mark_settings_dirty();
+                self.log(format!("Размер шрифта: {}", self.settings.font_size as i32));
+            }
+            "font -" | "font-" | "zoom out" => {
+                self.settings.font_size = (self.settings.font_size - 1.0).max(10.0);
+                self.mark_settings_dirty();
+                self.log(format!("Размер шрифта: {}", self.settings.font_size as i32));
+            }
+            "wrap" => {
+                self.settings.word_wrap = !self.settings.word_wrap;
+                self.mark_settings_dirty();
+                self.log(format!(
+                    "Перенос строк: {}",
+                    on_off(self.settings.word_wrap)
+                ));
+            }
+            "sidebar" => {
+                self.settings.show_sidebar = !self.settings.show_sidebar;
+                self.mark_settings_dirty();
+                self.log(format!(
+                    "Боковая панель: {}",
+                    on_off(self.settings.show_sidebar)
+                ));
+            }
+            "panel" => {
+                self.settings.show_bottom_panel = !self.settings.show_bottom_panel;
+                self.mark_settings_dirty();
+                self.log(format!(
+                    "Нижняя панель: {}",
+                    on_off(self.settings.show_bottom_panel)
+                ));
+            }
             "sync" => self.sync_account_stub(),
-            "clear recent" => { self.settings.recent_files.clear(); self.mark_settings_dirty(); self.log("Список недавних файлов очищен"); }
+            "clear recent" => {
+                self.settings.recent_files.clear();
+                self.mark_settings_dirty();
+                self.log("Список недавних файлов очищен");
+            }
             _ => {
                 // quick open by path
                 let pb = PathBuf::from(cmd);
@@ -1172,7 +1532,8 @@ impl CoreIdeApp {
                     self.open_path(pb);
                 } else {
                     self.log(format!("Неизвестная команда: {cmd}"));
-                    self.command_hint = "Введите 'help' для списка команд. Ctrl+P открывает палитру.".into();
+                    self.command_hint =
+                        "Введите 'help' для списка команд. Ctrl+P открывает палитру.".into();
                 }
             }
         }
@@ -1182,28 +1543,100 @@ impl CoreIdeApp {
         match action_id {
             "open" => self.open_file_dialog(),
             "open_folder" => self.open_folder_dialog(),
-            "save" => { self.save_active(); }
-            "save_as" => { self.save_active_as(); }
-            "save_all" => { self.save_all_dirty(); }
+            "save" => {
+                self.save_active();
+            }
+            "save_as" => {
+                self.save_active_as();
+            }
+            "save_all" => {
+                self.save_all_dirty();
+            }
             "new" => self.new_tab(),
             "close_tab" => self.close_active_tab(),
             "next_tab" => self.next_tab(),
             "prev_tab" => self.prev_tab(),
-            "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
-            "search_project" => { self.open_project_search(); }
+            "find" => {
+                self.find_open = true;
+                self.find_focus_next = true;
+                self.recompute_find_matches();
+            }
+            "search_project" => {
+                self.open_project_search();
+            }
             "build" => self.run_build(),
             "run" => self.run_project(),
             "stop_task" => self.stop_run_task(),
             "clear_output" => self.clear_run_output(),
-            "toggle_sidebar" => { self.settings.show_sidebar = !self.settings.show_sidebar; self.mark_settings_dirty(); self.log(format!("Sidebar: {}", on_off(self.settings.show_sidebar))); }
-            "toggle_panel" => { self.settings.show_bottom_panel = !self.settings.show_bottom_panel; self.mark_settings_dirty(); self.log(format!("Bottom panel: {}", on_off(self.settings.show_bottom_panel))); }
-            "toggle_wrap" => { self.settings.word_wrap = !self.settings.word_wrap; self.mark_settings_dirty(); self.log(format!("Word wrap: {}", on_off(self.settings.word_wrap))); }
+            "toggle_sidebar" => {
+                self.settings.show_sidebar = !self.settings.show_sidebar;
+                self.mark_settings_dirty();
+                self.log(format!("Sidebar: {}", on_off(self.settings.show_sidebar)));
+            }
+            "toggle_panel" => {
+                self.settings.show_bottom_panel = !self.settings.show_bottom_panel;
+                self.mark_settings_dirty();
+                self.log(format!(
+                    "Bottom panel: {}",
+                    on_off(self.settings.show_bottom_panel)
+                ));
+            }
+            "toggle_wrap" => {
+                self.settings.word_wrap = !self.settings.word_wrap;
+                self.mark_settings_dirty();
+                self.log(format!("Word wrap: {}", on_off(self.settings.word_wrap)));
+            }
             "toggle_theme" => self.toggle_theme(),
-            "settings" => { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; }
-            "account" => { self.sidebar_tab = SidebarTab::Account; self.settings.show_sidebar = true; }
-            "explorer" => { self.sidebar_tab = SidebarTab::Explorer; self.settings.show_sidebar = true; }
+            "settings" => {
+                self.sidebar_tab = SidebarTab::Settings;
+                self.settings.show_sidebar = true;
+            }
+            "show_output" => {
+                self.settings.show_bottom_panel = true;
+                self.bottom_tab = BottomTab::Output;
+                self.status = "??????? ?????? ???????".to_string();
+            }
+            "open_project_folder" => {
+                let dir = if self.explorer_dir.exists() {
+                    self.explorer_dir.clone()
+                } else if let Some(p) = self
+                    .active_tab()
+                    .and_then(|t| t.path.as_ref())
+                    .and_then(|p| p.parent().map(|pp| pp.to_path_buf()))
+                {
+                    p
+                } else {
+                    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+                };
+                if dir.exists() {
+                    #[cfg(windows)]
+                    {
+                        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
+                    }
+                    self.log(format!("??????? ????? ???????: {}", dir.display()));
+                    self.status = "????? ??????? ??????? ? ???????".to_string();
+                } else {
+                    self.status = "????? ??????? ?? ???????".to_string();
+                }
+            }
+            "account" => {
+                self.sidebar_tab = SidebarTab::Account;
+                self.settings.show_sidebar = true;
+            }
+            "explorer" => {
+                self.sidebar_tab = SidebarTab::Explorer;
+                self.settings.show_sidebar = true;
+            }
             "sync" => self.sync_account_stub(),
-            "clear_recent" => { self.settings.recent_files.clear(); self.mark_settings_dirty(); self.log("Recent files cleared"); }
+            "clear_recent" => {
+                self.settings.recent_files.clear();
+                self.mark_settings_dirty();
+                self.log("Recent files cleared");
+            }
             _ => {}
         }
     }
@@ -1215,17 +1648,25 @@ impl CoreIdeApp {
 
     fn recompute_find_matches(&mut self) {
         self.invalidate_find();
-        if self.find_query.is_empty() { return; }
-        let Some(tab) = self.active_tab() else { return; };
+        if self.find_query.is_empty() {
+            return;
+        }
+        let Some(tab) = self.active_tab() else {
+            return;
+        };
         let hay = tab.content.to_lowercase();
         let needle = self.find_query.to_lowercase();
-        if needle.is_empty() { return; }
+        if needle.is_empty() {
+            return;
+        }
         let mut start = 0usize;
         while let Some(pos) = hay[start..].find(&needle) {
             let abs = start + pos;
             self.find_matches.push(abs);
             start = abs + needle.len().max(1);
-            if self.find_matches.len() > 5000 { break; }
+            if self.find_matches.len() > 5000 {
+                break;
+            }
         }
         if self.find_match_index >= self.find_matches.len() {
             self.find_match_index = 0;
@@ -1233,12 +1674,21 @@ impl CoreIdeApp {
     }
 
     fn jump_find(&mut self, forward: bool) {
-        if self.find_matches.is_empty() { self.recompute_find_matches(); }
-        if self.find_matches.is_empty() { self.log("Совпадений не найдено"); return; }
+        if self.find_matches.is_empty() {
+            self.recompute_find_matches();
+        }
+        if self.find_matches.is_empty() {
+            self.log("Совпадений не найдено");
+            return;
+        }
         if forward {
             self.find_match_index = (self.find_match_index + 1) % self.find_matches.len();
         } else {
-            self.find_match_index = if self.find_match_index == 0 { self.find_matches.len() - 1 } else { self.find_match_index - 1 };
+            self.find_match_index = if self.find_match_index == 0 {
+                self.find_matches.len() - 1
+            } else {
+                self.find_match_index - 1
+            };
         }
         let byte_idx = self.find_matches[self.find_match_index];
         let result = self.active_tab().map(|tab| {
@@ -1248,7 +1698,13 @@ impl CoreIdeApp {
         });
         if let Some((char_idx, line, col)) = result {
             self.find_jump = Some(char_idx);
-            self.status = format!("Совпадение {}/{} (строка {}, столбец {})", self.find_match_index + 1, self.find_matches.len(), line, col);
+            self.status = format!(
+                "Совпадение {}/{} (строка {}, столбец {})",
+                self.find_match_index + 1,
+                self.find_matches.len(),
+                line,
+                col
+            );
         }
     }
 }
@@ -1264,9 +1720,16 @@ impl eframe::App for CoreIdeApp {
 
         // ????????? ????: ?????????? ??? ????? ? ????????? ????????????? ?????????
         let dirty_count = self.tabs.iter().filter(|tab| tab.dirty).count();
-        let active_name = self.active_tab().map(|t| t.title.clone()).unwrap_or_else(|| "CoreIDE".to_string());
+        let active_name = self
+            .active_tab()
+            .map(|t| t.title.clone())
+            .unwrap_or_else(|| "CoreIDE".to_string());
         let dirty_mark = if dirty_count > 0 { "? " } else { "" };
-        let branch_part = self.git_branch.as_ref().map(|b| format!("  [{b}]")).unwrap_or_default();
+        let branch_part = self
+            .git_branch
+            .as_ref()
+            .map(|b| format!("  [{b}]"))
+            .unwrap_or_default();
         let title = format!("{dirty_mark}{active_name}{branch_part} ? CoreIDE");
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
         self.poll_project_search();
@@ -1275,14 +1738,31 @@ impl eframe::App for CoreIdeApp {
         }
         self.refresh_theme();
         let t = self.theme().clone();
-        let style_key = (self.settings.font_size.to_bits(), self.settings.dark_mode, self.settings.seed_color);
+        let style_key = (
+            self.settings.font_size.to_bits(),
+            self.settings.dark_mode,
+            self.settings.seed_color,
+        );
         if self.style_key != Some(style_key) {
             apply_material_style(ctx, &t, self.settings.font_size);
             self.style_key = Some(style_key);
         }
 
         // Keyboard shortcuts
-        let (ctrl_s, ctrl_o, ctrl_n, ctrl_w, ctrl_tab, ctrl_shift_tab, ctrl_p, ctrl_f, ctrl_shift_f, ctrl_shift_s, ctrl_comma, escape) = ctx.input(|i| {
+        let (
+            ctrl_s,
+            ctrl_o,
+            ctrl_n,
+            ctrl_w,
+            ctrl_tab,
+            ctrl_shift_tab,
+            ctrl_p,
+            ctrl_f,
+            ctrl_shift_f,
+            ctrl_shift_s,
+            ctrl_comma,
+            escape,
+        ) = ctx.input(|i| {
             (
                 i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::S),
                 i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::O),
@@ -1298,17 +1778,44 @@ impl eframe::App for CoreIdeApp {
                 i.key_pressed(egui::Key::Escape),
             )
         });
-        if ctrl_s { self.save_active(); }
-        if ctrl_shift_s { self.save_active_as(); }
-        if ctrl_o { self.open_file_dialog(); }
-        if ctrl_n { self.new_tab(); }
-        if ctrl_w { self.close_active_tab(); }
-        if ctrl_tab { self.next_tab(); }
-        if ctrl_shift_tab { self.prev_tab(); }
-        if ctrl_p { self.command_palette_open = !self.command_palette_open; self.command_palette_query.clear(); self.command_palette_selected = 0; }
-        if ctrl_shift_f { self.open_project_search(); }
-        if ctrl_f { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
-        if ctrl_comma { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; }
+        if ctrl_s {
+            self.save_active();
+        }
+        if ctrl_shift_s {
+            self.save_active_as();
+        }
+        if ctrl_o {
+            self.open_file_dialog();
+        }
+        if ctrl_n {
+            self.new_tab();
+        }
+        if ctrl_w {
+            self.close_active_tab();
+        }
+        if ctrl_tab {
+            self.next_tab();
+        }
+        if ctrl_shift_tab {
+            self.prev_tab();
+        }
+        if ctrl_p {
+            self.command_palette_open = !self.command_palette_open;
+            self.command_palette_query.clear();
+            self.command_palette_selected = 0;
+        }
+        if ctrl_shift_f {
+            self.open_project_search();
+        }
+        if ctrl_f {
+            self.find_open = true;
+            self.find_focus_next = true;
+            self.recompute_find_matches();
+        }
+        if ctrl_comma {
+            self.sidebar_tab = SidebarTab::Settings;
+            self.settings.show_sidebar = true;
+        }
         if escape {
             self.command_palette_open = false;
             self.command_palette_query.clear();
@@ -1324,28 +1831,61 @@ impl eframe::App for CoreIdeApp {
             )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("CoreIDE").size(22.0).strong().color(t.primary));
-                    ui.label(RichText::new("локальный редактор").small().color(t.on_surface_variant));
+                    ui.label(
+                        RichText::new("CoreIDE")
+                            .size(22.0)
+                            .strong()
+                            .color(t.primary),
+                    );
+                    ui.label(
+                        RichText::new("локальный редактор")
+                            .small()
+                            .color(t.on_surface_variant),
+                    );
                     ui.add_space(12.0);
 
-                    if material_button(ui, "Новый", &t, true).clicked() { self.new_tab(); }
-                    if material_button(ui, "Открыть", &t, false).clicked() { self.open_file_dialog(); }
-                    if material_button(ui, "????????", &t, false).clicked() { self.command_palette_open = true; self.command_palette_selected = 0; self.command_palette_query.clear(); }
-                    if material_button(ui, "Сохранить", &t, false).clicked() { self.save_active(); }
-                    if material_button(ui, "Сохранить как", &t, false).clicked() { self.save_active_as(); }
+                    if material_button(ui, "Новый", &t, true).clicked() {
+                        self.new_tab();
+                    }
+                    if material_button(ui, "Открыть", &t, false).clicked() {
+                        self.open_file_dialog();
+                    }
+                    if material_button(ui, "????????", &t, false).clicked() {
+                        self.command_palette_open = true;
+                        self.command_palette_selected = 0;
+                        self.command_palette_query.clear();
+                    }
+                    if material_button(ui, "Сохранить", &t, false).clicked() {
+                        self.save_active();
+                    }
+                    if material_button(ui, "Сохранить как", &t, false).clicked() {
+                        self.save_active_as();
+                    }
 
                     ui.add_space(8.0);
                     ui.separator();
                     ui.add_space(8.0);
-                    let build_label = if matches!(self.run_task.status, RunStatus::Running) { "Сборка..." } else { "Собрать" };
-                    if material_button(ui, build_label, &t, false).clicked() { self.run_build(); }
-                    if material_button(ui, "Запуск", &t, false).clicked() { self.run_project(); }
+                    let build_label = if matches!(self.run_task.status, RunStatus::Running) {
+                        "Сборка..."
+                    } else {
+                        "Собрать"
+                    };
+                    if material_button(ui, build_label, &t, false).clicked() {
+                        self.run_build();
+                    }
+                    if material_button(ui, "Запуск", &t, false).clicked() {
+                        self.run_project();
+                    }
 
                     ui.add_space(8.0);
                     ui.separator();
                     ui.add_space(8.0);
                     ui.label(RichText::new("Команда").small().color(t.on_surface_variant));
-                    let cmd_resp = ui.add(egui::TextEdit::singleline(&mut self.command_input).desired_width(260.0).hint_text("help / build / run / open / save / ..."));
+                    let cmd_resp = ui.add(
+                        egui::TextEdit::singleline(&mut self.command_input)
+                            .desired_width(260.0)
+                            .hint_text("help / build / run / open / save / ..."),
+                    );
                     let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if cmd_resp.lost_focus() && enter_pressed {
                         let cmd = self.command_input.clone();
@@ -1354,18 +1894,41 @@ impl eframe::App for CoreIdeApp {
                     }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let mode_label = if self.settings.dark_mode { "Тёмная" } else { "Светлая" };
-                        if material_button(ui, mode_label, &t, false).clicked() { self.toggle_theme(); }
-                        if material_button(ui, "Палитра", &t, false).clicked() { self.command_palette_open = true; self.command_palette_selected = 0; self.command_palette_query.clear(); }
-                        if material_button(ui, "Настройки", &t, false).clicked() { self.settings.show_sidebar = true; self.sidebar_tab = SidebarTab::Settings; }
-                        if material_button(ui, "Аккаунт", &t, false).clicked() { self.settings.show_sidebar = true; self.sidebar_tab = SidebarTab::Account; }
+                        let mode_label = if self.settings.dark_mode {
+                            "Тёмная"
+                        } else {
+                            "Светлая"
+                        };
+                        if material_button(ui, mode_label, &t, false).clicked() {
+                            self.toggle_theme();
+                        }
+                        if material_button(ui, "Палитра", &t, false).clicked() {
+                            self.command_palette_open = true;
+                            self.command_palette_selected = 0;
+                            self.command_palette_query.clear();
+                        }
+                        if material_button(ui, "Настройки", &t, false).clicked() {
+                            self.settings.show_sidebar = true;
+                            self.sidebar_tab = SidebarTab::Settings;
+                        }
+                        if material_button(ui, "Аккаунт", &t, false).clicked() {
+                            self.settings.show_sidebar = true;
+                            self.sidebar_tab = SidebarTab::Account;
+                        }
                     });
                 });
                 ui.add_space(2.0);
-                ui.label(RichText::new(&self.command_hint).small().color(t.on_surface_variant));
+                ui.label(
+                    RichText::new(&self.command_hint)
+                        .small()
+                        .color(t.on_surface_variant),
+                );
             });
         let top_rect = top_panel.response.rect;
-        let top_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("top_glass_sheen")));
+        let top_painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Middle,
+            egui::Id::new("top_glass_sheen"),
+        ));
         paint_glass_sheen(&top_painter, top_rect, &t, 0);
         paint_panel_glow(&top_painter, top_rect, &t, 0);
 
@@ -1379,32 +1942,62 @@ impl eframe::App for CoreIdeApp {
                 ui.horizontal_wrapped(|ui| {
                     let dirty = self.active_tab().map(|tab| tab.dirty).unwrap_or(false);
                     let dirty_count = self.tabs.iter().filter(|tab| tab.dirty).count();
-                    let (line_count, cursor_line, cursor_col, lang) = if let Some(tab) = self.active_tab() {
-                        (tab.line_count(), tab.cursor_line, tab.cursor_col, tab.language.clone())
-                    } else {
-                        (0, 1, 1, "Plain Text".to_string())
-                    };
+                    let (line_count, cursor_line, cursor_col, lang) =
+                        if let Some(tab) = self.active_tab() {
+                            (
+                                tab.line_count(),
+                                tab.cursor_line,
+                                tab.cursor_col,
+                                tab.language.clone(),
+                            )
+                        } else {
+                            (0, 1, 1, "Plain Text".to_string())
+                        };
                     let status_color = if dirty { t.warn } else { t.on_surface_variant };
                     ui.label(RichText::new(&self.status).color(status_color).small());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("CoreIDE 0.1.0").small().color(t.on_surface_variant));
+                        ui.label(
+                            RichText::new("CoreIDE 0.1.0")
+                                .small()
+                                .color(t.on_surface_variant),
+                        );
                         ui.separator();
-                        ui.label(RichText::new(format!("????????: {}", self.settings.tab_size)).small().color(t.on_surface_variant));
+                        ui.label(
+                            RichText::new(format!("????????: {}", self.settings.tab_size))
+                                .small()
+                                .color(t.on_surface_variant),
+                        );
                         ui.separator();
-                        ui.label(RichText::new(format!("?????: {}", line_count)).small().color(t.on_surface_variant));
+                        ui.label(
+                            RichText::new(format!("?????: {}", line_count))
+                                .small()
+                                .color(t.on_surface_variant),
+                        );
                         ui.separator();
-                        ui.label(RichText::new(format!("??? {}, ???? {}", cursor_line, cursor_col)).small().color(t.primary));
+                        ui.label(
+                            RichText::new(format!("??? {}, ???? {}", cursor_line, cursor_col))
+                                .small()
+                                .color(t.primary),
+                        );
                         ui.separator();
                         ui.label(RichText::new("UTF-8").small().color(t.on_surface_variant));
                         ui.separator();
                         if dirty_count > 0 {
-                            ui.label(RichText::new(format!("? ???????????: {dirty_count}")).small().color(t.warn));
+                            ui.label(
+                                RichText::new(format!("? ???????????: {dirty_count}"))
+                                    .small()
+                                    .color(t.warn),
+                            );
                         } else {
                             ui.label(RichText::new("? ??? ?????????").small().color(t.ok));
                         }
                         ui.separator();
                         if let Some(branch) = &self.git_branch {
-                            ui.label(RichText::new(format!("? {branch}")).small().color(t.secondary));
+                            ui.label(
+                                RichText::new(format!("? {branch}"))
+                                    .small()
+                                    .color(t.secondary),
+                            );
                             ui.separator();
                         }
                         ui.label(RichText::new(lang).small().color(t.secondary));
@@ -1412,7 +2005,10 @@ impl eframe::App for CoreIdeApp {
                 });
             });
         let status_rect = status_panel.response.rect;
-        let status_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("status_glass_sheen")));
+        let status_painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Middle,
+            egui::Id::new("status_glass_sheen"),
+        ));
         paint_glass_sheen(&status_painter, status_rect, &t, 0);
 
         // Bottom panel
@@ -1483,7 +2079,7 @@ impl eframe::App for CoreIdeApp {
                                     let text_out = self.run_task.output.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("
 ");
                                     if text_out.is_empty() {
-                                        let log = self.action_log.iter().cloned().collect::<Vec<_>>().join("
+                                        let log = self.action_log.to_vec().join("
 ");
                                         ui.ctx().copy_text(log);
                                         self.status = "?????????? ?????? ????????".to_string();
@@ -1494,14 +2090,21 @@ impl eframe::App for CoreIdeApp {
                                 }
                                 ui.separator();
                                 let (status_text, status_color) = match self.run_task.status {
-                                    RunStatus::Idle => ("Ожидание".to_string(), t.on_surface_variant),
-                                    RunStatus::Running => ("Выполняется...".to_string(), t.warn),
-                                    RunStatus::Success => (format!("Успешно (код {})", self.run_task.exit_code.unwrap_or(0)), t.ok),
+                                    RunStatus::Idle => ("????????".to_string(), t.on_surface_variant),
+                                    RunStatus::Running => ("???????????...".to_string(), t.running),
+                                    RunStatus::Success => (
+                                        format!("??????? (??? {})", self.run_task.exit_code.unwrap_or(0)),
+                                        t.ok,
+                                    ),
                                     RunStatus::Failed => {
-                                        let code = self.run_task.exit_code.map(|c| c.to_string()).unwrap_or_else(|| "?".to_string());
-                                        (format!("Ошибка (код {})", code), Color32::from_rgb(220, 100, 100))
+                                        let code = self
+                                            .run_task
+                                            .exit_code
+                                            .map(|c| c.to_string())
+                                            .unwrap_or_else(|| "?".to_string());
+                                        (format!("?????? (??? {})", code), t.error)
                                     }
-                                    RunStatus::Stopped => ("Остановлено".to_string(), t.warn),
+                                    RunStatus::Stopped => ("???????????".to_string(), t.warn),
                                 };
                                 ui.label(RichText::new(status_text).small().color(status_color));
                                 if let Some(started) = self.run_task.started_at {
@@ -1547,7 +2150,10 @@ impl eframe::App for CoreIdeApp {
                     }
                 });
             let bottom_rect = bottom_panel.response.rect;
-            let bottom_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("bottom_glass_sheen")));
+            let bottom_painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Middle,
+                egui::Id::new("bottom_glass_sheen"),
+            ));
             paint_glass_sheen(&bottom_painter, bottom_rect, &t, 0);
         }
 
@@ -1562,9 +2168,17 @@ impl eframe::App for CoreIdeApp {
                 )
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Explorer, "Проводник");
+                        ui.selectable_value(
+                            &mut self.sidebar_tab,
+                            SidebarTab::Explorer,
+                            "Проводник",
+                        );
                         ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Search, "Поиск");
-                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Settings, "Настройки");
+                        ui.selectable_value(
+                            &mut self.sidebar_tab,
+                            SidebarTab::Settings,
+                            "Настройки",
+                        );
                         ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Account, "Аккаунт");
                     });
                     ui.add_space(8.0);
@@ -1578,7 +2192,10 @@ impl eframe::App for CoreIdeApp {
                     }
                 });
             let side_rect = side_panel.response.rect;
-            let side_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("sidebar_glass_sheen")));
+            let side_painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Middle,
+                egui::Id::new("sidebar_glass_sheen"),
+            ));
             paint_glass_sheen(&side_painter, side_rect, &t, 0);
         }
 
@@ -1645,6 +2262,7 @@ impl eframe::App for CoreIdeApp {
                             ("Ctrl+Shift+F", "????? ?? ???????"),
                             ("Ctrl+S", "????????? ????"),
                             ("Ctrl+F", "????? ? ?????"),
+                            ("??????? / ?????????", "?????? ?? ??????? ?????? ??? ??????? build/run"),
                             ("Ctrl+,", "?????????"),
                         ];
                         for (key, desc) in hints {
@@ -1955,7 +2573,11 @@ impl CoreIdeApp {
                     let tab = &self.tabs[i];
                     (tab.title.clone(), tab.dirty, tab.language.clone())
                 };
-                let label = if dirty { format!("● {title}") } else { title.clone() };
+                let label = if dirty {
+                    format!("● {title}")
+                } else {
+                    title.clone()
+                };
 
                 let (fill, stroke_color) = if active {
                     (
@@ -1971,25 +2593,38 @@ impl CoreIdeApp {
 
                 let frame = egui::Frame::new()
                     .fill(fill)
-                    .stroke(Stroke::new(if active { 1.2_f32 } else { 1.0_f32 }, stroke_color))
+                    .stroke(Stroke::new(
+                        if active { 1.2_f32 } else { 1.0_f32 },
+                        stroke_color,
+                    ))
                     .corner_radius(egui::CornerRadius::same(14))
                     .shadow(glass_shadow(t, active))
                     .inner_margin(egui::Margin::symmetric(10, 6));
 
                 let frame_resp = frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let text_color = if active { t.on_surface } else { t.on_surface_variant };
+                        let text_color = if active {
+                            t.on_surface
+                        } else {
+                            t.on_surface_variant
+                        };
                         let btn = egui::Button::new(RichText::new(label).color(text_color))
                             .fill(Color32::TRANSPARENT)
                             .stroke(Stroke::NONE)
                             .corner_radius(egui::CornerRadius::same(10));
                         let resp = ui.add(btn).on_hover_text(format!("{title}  |  {lang}"));
-                        if resp.clicked() { to_activate = Some(i); }
-                        let close = egui::Button::new(RichText::new("×").size(13.0).color(t.on_surface_variant))
-                            .fill(Color32::TRANSPARENT)
-                            .stroke(Stroke::NONE)
-                            .corner_radius(egui::CornerRadius::same(8));
-                        if ui.add(close).on_hover_text("Закрыть вкладку").clicked() { to_close = Some(i); }
+                        if resp.clicked() {
+                            to_activate = Some(i);
+                        }
+                        let close = egui::Button::new(
+                            RichText::new("×").size(13.0).color(t.on_surface_variant),
+                        )
+                        .fill(Color32::TRANSPARENT)
+                        .stroke(Stroke::NONE)
+                        .corner_radius(egui::CornerRadius::same(8));
+                        if ui.add(close).on_hover_text("Закрыть вкладку").clicked() {
+                            to_close = Some(i);
+                        }
                     });
                 });
 
@@ -2010,7 +2645,10 @@ impl CoreIdeApp {
                     let y = rect.max.y - 1.0;
                     let accent = t.accent_gradient();
                     ui.painter().line_segment(
-                        [egui::pos2(rect.min.x + 10.0, y), egui::pos2(rect.max.x - 10.0, y)],
+                        [
+                            egui::pos2(rect.min.x + 10.0, y),
+                            egui::pos2(rect.max.x - 10.0, y),
+                        ],
                         Stroke::new(1.5_f32, accent.border),
                     );
                 }
@@ -2022,23 +2660,35 @@ impl CoreIdeApp {
                     self.pending_close_tab = None;
                     self.active_tab = i;
                     self.invalidate_find();
-                    if self.find_open { self.recompute_find_matches(); }
+                    if self.find_open {
+                        self.recompute_find_matches();
+                    }
                 }
             }
-            if let Some(i) = to_close { self.close_tab(i); }
+            if let Some(i) = to_close {
+                self.close_tab(i);
+            }
 
             // quick new tab button
             let plus = egui::Button::new(RichText::new("+").color(t.primary))
                 .fill(t.glass_fill(theme::GlassKind::Panel))
-                .stroke(Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest)))
+                .stroke(Stroke::new(
+                    1.0_f32,
+                    t.interactive_stroke(theme::InteractiveState::Rest),
+                ))
                 .corner_radius(egui::CornerRadius::same(12));
             let plus_resp = ui.add(plus).on_hover_text("Новая вкладка (Ctrl+N)");
-            if plus_resp.clicked() { self.new_tab(); }
+            if plus_resp.clicked() {
+                self.new_tab();
+            }
             if plus_resp.hovered() {
                 ui.painter().rect_stroke(
                     plus_resp.rect.expand(1.0),
                     egui::CornerRadius::same(13),
-                    Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Hover)),
+                    Stroke::new(
+                        1.0_f32,
+                        t.interactive_stroke(theme::InteractiveState::Hover),
+                    ),
                     egui::StrokeKind::Outside,
                 );
             }
@@ -2056,11 +2706,19 @@ impl CoreIdeApp {
                     .inner_margin(egui::Margin::symmetric(10, 8));
                 frame.show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(format!("Вкладка «{title}» содержит несохранённые изменения.")).color(t.on_surface).strong());
-                        if material_button(ui, "Сохранить и закрыть", t, true).clicked() {
+                        ui.label(
+                            RichText::new(format!(
+                                "Вкладка «{title}» содержит несохранённые изменения."
+                            ))
+                            .color(t.on_surface)
+                            .strong(),
+                        );
+                        if material_button(ui, "Сохранить и закрыть", t, true).clicked()
+                        {
                             self.save_and_close_pending();
                         }
-                        if material_button(ui, "Закрыть без сохранения", t, false).clicked() {
+                        if material_button(ui, "Закрыть без сохранения", t, false).clicked()
+                        {
                             self.discard_pending_close();
                         }
                         if ui.small_button("Отмена").clicked() {
@@ -2078,8 +2736,13 @@ impl CoreIdeApp {
     fn refresh_explorer(&mut self, force: bool) {
         let should = force
             || self.explorer_entries.is_empty()
-            || self.explorer_last_refresh.map(|t| t.elapsed() >= Duration::from_secs(EXPLORER_REFRESH_SECS)).unwrap_or(true);
-        if !should { return; }
+            || self
+                .explorer_last_refresh
+                .map(|t| t.elapsed() >= Duration::from_secs(EXPLORER_REFRESH_SECS))
+                .unwrap_or(true);
+        if !should {
+            return;
+        }
 
         match std::fs::read_dir(&self.explorer_dir) {
             Ok(read_dir) => {
@@ -2088,14 +2751,22 @@ impl CoreIdeApp {
                     .filter_map(|entry| {
                         let path = entry.path();
                         let name = entry.file_name().to_string_lossy().to_string();
-                        if name.starts_with(".git") || name == "target" || name == ".opencode" || name == "node_modules" {
+                        if name.starts_with(".git")
+                            || name == "target"
+                            || name == ".opencode"
+                            || name == "node_modules"
+                        {
                             return None;
                         }
                         let is_dir = path.is_dir();
                         Some(FileEntry { name, path, is_dir })
                     })
                     .collect();
-                entries.sort_by(|a, b| (!a.is_dir).cmp(&(!b.is_dir)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+                entries.sort_by(|a, b| {
+                    (!a.is_dir)
+                        .cmp(&(!b.is_dir))
+                        .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+                });
                 entries.truncate(250);
                 self.explorer_entries = entries;
                 self.explorer_last_refresh = Some(Instant::now());
@@ -2106,7 +2777,10 @@ impl CoreIdeApp {
             Err(e) => {
                 self.explorer_entries.clear();
                 self.explorer_last_refresh = Some(Instant::now());
-                self.log(format!("Ошибка чтения папки {}: {e}", self.explorer_dir.display()));
+                self.log(format!(
+                    "Ошибка чтения папки {}: {e}",
+                    self.explorer_dir.display()
+                ));
             }
         }
     }
@@ -2147,7 +2821,11 @@ impl CoreIdeApp {
         self.project_search.last_error = None;
         self.project_search.last_query = query.clone();
         self.status = format!("Поиск по проекту: \"{}\"...", query);
-        self.log(format!("Поиск по проекту: \"{}\" (папка: {})", query, root.display()));
+        self.log(format!(
+            "Поиск по проекту: \"{}\" (папка: {})",
+            query,
+            root.display()
+        ));
 
         thread::spawn(move || {
             project_search_worker(root, query, tx);
@@ -2158,28 +2836,42 @@ impl CoreIdeApp {
         if !self.project_search.running {
             // Still drain any late messages if receiver exists.
         }
-        let Some(rx) = self.project_search.receiver.as_ref() else { return; };
+        let Some(rx) = self.project_search.receiver.as_ref() else {
+            return;
+        };
 
         let mut messages: Vec<ProjectSearchMessage> = Vec::new();
         while let Ok(msg) = rx.try_recv() {
             messages.push(msg);
-            if messages.len() > 500 { break; }
+            if messages.len() > 500 {
+                break;
+            }
         }
-        if messages.is_empty() { return; }
+        if messages.is_empty() {
+            return;
+        }
 
         let mut finished = false;
         let mut truncated = false;
         for msg in messages {
             match msg {
                 ProjectSearchMessage::Result(r) => {
-                    self.project_search.matched_count = self.project_search.matched_count.saturating_add(1);
+                    self.project_search.matched_count =
+                        self.project_search.matched_count.saturating_add(1);
                     self.project_search.results.push(r);
                 }
-                ProjectSearchMessage::Progress { searched_files, matched_count } => {
+                ProjectSearchMessage::Progress {
+                    searched_files,
+                    matched_count,
+                } => {
                     self.project_search.searched_files = searched_files;
                     self.project_search.matched_count = matched_count;
                 }
-                ProjectSearchMessage::Done { searched_files, matched_count, truncated: t } => {
+                ProjectSearchMessage::Done {
+                    searched_files,
+                    matched_count,
+                    truncated: t,
+                } => {
                     self.project_search.searched_files = searched_files;
                     self.project_search.matched_count = matched_count;
                     truncated = t;
@@ -2223,7 +2915,11 @@ impl CoreIdeApp {
     }
 
     fn draw_project_search(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
-        ui.label(RichText::new("Поиск по проекту").strong().color(t.on_surface));
+        ui.label(
+            RichText::new("Поиск по проекту")
+                .strong()
+                .color(t.on_surface),
+        );
         ui.label(
             RichText::new("Ищет по текстовым файлам в открытой папке проекта.")
                 .small()
@@ -2251,10 +2947,19 @@ impl CoreIdeApp {
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             let can_search = !self.project_search.running;
-            if ui.add_enabled(can_search, egui::Button::new("Найти")).clicked() {
+            if ui
+                .add_enabled(can_search, egui::Button::new("Найти"))
+                .clicked()
+            {
                 trigger_search = true;
             }
-            if ui.add_enabled(self.project_search.running, egui::Button::new("Идёт поиск...")).clicked() {
+            if ui
+                .add_enabled(
+                    self.project_search.running,
+                    egui::Button::new("Идёт поиск..."),
+                )
+                .clicked()
+            {
                 // no-op; button indicates state
             }
             if ui.button("Очистить").clicked() {
@@ -2281,7 +2986,11 @@ impl CoreIdeApp {
                 if let Some(err) = &self.project_search.last_error {
                     ui.label(RichText::new(err).small().color(t.warn));
                 } else {
-                    ui.label(RichText::new("Введите запрос и нажмите «Найти» (или Enter).").small().color(t.on_surface_variant));
+                    ui.label(
+                        RichText::new("Введите запрос и нажмите «Найти» (или Enter).")
+                            .small()
+                            .color(t.on_surface_variant),
+                    );
                 }
             }
             ProjectSearchStatus::Searching => {
@@ -2300,9 +3009,17 @@ impl CoreIdeApp {
             }
             ProjectSearchStatus::Done => {
                 if let Some(err) = &self.project_search.last_error {
-                    ui.label(RichText::new(format!("Ошибка: {}", err)).small().color(t.warn));
+                    ui.label(
+                        RichText::new(format!("Ошибка: {}", err))
+                            .small()
+                            .color(t.warn),
+                    );
                 } else if self.project_search.results.is_empty() {
-                    ui.label(RichText::new("Ничего не найдено.").small().color(t.on_surface_variant));
+                    ui.label(
+                        RichText::new("Ничего не найдено.")
+                            .small()
+                            .color(t.on_surface_variant),
+                    );
                 } else {
                     ui.label(
                         RichText::new(format!(
@@ -2324,9 +3041,12 @@ impl CoreIdeApp {
                     .color(t.warn),
                 );
                 ui.label(
-                    RichText::new(format!("Файлов проверено: {}", self.project_search.searched_files))
-                        .small()
-                        .color(t.on_surface_variant),
+                    RichText::new(format!(
+                        "Файлов проверено: {}",
+                        self.project_search.searched_files
+                    ))
+                    .small()
+                    .color(t.on_surface_variant),
                 );
             }
         }
@@ -2334,31 +3054,41 @@ impl CoreIdeApp {
         ui.add_space(6.0);
 
         let mut goto: Option<(PathBuf, usize)> = None;
-        egui::ScrollArea::vertical().auto_shrink([false; 2]).max_height(420.0).show(ui, |ui| {
-            if self.project_search.results.is_empty() && !self.project_search.running && self.project_search.status != ProjectSearchStatus::Idle {
-                // message already shown above
-            }
-            for r in &self.project_search.results {
-                let file_name = r.path.file_name().and_then(|s| s.to_str()).unwrap_or("(файл)");
-                let rel = r
-                    .path
-                    .strip_prefix(&self.explorer_dir)
-                    .ok()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|| r.path.display().to_string());
-                let label = format!("{}:{}  {}", rel, r.line, r.snippet);
-                let resp = ui.add(
-                    egui::Button::new(RichText::new(label).small().color(t.on_surface))
-                        .wrap()
-                        .fill(Color32::TRANSPARENT)
-                        .stroke(Stroke::new(1.0_f32, Color32::TRANSPARENT)),
-                );
-                if resp.clicked() {
-                    goto = Some((r.path.clone(), r.line));
+        egui::ScrollArea::vertical()
+            .auto_shrink([false; 2])
+            .max_height(420.0)
+            .show(ui, |ui| {
+                if self.project_search.results.is_empty()
+                    && !self.project_search.running
+                    && self.project_search.status != ProjectSearchStatus::Idle
+                {
+                    // message already shown above
                 }
-                resp.on_hover_text(format!("Открыть {} (строка {})", file_name, r.line));
-            }
-        });
+                for r in &self.project_search.results {
+                    let file_name = r
+                        .path
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("(файл)");
+                    let rel = r
+                        .path
+                        .strip_prefix(&self.explorer_dir)
+                        .ok()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| r.path.display().to_string());
+                    let label = format!("{}:{}  {}", rel, r.line, r.snippet);
+                    let resp = ui.add(
+                        egui::Button::new(RichText::new(label).small().color(t.on_surface))
+                            .wrap()
+                            .fill(Color32::TRANSPARENT)
+                            .stroke(Stroke::new(1.0_f32, Color32::TRANSPARENT)),
+                    );
+                    if resp.clicked() {
+                        goto = Some((r.path.clone(), r.line));
+                    }
+                    resp.on_hover_text(format!("Открыть {} (строка {})", file_name, r.line));
+                }
+            });
 
         if let Some((path, line)) = goto {
             self.goto_file_line(path, line, 1);
@@ -2369,10 +3099,16 @@ impl CoreIdeApp {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Проводник").strong().color(t.on_surface));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Обновить").clicked() { self.refresh_explorer(true); }
+                if ui.small_button("Обновить").clicked() {
+                    self.refresh_explorer(true);
+                }
             });
         });
-        ui.label(RichText::new(self.explorer_dir.display().to_string()).small().color(t.on_surface_variant));
+        ui.label(
+            RichText::new(self.explorer_dir.display().to_string())
+                .small()
+                .color(t.on_surface_variant),
+        );
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             if ui.small_button("Вверх").clicked() {
@@ -2388,7 +3124,9 @@ impl CoreIdeApp {
                     self.log(format!("Папка: {}", self.explorer_dir.display()));
                 }
             }
-            if ui.small_button("Открыть файл...").clicked() { self.open_file_dialog(); }
+            if ui.small_button("Открыть файл...").clicked() {
+                self.open_file_dialog();
+            }
             let locate_path = self.active_tab().and_then(|tab| tab.path.clone());
             if ui.small_button("К активному файлу").clicked() {
                 if let Some(p) = locate_path {
@@ -2407,32 +3145,52 @@ impl CoreIdeApp {
 
         let mut open_path: Option<PathBuf> = None;
         let mut nav_dir: Option<PathBuf> = None;
-        egui::ScrollArea::vertical().max_height(300.0).auto_shrink([false; 2]).show(ui, |ui| {
-            if self.explorer_entries.is_empty() {
-                let msg = if !self.explorer_dir.exists() {
-                    "Папка не найдена. Проверьте путь или выберите другую папку."
-                } else if self.explorer_dir.is_file() {
-                    "Выбранный путь указывает на файл, а не на папку."
-                } else {
-                    "Папка пуста или недоступна для чтения."
-                };
-                ui.label(RichText::new(msg).small().color(t.on_surface_variant));
-                ui.label(RichText::new("Нажмите «Обновить», чтобы попробовать ещё раз.").small().color(t.on_surface_variant));
-            }
-            for entry in &self.explorer_entries {
-                let prefix = if entry.is_dir { "[D]" } else { "[F]" };
-                let label = format!("{prefix} {}", entry.name);
-                let is_active = self.active_tab().and_then(|tab| tab.path.as_ref()).map(|p| p == &entry.path).unwrap_or(false);
-                let resp = ui.selectable_label(is_active, label);
-                if resp.clicked() {
-                    if entry.is_dir { nav_dir = Some(entry.path.clone()); } else { open_path = Some(entry.path.clone()); }
+        egui::ScrollArea::vertical()
+            .max_height(300.0)
+            .auto_shrink([false; 2])
+            .show(ui, |ui| {
+                if self.explorer_entries.is_empty() {
+                    let msg = if !self.explorer_dir.exists() {
+                        "Папка не найдена. Проверьте путь или выберите другую папку."
+                    } else if self.explorer_dir.is_file() {
+                        "Выбранный путь указывает на файл, а не на папку."
+                    } else {
+                        "Папка пуста или недоступна для чтения."
+                    };
+                    ui.label(RichText::new(msg).small().color(t.on_surface_variant));
+                    ui.label(
+                        RichText::new("Нажмите «Обновить», чтобы попробовать ещё раз.")
+                            .small()
+                            .color(t.on_surface_variant),
+                    );
                 }
-                resp.on_hover_text(entry.path.display().to_string());
-            }
-        });
+                for entry in &self.explorer_entries {
+                    let prefix = if entry.is_dir { "[D]" } else { "[F]" };
+                    let label = format!("{prefix} {}", entry.name);
+                    let is_active = self
+                        .active_tab()
+                        .and_then(|tab| tab.path.as_ref())
+                        .map(|p| p == &entry.path)
+                        .unwrap_or(false);
+                    let resp = ui.selectable_label(is_active, label);
+                    if resp.clicked() {
+                        if entry.is_dir {
+                            nav_dir = Some(entry.path.clone());
+                        } else {
+                            open_path = Some(entry.path.clone());
+                        }
+                    }
+                    resp.on_hover_text(entry.path.display().to_string());
+                }
+            });
 
-        if let Some(path) = open_path { self.open_path(path); }
-        if let Some(dir) = nav_dir { self.explorer_dir = dir; self.refresh_explorer(true); }
+        if let Some(path) = open_path {
+            self.open_path(path);
+        }
+        if let Some(dir) = nav_dir {
+            self.explorer_dir = dir;
+            self.refresh_explorer(true);
+        }
 
         ui.add_space(10.0);
         ui.separator();
@@ -2440,24 +3198,47 @@ impl CoreIdeApp {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Недавние файлы").strong().color(t.on_surface));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Очистить").clicked() { self.settings.recent_files.clear(); self.mark_settings_dirty(); }
+                if ui.small_button("Очистить").clicked() {
+                    self.settings.recent_files.clear();
+                    self.mark_settings_dirty();
+                }
             });
         });
         if self.settings.recent_files.is_empty() {
-            ui.label(RichText::new("Пока нет недавних файлов").small().color(t.on_surface_variant));
+            ui.label(
+                RichText::new("Пока нет недавних файлов")
+                    .small()
+                    .color(t.on_surface_variant),
+            );
         } else {
-            let recent: Vec<String> = self.settings.recent_files.iter().take(10).cloned().collect();
+            let recent: Vec<String> = self
+                .settings
+                .recent_files
+                .iter()
+                .take(10)
+                .cloned()
+                .collect();
             let mut open_recent: Option<PathBuf> = None;
             let mut missing: Option<String> = None;
             for p in &recent {
                 let pb = PathBuf::from(p);
-                let name = pb.file_name().and_then(|s| s.to_str()).unwrap_or(p.as_str()).to_string();
+                let name = pb
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(p.as_str())
+                    .to_string();
                 let row = ui.small_button(&name).on_hover_text(p.as_str());
                 if row.clicked() {
-                    if pb.exists() { open_recent = Some(pb); } else { missing = Some(p.clone()); }
+                    if pb.exists() {
+                        open_recent = Some(pb);
+                    } else {
+                        missing = Some(p.clone());
+                    }
                 }
             }
-            if let Some(pb) = open_recent { self.open_path(pb); }
+            if let Some(pb) = open_recent {
+                self.open_path(pb);
+            }
             if let Some(m) = missing {
                 self.settings.recent_files.retain(|x| x != &m);
                 self.mark_settings_dirty();
@@ -2467,20 +3248,36 @@ impl CoreIdeApp {
     }
 
     fn draw_settings(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
-        ui.label(RichText::new("Настройки").strong().size(18.0).color(t.on_surface));
-        ui.label(RichText::new("Изменения сохраняются локально (автосохранение с небольшой задержкой).").small().color(t.on_surface_variant));
+        ui.label(
+            RichText::new("Настройки")
+                .strong()
+                .size(18.0)
+                .color(t.on_surface),
+        );
+        ui.label(
+            RichText::new("Изменения сохраняются локально (автосохранение с небольшой задержкой).")
+                .small()
+                .color(t.on_surface_variant),
+        );
         ui.add_space(10.0);
 
         egui::Frame::new()
             .fill(t.glass_card)
-            .stroke(Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest)))
+            .stroke(Stroke::new(
+                1.0_f32,
+                t.interactive_stroke(theme::InteractiveState::Rest),
+            ))
             .corner_radius(egui::CornerRadius::same(14))
             .shadow(glass_shadow(t, false))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
                 ui.label(RichText::new("Внешний вид").strong().color(t.on_surface));
                 ui.add_space(6.0);
-                ui.label(RichText::new("Акцентный цвет").small().color(t.on_surface_variant));
+                ui.label(
+                    RichText::new("Акцентный цвет")
+                        .small()
+                        .color(t.on_surface_variant),
+                );
                 let mut rgb = self.settings.seed_color;
                 if ui.color_edit_button_srgb(&mut rgb).changed() {
                     self.settings.seed_color = rgb;
@@ -2489,35 +3286,81 @@ impl CoreIdeApp {
                 }
                 ui.add_space(8.0);
                 let mut changed = false;
-                changed |= ui.checkbox(&mut self.settings.dark_mode, "Тёмная тема").changed();
-                changed |= ui.checkbox(&mut self.settings.show_sidebar, "Показывать боковую панель").changed();
-                changed |= ui.checkbox(&mut self.settings.show_bottom_panel, "Показывать нижнюю панель").changed();
-                if changed { self.mark_settings_dirty(); self.refresh_theme(); }
+                changed |= ui
+                    .checkbox(&mut self.settings.dark_mode, "Тёмная тема")
+                    .changed();
+                changed |= ui
+                    .checkbox(&mut self.settings.show_sidebar, "Показывать боковую панель")
+                    .changed();
+                changed |= ui
+                    .checkbox(
+                        &mut self.settings.show_bottom_panel,
+                        "Показывать нижнюю панель",
+                    )
+                    .changed();
+                if changed {
+                    self.mark_settings_dirty();
+                    self.refresh_theme();
+                }
             });
 
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(t.glass_card)
-            .stroke(Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest)))
+            .stroke(Stroke::new(
+                1.0_f32,
+                t.interactive_stroke(theme::InteractiveState::Rest),
+            ))
             .corner_radius(egui::CornerRadius::same(14))
             .shadow(glass_shadow(t, false))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
                 ui.label(RichText::new("Редактор").strong().color(t.on_surface));
                 ui.add_space(6.0);
-                if ui.add(egui::Slider::new(&mut self.settings.font_size, 10.0..=28.0).step_by(1.0).text("Размер шрифта")).changed() { self.mark_settings_dirty(); }
-                if ui.add(egui::Slider::new(&mut self.settings.tab_size, 2..=8).text("Размер табуляции (пробелы)")).changed() { self.mark_settings_dirty(); }
+                if ui
+                    .add(
+                        egui::Slider::new(&mut self.settings.font_size, 10.0..=28.0)
+                            .step_by(1.0)
+                            .text("Размер шрифта"),
+                    )
+                    .changed()
+                {
+                    self.mark_settings_dirty();
+                }
+                if ui
+                    .add(
+                        egui::Slider::new(&mut self.settings.tab_size, 2..=8)
+                            .text("Размер табуляции (пробелы)"),
+                    )
+                    .changed()
+                {
+                    self.mark_settings_dirty();
+                }
                 ui.add_space(6.0);
                 let mut changed = false;
-                changed |= ui.checkbox(&mut self.settings.line_numbers, "Номера строк").changed();
-                changed |= ui.checkbox(&mut self.settings.word_wrap, "Перенос строк").changed();
-                changed |= ui.checkbox(&mut self.settings.auto_detect_language, "Автоопределение языка").changed();
-                if changed { self.mark_settings_dirty(); }
+                changed |= ui
+                    .checkbox(&mut self.settings.line_numbers, "Номера строк")
+                    .changed();
+                changed |= ui
+                    .checkbox(&mut self.settings.word_wrap, "Перенос строк")
+                    .changed();
+                changed |= ui
+                    .checkbox(
+                        &mut self.settings.auto_detect_language,
+                        "Автоопределение языка",
+                    )
+                    .changed();
+                if changed {
+                    self.mark_settings_dirty();
+                }
             });
 
         ui.add_space(10.0);
         ui.horizontal_wrapped(|ui| {
-            if material_button(ui, "Сохранить настройки", t, true).clicked() { self.persist_settings(true); self.log("Настройки сохранены"); }
+            if material_button(ui, "Сохранить настройки", t, true).clicked() {
+                self.persist_settings(true);
+                self.log("Настройки сохранены");
+            }
             if material_button(ui, "Сбросить настройки", t, false).clicked() {
                 let account = self.settings.account.clone();
                 let recent = self.settings.recent_files.clone();
@@ -2533,36 +3376,79 @@ impl CoreIdeApp {
         ui.add_space(10.0);
         ui.separator();
         ui.add_space(8.0);
-        ui.label(RichText::new("Файл настроек").small().color(t.on_surface_variant));
-        ui.label(RichText::new(settings_path().display().to_string()).small().monospace().color(t.primary));
+        ui.label(
+            RichText::new("Файл настроек")
+                .small()
+                .color(t.on_surface_variant),
+        );
+        ui.label(
+            RichText::new(settings_path().display().to_string())
+                .small()
+                .monospace()
+                .color(t.primary),
+        );
         ui.add_space(6.0);
         ui.label(RichText::new("Горячие клавиши: Ctrl+S сохранить, Ctrl+O открыть, Ctrl+N новая вкладка, Ctrl+W закрыть, Ctrl+P палитра, Ctrl+F поиск, Ctrl+Tab следующая вкладка").small().color(t.on_surface_variant));
     }
 
     fn draw_account(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
-        ui.label(RichText::new("Аккаунт").strong().size(18.0).color(t.on_surface));
-        ui.label(RichText::new("Локальный режим (без сервера)").small().color(t.on_surface_variant));
+        ui.label(
+            RichText::new("Аккаунт")
+                .strong()
+                .size(18.0)
+                .color(t.on_surface),
+        );
+        ui.label(
+            RichText::new("Локальный режим (без сервера)")
+                .small()
+                .color(t.on_surface_variant),
+        );
         ui.add_space(10.0);
 
         egui::Frame::new()
             .fill(t.glass_card)
-            .stroke(Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest)))
+            .stroke(Stroke::new(
+                1.0_f32,
+                t.interactive_stroke(theme::InteractiveState::Rest),
+            ))
             .corner_radius(egui::CornerRadius::same(14))
             .shadow(glass_shadow(t, false))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
-                let status_text = if self.settings.account.signed_in { "Вход выполнен" } else { "Гость (вход не выполнен)" };
-                ui.label(RichText::new(status_text).color(if self.settings.account.signed_in { t.ok } else { t.warn }));
+                let status_text = if self.settings.account.signed_in {
+                    "Вход выполнен"
+                } else {
+                    "Гость (вход не выполнен)"
+                };
+                ui.label(
+                    RichText::new(status_text).color(if self.settings.account.signed_in {
+                        t.ok
+                    } else {
+                        t.warn
+                    }),
+                );
                 ui.add_space(8.0);
 
                 ui.label("Эл. почта");
-                let email_resp = ui.add(egui::TextEdit::singleline(&mut self.settings.account.email).hint_text("you@example.com").desired_width(f32::INFINITY));
-                if email_resp.changed() { self.mark_settings_dirty(); }
+                let email_resp = ui.add(
+                    egui::TextEdit::singleline(&mut self.settings.account.email)
+                        .hint_text("you@example.com")
+                        .desired_width(f32::INFINITY),
+                );
+                if email_resp.changed() {
+                    self.mark_settings_dirty();
+                }
 
                 ui.add_space(6.0);
                 ui.label("Имя");
-                let name_resp = ui.add(egui::TextEdit::singleline(&mut self.settings.account.display_name).hint_text("Разработчик").desired_width(f32::INFINITY));
-                if name_resp.changed() { self.mark_settings_dirty(); }
+                let name_resp = ui.add(
+                    egui::TextEdit::singleline(&mut self.settings.account.display_name)
+                        .hint_text("Разработчик")
+                        .desired_width(f32::INFINITY),
+                );
+                if name_resp.changed() {
+                    self.mark_settings_dirty();
+                }
 
                 ui.add_space(10.0);
                 ui.horizontal_wrapped(|ui| {
@@ -2570,15 +3456,21 @@ impl CoreIdeApp {
                         if material_button(ui, "Войти", t, true).clicked() {
                             let email = self.settings.account.email.trim().to_string();
                             if email.is_empty() || !email.contains('@') {
-                                self.settings.account.status = "Введите корректный email для входа.".into();
+                                self.settings.account.status =
+                                    "Введите корректный email для входа.".into();
                                 self.log("Аккаунт: некорректный email");
                             } else {
                                 self.settings.account.signed_in = true;
                                 if self.settings.account.display_name.trim().is_empty() {
-                                    let name = email.split('@').next().unwrap_or("Пользователь").to_string();
+                                    let name = email
+                                        .split('@')
+                                        .next()
+                                        .unwrap_or("Пользователь")
+                                        .to_string();
                                     self.settings.account.display_name = name;
                                 }
-                                self.settings.account.status = "Вход выполнен (локальный режим).".into();
+                                self.settings.account.status =
+                                    "Вход выполнен (локальный режим).".into();
                                 self.mark_settings_dirty();
                                 self.log("Аккаунт: вход выполнен (локальный режим)");
                             }
@@ -2586,30 +3478,59 @@ impl CoreIdeApp {
                     } else {
                         if material_button(ui, "Выйти", t, false).clicked() {
                             self.settings.account.signed_in = false;
-                            self.settings.account.status = "Выход выполнен (локальный режим).".into();
+                            self.settings.account.status =
+                                "Выход выполнен (локальный режим).".into();
                             self.mark_settings_dirty();
                             self.log("Аккаунт: выход выполнен");
                         }
                     }
-                    if material_button(ui, "Синхронизировать", t, false).clicked() { self.sync_account_stub(); }
+                    if material_button(ui, "Синхронизировать", t, false).clicked() {
+                        self.sync_account_stub();
+                    }
                 });
 
                 ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(6.0);
                 ui.label(RichText::new("Статус").small().color(t.on_surface_variant));
-                ui.label(RichText::new(if self.settings.account.status.is_empty() { "Пока нет действий".to_string() } else { self.settings.account.status.clone() }).color(t.on_surface));
+                ui.label(
+                    RichText::new(if self.settings.account.status.is_empty() {
+                        "Пока нет действий".to_string()
+                    } else {
+                        self.settings.account.status.clone()
+                    })
+                    .color(t.on_surface),
+                );
                 ui.add_space(4.0);
-                ui.label(RichText::new("Последняя синхронизация").small().color(t.on_surface_variant));
-                ui.label(RichText::new(if self.settings.account.last_sync.is_empty() { "Никогда".to_string() } else { self.settings.account.last_sync.clone() }).color(t.on_surface));
+                ui.label(
+                    RichText::new("Последняя синхронизация")
+                        .small()
+                        .color(t.on_surface_variant),
+                );
+                ui.label(
+                    RichText::new(if self.settings.account.last_sync.is_empty() {
+                        "Никогда".to_string()
+                    } else {
+                        self.settings.account.last_sync.clone()
+                    })
+                    .color(t.on_surface),
+                );
             });
 
         ui.add_space(10.0);
-        ui.label(RichText::new("Примечание: это локальная заглушка. Реальный сервер можно подключить позже.").small().color(t.on_surface_variant));
+        ui.label(
+            RichText::new(
+                "Примечание: это локальная заглушка. Реальный сервер можно подключить позже.",
+            )
+            .small()
+            .color(t.on_surface_variant),
+        );
     }
 
     fn draw_command_palette(&mut self, ctx: &egui::Context, t: &theme::MaterialTheme) {
-        if !self.command_palette_open { return; }
+        if !self.command_palette_open {
+            return;
+        }
         let mut open = self.command_palette_open;
         let mut run_action_id: Option<&'static str> = None;
         let mut open_recent: Option<String> = None;
@@ -2713,17 +3634,28 @@ impl CoreIdeApp {
             });
         if let Some(inner) = &palette_resp {
             let rect = inner.response.rect;
-            let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("palette_glass_sheen")));
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Foreground,
+                egui::Id::new("palette_glass_sheen"),
+            ));
             paint_glass_sheen(&painter, rect, t, gs.radius);
             // top accent
             let y = rect.min.y + 2.0;
             let accent = t.accent_gradient();
             painter.line_segment(
-                [egui::pos2(rect.min.x + 18.0, y), egui::pos2(rect.max.x - 18.0, y)],
-                Stroke::new(1.0_f32, theme::with_alpha(accent.sheen, if t.dark { 90 } else { 140 })),
+                [
+                    egui::pos2(rect.min.x + 18.0, y),
+                    egui::pos2(rect.max.x - 18.0, y),
+                ],
+                Stroke::new(
+                    1.0_f32,
+                    theme::with_alpha(accent.sheen, if t.dark { 90 } else { 140 }),
+                ),
             );
         }
-        if !open { self.command_palette_open = false; }
+        if !open {
+            self.command_palette_open = false;
+        }
         if let Some(id) = run_action_id {
             self.run_action(id);
             self.command_palette_open = false;
@@ -2756,21 +3688,40 @@ fn shadow_from_spec(spec: theme::ShadowSpec) -> egui::epaint::Shadow {
 }
 
 fn glass_shadow(t: &theme::MaterialTheme, strong: bool) -> egui::epaint::Shadow {
-    let kind = if strong { theme::ShadowKind::Popover } else { theme::ShadowKind::Panel };
+    let kind = if strong {
+        theme::ShadowKind::Popover
+    } else {
+        theme::ShadowKind::Panel
+    };
     shadow_from_spec(t.shadow_spec(kind))
 }
 
-fn glass_frame(t: &theme::MaterialTheme, fill: Color32, radius: u8, strong_shadow: bool) -> egui::Frame {
+fn glass_frame(
+    t: &theme::MaterialTheme,
+    fill: Color32,
+    radius: u8,
+    strong_shadow: bool,
+) -> egui::Frame {
     egui::Frame::new()
         .fill(fill)
-        .stroke(Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest)))
+        .stroke(Stroke::new(
+            1.0_f32,
+            t.interactive_stroke(theme::InteractiveState::Rest),
+        ))
         .corner_radius(egui::CornerRadius::same(radius))
         .shadow(glass_shadow(t, strong_shadow))
 }
 
 /// Paint a subtle "liquid glass" sheen: top highlight gradient + top refraction line + soft inner edge.
-fn paint_glass_sheen(painter: &egui::Painter, rect: egui::Rect, t: &theme::MaterialTheme, radius: u8) {
-    if !rect.is_positive() { return; }
+fn paint_glass_sheen(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    t: &theme::MaterialTheme,
+    radius: u8,
+) {
+    if !rect.is_positive() {
+        return;
+    }
     let rounding = egui::CornerRadius::same(radius);
     let g = t.glass_gradient(theme::GlassKind::Panel);
 
@@ -2786,7 +3737,11 @@ fn paint_glass_sheen(painter: &egui::Painter, rect: egui::Rect, t: &theme::Mater
         egui::pos2(rect.max.x - 1.0, rect.min.y + 1.0 + strip_h),
     );
     let strip_fill = theme::with_alpha(t.glass_sheen_top, if t.dark { 18 } else { 72 });
-    painter.rect_filled(strip_rect, egui::CornerRadius::same(radius.saturating_sub(1)), strip_fill);
+    painter.rect_filled(
+        strip_rect,
+        egui::CornerRadius::same(radius.saturating_sub(1)),
+        strip_fill,
+    );
 
     // Top refraction line (brighter upper edge).
     let y = rect.min.y + 1.0;
@@ -2795,7 +3750,10 @@ fn paint_glass_sheen(painter: &egui::Painter, rect: egui::Rect, t: &theme::Mater
     if x2 > x1 {
         painter.line_segment(
             [egui::pos2(x1, y), egui::pos2(x2, y)],
-            Stroke::new(1.0_f32, theme::with_alpha(Color32::WHITE, if t.dark { 45 } else { 120 })),
+            Stroke::new(
+                1.0_f32,
+                theme::with_alpha(Color32::WHITE, if t.dark { 45 } else { 120 }),
+            ),
         );
     }
 
@@ -2826,8 +3784,15 @@ fn paint_glass_sheen(painter: &egui::Painter, rect: egui::Rect, t: &theme::Mater
 }
 
 /// Draw a faint ambient "glow" behind a panel rectangle (simulated outer bloom).
-fn paint_panel_glow(painter: &egui::Painter, rect: egui::Rect, t: &theme::MaterialTheme, radius: u8) {
-    if !rect.is_positive() { return; }
+fn paint_panel_glow(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    t: &theme::MaterialTheme,
+    radius: u8,
+) {
+    if !rect.is_positive() {
+        return;
+    }
     let glow = egui::Rect::from_min_max(
         egui::pos2(rect.min.x - 1.0, rect.min.y - 1.0),
         egui::pos2(rect.max.x + 1.0, rect.max.y + 2.0),
@@ -2846,7 +3811,8 @@ fn apply_material_style(ctx: &egui::Context, t: &theme::MaterialTheme, font_size
     style.visuals.override_text_color = Some(t.on_surface);
     style.visuals.panel_fill = t.surface;
     style.visuals.window_fill = t.glass_fill(theme::GlassKind::Panel);
-    style.visuals.window_stroke = Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest));
+    style.visuals.window_stroke =
+        Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest));
     style.visuals.extreme_bg_color = t.surface_container_low;
     style.visuals.faint_bg_color = t.surface_container;
     style.visuals.code_bg_color = t.surface_container_low;
@@ -2859,51 +3825,83 @@ fn apply_material_style(ctx: &egui::Context, t: &theme::MaterialTheme, font_size
     style.visuals.widgets.noninteractive.bg_fill = t.glass_panel;
     style.visuals.widgets.noninteractive.weak_bg_fill = t.surface_container;
     style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
-    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest));
+    style.visuals.widgets.noninteractive.bg_stroke =
+        Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest));
     style.visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.inactive.bg_fill = t.glass;
     style.visuals.widgets.inactive.weak_bg_fill = t.glass;
     style.visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
-    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest));
+    style.visuals.widgets.inactive.bg_stroke =
+        Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Rest));
     style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.hovered.bg_fill = t.glass_panel_hover;
     style.visuals.widgets.hovered.weak_bg_fill = t.glass_panel_hover;
     style.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
-    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Hover));
+    style.visuals.widgets.hovered.bg_stroke = Stroke::new(
+        1.0_f32,
+        t.interactive_stroke(theme::InteractiveState::Hover),
+    );
     style.visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.active.bg_fill = t.glass_panel_active;
     style.visuals.widgets.active.weak_bg_fill = t.glass_panel_active;
     style.visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, t.on_primary_container);
-    style.visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Active));
+    style.visuals.widgets.active.bg_stroke = Stroke::new(
+        1.0_f32,
+        t.interactive_stroke(theme::InteractiveState::Active),
+    );
     style.visuals.widgets.active.corner_radius = egui::CornerRadius::same(12);
 
     style.visuals.widgets.open.bg_fill = t.glass_panel;
     style.visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, t.on_surface);
-    style.visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, t.interactive_stroke(theme::InteractiveState::Focused));
+    style.visuals.widgets.open.bg_stroke = Stroke::new(
+        1.0_f32,
+        t.interactive_stroke(theme::InteractiveState::Focused),
+    );
 
     style.spacing.item_spacing = Vec2::new(8.0, 7.0);
     style.spacing.button_padding = Vec2::new(12.0, 7.0);
     style.spacing.interact_size = Vec2::new(28.0, 28.0);
     style.spacing.indent = 16.0;
 
-    style.text_styles.insert(egui::TextStyle::Body, FontId::proportional(font_size));
-    style.text_styles.insert(egui::TextStyle::Button, FontId::proportional(font_size));
-    style.text_styles.insert(egui::TextStyle::Small, FontId::proportional((font_size - 2.0).max(10.0)));
-    style.text_styles.insert(egui::TextStyle::Monospace, FontId::monospace(font_size));
-    style.text_styles.insert(egui::TextStyle::Heading, FontId::proportional(font_size + 5.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Body, FontId::proportional(font_size));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Button, FontId::proportional(font_size));
+    style.text_styles.insert(
+        egui::TextStyle::Small,
+        FontId::proportional((font_size - 2.0).max(10.0)),
+    );
+    style
+        .text_styles
+        .insert(egui::TextStyle::Monospace, FontId::monospace(font_size));
+    style.text_styles.insert(
+        egui::TextStyle::Heading,
+        FontId::proportional(font_size + 5.0),
+    );
 
     ctx.set_style(style);
 }
 
-fn material_button(ui: &mut egui::Ui, text: &str, t: &theme::MaterialTheme, primary: bool) -> egui::Response {
+fn material_button(
+    ui: &mut egui::Ui,
+    text: &str,
+    t: &theme::MaterialTheme,
+    primary: bool,
+) -> egui::Response {
     let accent = t.accent_gradient();
     let (fill, fg, stroke) = if primary {
         (t.primary_container, t.on_primary_container, accent.border)
     } else {
-        (t.glass_fill(theme::GlassKind::Panel), t.on_surface, t.interactive_stroke(theme::InteractiveState::Rest))
+        (
+            t.glass_fill(theme::GlassKind::Panel),
+            t.on_surface,
+            t.interactive_stroke(theme::InteractiveState::Rest),
+        )
     };
     let btn = egui::Button::new(RichText::new(text).color(fg))
         .fill(fill)
@@ -2918,20 +3916,54 @@ fn material_button(ui: &mut egui::Ui, text: &str, t: &theme::MaterialTheme, prim
         let rounding = egui::CornerRadius::same(18);
         let top_h = (rect.height() * 0.52).max(1.0);
         let top = egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x, rect.min.y + top_h));
-        let top_alpha = if primary { if t.dark { 34 } else { 70 } } else { if t.dark { 16 } else { 55 } };
-        let gloss = if primary { accent.sheen } else { t.glass_sheen_top };
+        let top_alpha = if primary {
+            if t.dark {
+                34
+            } else {
+                70
+            }
+        } else {
+            if t.dark {
+                16
+            } else {
+                55
+            }
+        };
+        let gloss = if primary {
+            accent.sheen
+        } else {
+            t.glass_sheen_top
+        };
         painter.rect_filled(top, rounding, theme::with_alpha(gloss, top_alpha));
 
         // Specular highlight strip
         let strip = egui::Rect::from_min_max(
             egui::pos2(rect.min.x + 8.0, rect.min.y + 1.0),
-            egui::pos2(rect.max.x - 8.0, rect.min.y + (rect.height() * 0.28).max(2.0)),
+            egui::pos2(
+                rect.max.x - 8.0,
+                rect.min.y + (rect.height() * 0.28).max(2.0),
+            ),
         );
         if strip.is_positive() {
             painter.rect_filled(
                 strip,
                 egui::CornerRadius::same(12),
-                theme::with_alpha(Color32::WHITE, if primary { if t.dark { 24 } else { 80 } } else { if t.dark { 10 } else { 45 } }),
+                theme::with_alpha(
+                    Color32::WHITE,
+                    if primary {
+                        if t.dark {
+                            24
+                        } else {
+                            80
+                        }
+                    } else {
+                        if t.dark {
+                            10
+                        } else {
+                            45
+                        }
+                    },
+                ),
             );
         }
 
@@ -2941,13 +3973,20 @@ fn material_button(ui: &mut egui::Ui, text: &str, t: &theme::MaterialTheme, prim
         if x2 > x1 {
             painter.line_segment(
                 [egui::pos2(x1, y), egui::pos2(x2, y)],
-                Stroke::new(1.0_f32, theme::with_alpha(Color32::WHITE, if t.dark { 55 } else { 140 })),
+                Stroke::new(
+                    1.0_f32,
+                    theme::with_alpha(Color32::WHITE, if t.dark { 55 } else { 140 }),
+                ),
             );
         }
 
         // Focus/hover glow
         if resp.hovered() || resp.has_focus() {
-            let ring = if primary { t.focus_ring() } else { t.interactive_stroke(theme::InteractiveState::Focused) };
+            let ring = if primary {
+                t.focus_ring()
+            } else {
+                t.interactive_stroke(theme::InteractiveState::Focused)
+            };
             painter.rect_stroke(
                 rect.expand(1.0),
                 egui::CornerRadius::same(19),
@@ -2966,16 +4005,26 @@ fn project_search_worker(root: PathBuf, query: String, tx: mpsc::Sender<ProjectS
 
     let query_lower = query.to_lowercase();
     if query_lower.is_empty() {
-        let _ = tx.send(ProjectSearchMessage::Done { searched_files: 0, matched_count: 0, truncated: false });
+        let _ = tx.send(ProjectSearchMessage::Done {
+            searched_files: 0,
+            matched_count: 0,
+            truncated: false,
+        });
         return;
     }
 
     if !root.exists() {
-        let _ = tx.send(ProjectSearchMessage::Error(format!("Папка проекта не найдена: {}", root.display())));
+        let _ = tx.send(ProjectSearchMessage::Error(format!(
+            "Папка проекта не найдена: {}",
+            root.display()
+        )));
         return;
     }
     if !root.is_dir() {
-        let _ = tx.send(ProjectSearchMessage::Error(format!("Путь проекта не является папкой: {}", root.display())));
+        let _ = tx.send(ProjectSearchMessage::Error(format!(
+            "Путь проекта не является папкой: {}",
+            root.display()
+        )));
         return;
     }
 
@@ -2996,12 +4045,22 @@ fn project_search_worker(root: PathBuf, query: String, tx: mpsc::Sender<ProjectS
         for path in entries {
             if searched_files >= MAX_FILES {
                 truncated = true;
-                let _ = tx.send(ProjectSearchMessage::Done { searched_files, matched_count, truncated });
+                let _ = tx.send(ProjectSearchMessage::Done {
+                    searched_files,
+                    matched_count,
+                    truncated,
+                });
                 return;
             }
 
-            let file_name = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
-            if file_name.is_empty() { continue; }
+            let file_name = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string();
+            if file_name.is_empty() {
+                continue;
+            }
 
             let is_dir = path.is_dir();
             if is_dir {
@@ -3028,8 +4087,11 @@ fn project_search_worker(root: PathBuf, query: String, tx: mpsc::Sender<ProjectS
             }
 
             searched_files += 1;
-            if searched_files % 50 == 0 {
-                let _ = tx.send(ProjectSearchMessage::Progress { searched_files, matched_count });
+            if searched_files.is_multiple_of(50) {
+                let _ = tx.send(ProjectSearchMessage::Progress {
+                    searched_files,
+                    matched_count,
+                });
             }
 
             // Read as bytes first for binary detection.
@@ -3060,7 +4122,11 @@ fn project_search_worker(root: PathBuf, query: String, tx: mpsc::Sender<ProjectS
                     }));
                     if matched_count >= MAX_RESULTS {
                         truncated = true;
-                        let _ = tx.send(ProjectSearchMessage::Done { searched_files, matched_count, truncated });
+                        let _ = tx.send(ProjectSearchMessage::Done {
+                            searched_files,
+                            matched_count,
+                            truncated,
+                        });
                         return;
                     }
                 }
@@ -3068,22 +4134,36 @@ fn project_search_worker(root: PathBuf, query: String, tx: mpsc::Sender<ProjectS
         }
     }
 
-    let _ = tx.send(ProjectSearchMessage::Done { searched_files, matched_count, truncated });
+    let _ = tx.send(ProjectSearchMessage::Done {
+        searched_files,
+        matched_count,
+        truncated,
+    });
 }
 
 fn should_skip_search_dir(name: &str) -> bool {
     matches!(
         name,
-        ".git" | "target" | "node_modules" | ".idea" | ".vscode" | "dist" | "build" | ".next" | ".cache" | "__pycache__"
+        ".git"
+            | "target"
+            | "node_modules"
+            | ".idea"
+            | ".vscode"
+            | "dist"
+            | "build"
+            | ".next"
+            | ".cache"
+            | "__pycache__"
     ) || name.starts_with('.')
 }
 
 fn should_skip_search_file(name: &str) -> bool {
     let lower = name.to_lowercase();
     let binary_exts = [
-        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".pdf", ".zip", ".gz", ".7z", ".rar",
-        ".exe", ".dll", ".so", ".dylib", ".bin", ".obj", ".o", ".a", ".lib", ".pdb", ".class", ".jar",
-        ".ttf", ".otf", ".woff", ".woff2", ".mp3", ".mp4", ".wav", ".avi", ".mov",
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".pdf", ".zip", ".gz", ".7z",
+        ".rar", ".exe", ".dll", ".so", ".dylib", ".bin", ".obj", ".o", ".a", ".lib", ".pdb",
+        ".class", ".jar", ".ttf", ".otf", ".woff", ".woff2", ".mp3", ".mp4", ".wav", ".avi",
+        ".mov",
     ];
     binary_exts.iter().any(|ext| lower.ends_with(ext))
 }
@@ -3118,7 +4198,11 @@ fn make_search_snippet(line: &str, match_char_pos: usize, match_char_len: usize)
 }
 
 fn detect_language(path: &Path, content: &str) -> String {
-    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
     match ext.as_str() {
         "rs" => "Rust".into(),
         "toml" => "TOML".into(),
@@ -3147,21 +4231,62 @@ fn detect_language(path: &Path, content: &str) -> String {
 
 fn detect_language_from_content(content: &str) -> String {
     let trimmed = content.trim_start();
-    if trimmed.starts_with('{') || trimmed.starts_with('[') { return "JSON".into(); }
-    if trimmed.starts_with("# ") || trimmed.contains("\n## ") { return "Markdown".into(); }
-    if trimmed.contains("fn main()") || trimmed.contains("pub struct ") || trimmed.contains("use std::") { return "Rust".into(); }
-    if trimmed.contains("<html") || trimmed.contains("<!DOCTYPE html") { return "HTML".into(); }
-    if trimmed.contains("def ") && trimmed.contains(':') && trimmed.contains("\n") { return "Python".into(); }
+    if trimmed.starts_with('{') || trimmed.starts_with('[') {
+        return "JSON".into();
+    }
+    if trimmed.starts_with("# ") || trimmed.contains("\n## ") {
+        return "Markdown".into();
+    }
+    if trimmed.contains("fn main()")
+        || trimmed.contains("pub struct ")
+        || trimmed.contains("use std::")
+    {
+        return "Rust".into();
+    }
+    if trimmed.contains("<html") || trimmed.contains("<!DOCTYPE html") {
+        return "HTML".into();
+    }
+    if trimmed.contains("def ") && trimmed.contains(':') && trimmed.contains("\n") {
+        return "Python".into();
+    }
     "Plain Text".into()
 }
 
 fn language_options() -> &'static [&'static str] {
-    &["Plain Text", "Rust", "TOML", "JSON", "Markdown", "JavaScript", "TypeScript", "Python", "HTML", "CSS", "YAML", "XML", "SQL", "Bash", "C", "C++", "Java", "Go", "Lua"]
+    &[
+        "Plain Text",
+        "Rust",
+        "TOML",
+        "JSON",
+        "Markdown",
+        "JavaScript",
+        "TypeScript",
+        "Python",
+        "HTML",
+        "CSS",
+        "YAML",
+        "XML",
+        "SQL",
+        "Bash",
+        "C",
+        "C++",
+        "Java",
+        "Go",
+        "Lua",
+    ]
 }
 
 fn build_plain_text_job(text: &str, font_size: f32, color: Color32) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
-    job.append(text, 0.0, egui::TextFormat { font_id: FontId::monospace(font_size), color, ..Default::default() });
+    job.append(
+        text,
+        0.0,
+        egui::TextFormat {
+            font_id: FontId::monospace(font_size),
+            color,
+            ..Default::default()
+        },
+    );
     job
 }
 
@@ -3181,7 +4306,11 @@ fn build_highlight_job(
         .unwrap_or_else(|| syntax_set.find_syntax_plain_text());
 
     let theme_name = pick_syntect_theme(theme_set, dark);
-    let Some(theme) = theme_set.themes.get(theme_name).or_else(|| theme_set.themes.values().next()) else {
+    let Some(theme) = theme_set
+        .themes
+        .get(theme_name)
+        .or_else(|| theme_set.themes.values().next())
+    else {
         return build_plain_text_job(text, font_size, fallback_color);
     };
 
@@ -3193,15 +4322,31 @@ fn build_highlight_job(
         for (style, part) in ranges {
             let fg = style.foreground;
             let color = Color32::from_rgb(fg.r, fg.g, fg.b);
-            let mut fmt = egui::TextFormat { font_id: FontId::monospace(font_size), color, ..Default::default() };
-            if style.font_style.contains(FontStyle::ITALIC) { fmt.italics = true; }
-            if style.font_style.contains(FontStyle::UNDERLINE) { fmt.underline = Stroke::new(1.0_f32, color); }
+            let mut fmt = egui::TextFormat {
+                font_id: FontId::monospace(font_size),
+                color,
+                ..Default::default()
+            };
+            if style.font_style.contains(FontStyle::ITALIC) {
+                fmt.italics = true;
+            }
+            if style.font_style.contains(FontStyle::UNDERLINE) {
+                fmt.underline = Stroke::new(1.0_f32, color);
+            }
             job.append(part, 0.0, fmt);
         }
     }
 
     if text.is_empty() {
-        job.append("", 0.0, egui::TextFormat { font_id: FontId::monospace(font_size), color: fallback_color, ..Default::default() });
+        job.append(
+            "",
+            0.0,
+            egui::TextFormat {
+                font_id: FontId::monospace(font_size),
+                color: fallback_color,
+                ..Default::default()
+            },
+        );
     }
 
     job
@@ -3209,10 +4354,15 @@ fn build_highlight_job(
 
 fn pick_syntect_theme(theme_set: &ThemeSet, dark: bool) -> &'static str {
     if dark {
-        if theme_set.themes.contains_key("base16-ocean.dark") { "base16-ocean.dark" }
-        else if theme_set.themes.contains_key("base16-eighties.dark") { "base16-eighties.dark" }
-        else if theme_set.themes.contains_key("base16-mocha.dark") { "base16-mocha.dark" }
-        else { "base16-ocean.dark" }
+        if theme_set.themes.contains_key("base16-ocean.dark") {
+            "base16-ocean.dark"
+        } else if theme_set.themes.contains_key("base16-eighties.dark") {
+            "base16-eighties.dark"
+        } else if theme_set.themes.contains_key("base16-mocha.dark") {
+            "base16-mocha.dark"
+        } else {
+            "base16-ocean.dark"
+        }
     } else if theme_set.themes.contains_key("InspiredGitHub") {
         "InspiredGitHub"
     } else if theme_set.themes.contains_key("Solarized (light)") {
@@ -3223,7 +4373,11 @@ fn pick_syntect_theme(theme_set: &ThemeSet, dark: bool) -> &'static str {
 }
 
 fn count_lines(text: &str) -> usize {
-    if text.is_empty() { 1 } else { text.as_bytes().iter().filter(|&&b| b == b'\n').count() + 1 }
+    if text.is_empty() {
+        1
+    } else {
+        text.as_bytes().iter().filter(|&&b| b == b'\n').count() + 1
+    }
 }
 
 fn cursor_line_col(text: &str, char_index: usize) -> (usize, usize) {
@@ -3244,14 +4398,20 @@ fn cursor_line_col(text: &str, char_index: usize) -> (usize, usize) {
 
 fn byte_to_char_index(text: &str, byte_idx: usize) -> usize {
     let mut end = byte_idx.min(text.len());
-    while end > 0 && !text.is_char_boundary(end) { end -= 1; }
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
     text[..end].chars().count()
 }
 
 fn char_to_byte_index(text: &str, char_idx: usize) -> usize {
-    if char_idx == 0 { return 0; }
+    if char_idx == 0 {
+        return 0;
+    }
     for (count, (byte_i, _)) in text.char_indices().enumerate() {
-        if count == char_idx { return byte_i; }
+        if count == char_idx {
+            return byte_i;
+        }
     }
     text.len()
 }
@@ -3276,11 +4436,19 @@ fn char_index_from_line_col(text: &str, line: usize, col: usize) -> usize {
     let mut col_chars = col.saturating_sub(1);
     let mut byte_in_line = 0usize;
     for (bi, ch) in line_slice.char_indices() {
-        if col_chars == 0 { byte_in_line = bi; break; }
-        if ch == '\n' { byte_in_line = bi; break; }
+        if col_chars == 0 {
+            byte_in_line = bi;
+            break;
+        }
+        if ch == '\n' {
+            byte_in_line = bi;
+            break;
+        }
         col_chars -= 1;
         byte_in_line = bi + ch.len_utf8();
-        if col_chars == 0 { break; }
+        if col_chars == 0 {
+            break;
+        }
     }
     // if col was beyond end of line, byte_in_line is at end of line
     let target_byte = (line_start_byte + byte_in_line).min(text.len());
@@ -3300,34 +4468,57 @@ fn settings_path() -> PathBuf {
 fn load_settings() -> (Settings, String) {
     let path = settings_path();
     if !path.exists() {
-        return (Settings::default(), format!("Ready. Settings will be created at {}", path.display()));
+        return (
+            Settings::default(),
+            format!("Ready. Settings will be created at {}", path.display()),
+        );
     }
     match fs::read_to_string(&path) {
         Ok(content) => match serde_json::from_str::<Settings>(&content) {
             Ok(settings) => (settings, format!("Settings loaded: {}", path.display())),
-            Err(e) => (Settings::default(), format!("Settings parse error, using defaults: {e}")),
+            Err(e) => (
+                Settings::default(),
+                format!("Settings parse error, using defaults: {e}"),
+            ),
         },
-        Err(e) => (Settings::default(), format!("Settings read error, using defaults: {e}")),
+        Err(e) => (
+            Settings::default(),
+            format!("Settings read error, using defaults: {e}"),
+        ),
     }
 }
 
 fn save_settings(settings: &Settings) -> Result<PathBuf, String> {
     let path = settings_path();
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("Failed to create settings dir {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create settings dir {}: {e}", parent.display()))?;
     }
-    let json = serde_json::to_string_pretty(settings).map_err(|e| format!("Serialize error: {e}"))?;
+    let json =
+        serde_json::to_string_pretty(settings).map_err(|e| format!("Serialize error: {e}"))?;
     fs::write(&path, json).map_err(|e| format!("Write error {}: {e}", path.display()))?;
     Ok(path)
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn now_human_timestamp() -> String {
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     format!("unix:{secs}")
 }
 
-fn on_off(v: bool) -> &'static str { if v { "вкл" } else { "выкл" } }
+fn on_off(v: bool) -> &'static str {
+    if v {
+        "вкл"
+    } else {
+        "выкл"
+    }
+}

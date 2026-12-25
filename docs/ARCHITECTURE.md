@@ -97,7 +97,9 @@
 ### CoreIDE desktop
 - Редактирование текста (буфер, вкладки, dirty state, курсор, базовые операции виджета).
 - Работа с файлами/папками: открыть файл/папку, дерево проводника, сохранение.
-- UX рабочего цикла: command palette, поиск по текущему файлу, нижняя панель (problems/output/log), настройки.
+- Поиск по проекту (Ctrl+Shift+F, панель Search в сайдбаре) и поиск по текущему файлу (Ctrl+F).
+- Запуск задач из UI для открытой папки проекта: `cargo build` / `cargo run`, остановка задачи и вывод в панели Output.
+- UX рабочего цикла: command palette, статус-бар (путь/позиция/файл, текущая git-ветка при наличии репозитория), нижняя панель (Problems/Output/Logs), настройки.
 - Локальные настройки и сессия UI (persist в config dir).
 - Локальный account-state как UI/stub (без реального сетевого auth в desktop-коде).
 
@@ -106,8 +108,9 @@
 - Auth: local (in-memory) или Supabase proxy (GoTrue) — выбирается конфигурацией env.
 - Pairing устройств по device code (`create` / `confirm` / `poll`) и учёт агентов.
 - Heartbeat/online-статус агентов и базовая валидация.
+- Базовый rate limiting (фиксированные окна, ответ 429) для чувствительных операций (auth/pairing/heartbeat и др.) + лимиты WS-соединения.
 - MCP JSON-RPC endpoint (`/mcp`) и каталог инструментов.
-- Раздача mobile web и WebSocket endpoint (stub для realtime).
+- Раздача mobile web и WebSocket endpoint `/ws` (диагностический: server `hello`, `ping -> pong`, `hello -> hello_ack`, лимиты; без event-bus).
 
 ### Mobile web
 - Быстрый доступ без установки.
@@ -145,8 +148,10 @@
 - Проводник папки (ленивое чтение/обновление), открытие файла из дерева.
 - Подсветка синтаксиса через `syntect` с лимитами по размеру/строкам (`MAX_HIGHLIGHT_BYTES`, `MAX_HIGHLIGHT_LINES`).
 - Автоопределение языка + ручной выбор языка.
-- Command palette (`Ctrl+P`), поиск по файлу (`Ctrl+F`), переключение/закрытие вкладок, quick actions.
-- Нижняя панель: Terminal (placeholder-подсказка), Problems (dirty/large/missing path), Output (activity log).
+- Command palette (`Ctrl+P`), поиск по файлу (`Ctrl+F`), поиск по проекту (`Ctrl+Shift+F`), переключение/закрытие вкладок, quick actions.
+- Запуск задач из UI для открытой папки: `cargo build` / `cargo run`, остановка текущей задачи, очистка вывода (панель Output).
+- Нижняя панель: Terminal (placeholder-подсказка), Problems (dirty/large/missing path), Output (лог действий/вывод задач).
+- Статус-бар с позицией курсора, путём файла и текущей git-веткой (best-effort, периодическое обновление).
 - Настройки темы/шрифта/редактора и список recent files.
 - Локальный account stub (sign in/out/sync placeholder) в настройках.
 
@@ -204,7 +209,7 @@ UI (egui) -> commands/app state -> domain services -> OS/FS/process integrations
 - `routes/mcp.rs` — JSON-RPC обработка MCP.
 - `routes/health.rs` — `/health`, `/version`, `/info`.
 - `routes/mobile.rs` — отдача встроенной mobile web страницы.
-- `routes/ws.rs` — WebSocket stub.
+- `routes/ws.rs` — WebSocket `/ws` (diagnostic): server `hello`, `ping -> pong`, `hello -> hello_ack`, лимиты/таймаут.
 - `state.rs` — in-memory пользователи/сессии/pairing/agents + выбор auth-mode.
 - `supabase.rs` — клиент Supabase GoTrue.
 - `models.rs` — DTO запросов/ответов.
@@ -336,9 +341,9 @@ MCP — единый интерфейс инструментов для внеш
 
 - In-memory state теряется при перезапуске сервера.
 - Local passwords/tokens — упрощённая реализация для разработки.
-- WebSocket — stub (hello/ping/ack/ограничения), без полноценной event-модели.
+- WebSocket `/ws` — диагностический канал (server `hello`, `ping -> pong`, `hello -> hello_ack`, лимиты/таймаут), без auth и полноценной event-модели.
 - Desktop пока не имеет сетевого клиента CorePair/MCP (account-state локальный).
-- Нет подтверждённого rate limiting/RBAC/audit/персистентной БД.
+- Rate limiting есть базовый (фиксированные окна, 429 на чувствительных endpoint'ах / лимиты WS), но нет полноценной anti-abuse политики, RBAC/audit и персистентной БД.
 
 ---
 
@@ -348,6 +353,7 @@ MCP — единый интерфейс инструментов для внеш
 - Health/info endpoints: `/health`, `/version`, `/info` (включая uptime, auth mode, stats).
 - Graceful shutdown по Ctrl+C / SIGTERM.
 - Desktop: локальный лог действий в UI (нижняя панель Output) + сохранение настроек.
+- Проверки: `cargo check` проходит для desktop и `corepair-server`; в `corepair-server/tests` — 29 интеграционных тестов (HTTP/MCP/WS/pairing/auth и лимиты).
 
 ---
 
@@ -357,7 +363,7 @@ MCP — единый интерфейс инструментов для внеш
 2. **CorePair persistence:** заменить in-memory на SQLite/Postgres для users/sessions/agents/audit (или чётко разделить local-dev и persistent режимы).
 3. **Реальный realtime:** заменить WS stub на события pairing/agent status/task updates.
 4. **Desktop ↔ CorePair bridge:** добавить клиент в desktop (auth/pairing/agent status/MCP tools).
-5. **Security hardening:** роли/разрешения агентов, audit log, rate limits, безопасное хранение секретов.
+5. **Security hardening:** роли/разрешения агентов, audit log, усилить rate limits/anti-abuse, безопасное хранение секретов.
 6. **CI/quality:** единый pipeline для Rust (desktop/server), Android lint/build, проверка docs/links.
 
 Этот план намеренно инкрементальный: сначала стабилизация границ и контрактов, потом расширение возможностей.
