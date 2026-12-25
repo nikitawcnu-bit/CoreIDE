@@ -137,13 +137,18 @@ pub struct SupabaseSession {
 
 #[derive(Debug, Deserialize)]
 pub struct SupabaseAuthError {
+    #[allow(dead_code)]
     pub error: Option<String>,
+    #[allow(dead_code)]
     pub error_description: Option<String>,
+    #[allow(dead_code)]
     pub msg: Option<String>,
+    #[allow(dead_code)]
     pub message: Option<String>,
 }
 
 impl SupabaseAuthError {
+    #[allow(dead_code)]
     pub fn message(&self) -> String {
         self.error_description
             .clone()

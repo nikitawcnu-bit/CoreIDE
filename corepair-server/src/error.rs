@@ -78,6 +78,21 @@ impl ApiError {
                 code,
                 "Refresh is only available when Supabase auth is configured",
             ),
+            "rate_limited" => {
+                Self::too_many_requests(code, "Too many requests. Please try again later.")
+            }
+            "user_limit_reached" => Self::too_many_requests(
+                code,
+                "Server user limit reached. Please try again later.",
+            ),
+            "session_limit_reached" => Self::too_many_requests(
+                code,
+                "Server session limit reached. Please try again later.",
+            ),
+            "agent_limit_reached" => Self::too_many_requests(
+                code,
+                "Server agent limit reached. Please try again later.",
+            ),
             _ => {
                 warn!("api.error.unhandled_code code={}", code);
                 Self::new(

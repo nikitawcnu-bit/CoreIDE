@@ -1,6 +1,9 @@
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::Json;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tracing::{info, warn};
 use uuid::Uuid;
 
@@ -17,6 +20,9 @@ pub async fn create_device_code(
     State(state): State<AppState>,
     AppJson(payload): AppJson<DeviceCodeRequest>,
 ) -> Result<Json<DeviceCodeResponse>, ApiError> {
+    // Basic abuse protection for unauthenticated endpoint.
+    check_rate_limit(&POLL_RATE, "create_device_code:global", 60, Duration::from_secs(60))?;
+
     let device_name = normalize_name(&payload.device_name, "device_name")?;
     let platform = normalize_platform(&payload.platform)?;
     let client_version = clean_opt_string(payload.client_version, 64);
@@ -46,6 +52,14 @@ pub async fn confirm_pairing(
     require_owner_user(&state, &headers).await?;
 
     let user_code = normalize_user_code(&payload.user_code)?;
+    // Basic brute-force protection (no per-IP context here; per-code limit).
+    check_rate_limit(
+        &CONFIRM_RATE,
+        &format!("confirm:{}", user_code),
+        10,
+        Duration::from_secs(60),
+    )?;
+
     let device_name = payload
         .device_name
         .map(|v| v.trim().to_string())
@@ -61,7 +75,15 @@ pub async fn confirm_pairing(
         .await
         .map_err(|code| {
             warn!("pair.confirm.failed code={}", code);
-            ApiError::from_code(&code)
+            match code.as_str() {
+                "device_code_not_found" => {
+                    ApiError::not_found("device_code_not_found", "Pairing code was not found")
+                }
+                "device_code_expired" => {
+                    ApiError::gone("device_code_expired", "Pairing code has expired")
+                }
+                _ => ApiError::from_code(&code),
+            }
         })?;
 
     info!("pair.confirm.success agent_id={}", agent.id);
@@ -77,11 +99,29 @@ pub async fn poll_pairing(
     AppJson(payload): AppJson<PairPollRequest>,
 ) -> Result<Json<PairPollResponse>, ApiError> {
     let device_code = normalize_device_code(&payload.device_code)?;
+    // Polling is expected, but protect against tight loops / abuse.
+    check_rate_limit(
+        &POLL_RATE,
+        &format!("poll:{}", device_code),
+        120,
+        Duration::from_secs(60),
+    )?;
 
     let result = state
         .poll_device_code(&device_code)
         .await
-        .map_err(|code| ApiError::from_code(&code))?;
+        .map_err(|code| match code.as_str() {
+            "device_code_not_found" => {
+                ApiError::not_found("device_code_not_found", "Pairing session was not found")
+            }
+            "device_code_expired" => {
+                ApiError::gone("device_code_expired", "Pairing session has expired")
+            }
+            "invalid_device_code" => {
+                ApiError::bad_request("invalid_device_code", "device_code is invalid")
+            }
+            _ => ApiError::from_code(&code),
+        })?;
 
     Ok(Json(PairPollResponse {
         status: result.status,
@@ -152,6 +192,46 @@ pub async fn heartbeat_agent(
     }))
 }
 
+#[derive(Debug)]
+struct RateWindow {
+    window_start: Instant,
+    count: u32,
+}
+
+static CONFIRM_RATE: OnceLock<Mutex<HashMap<String, RateWindow>>> = OnceLock::new();
+static POLL_RATE: OnceLock<Mutex<HashMap<String, RateWindow>>> = OnceLock::new();
+
+fn check_rate_limit(
+    store: &OnceLock<Mutex<HashMap<String, RateWindow>>>,
+    key: &str,
+    max_count: u32,
+    window: Duration,
+) -> Result<(), ApiError> {
+    let mutex = store.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = mutex.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    // Opportunistic cleanup to avoid unbounded growth.
+    if guard.len() > 5000 {
+        guard.retain(|_, v| now.duration_since(v.window_start) <= window * 2);
+    }
+    let entry = guard.entry(key.to_string()).or_insert(RateWindow {
+        window_start: now,
+        count: 0,
+    });
+    if now.duration_since(entry.window_start) > window {
+        entry.window_start = now;
+        entry.count = 0;
+    }
+    if entry.count >= max_count {
+        return Err(ApiError::too_many_requests(
+            "rate_limited",
+            "Too many requests. Please try again later.",
+        ));
+    }
+    entry.count += 1;
+    Ok(())
+}
+
 async fn require_owner_user(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
     let token = bearer_token(headers)?;
 
@@ -168,11 +248,46 @@ async fn require_owner_user(state: &AppState, headers: &HeaderMap) -> Result<(),
 }
 
 fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) -> ApiError {
-    let code = err.code();
-    let message = err.message();
     let status_code =
         axum::http::StatusCode::from_u16(status).unwrap_or(axum::http::StatusCode::BAD_GATEWAY);
-    ApiError::new(status_code, code, message)
+    let code = err.code();
+    let safe_code = if code.trim().is_empty() {
+        "upstream_auth_error".to_string()
+    } else {
+        // Keep code but avoid leaking unexpected internal details in message.
+        code.chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+            .take(64)
+            .collect::<String>()
+            .to_lowercase()
+    };
+    let safe_code = if safe_code.is_empty() {
+        "upstream_auth_error".to_string()
+    } else {
+        safe_code
+    };
+
+    match status_code {
+        axum::http::StatusCode::UNAUTHORIZED => {
+            ApiError::unauthorized("invalid_token", "Invalid or expired token")
+        }
+        axum::http::StatusCode::FORBIDDEN => ApiError::forbidden("forbidden", "Access denied"),
+        axum::http::StatusCode::TOO_MANY_REQUESTS => ApiError::too_many_requests(
+            "rate_limited",
+            "Too many requests. Please try again later.",
+        ),
+        axum::http::StatusCode::BAD_REQUEST | axum::http::StatusCode::UNPROCESSABLE_ENTITY => {
+            ApiError::new(status_code, safe_code, "Request could not be completed")
+        }
+        axum::http::StatusCode::NOT_FOUND => {
+            ApiError::not_found("not_found", "Resource not found")
+        }
+        _ => ApiError::new(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "upstream_auth_error",
+            "Authentication service is temporarily unavailable",
+        ),
+    }
 }
 
 fn normalize_name(value: &str, field: &str) -> Result<String, ApiError> {

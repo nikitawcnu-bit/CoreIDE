@@ -136,6 +136,24 @@ pub struct MaterialTheme {
     pub on_error: Color32,
     /// Контейнерный цвет ошибки.
     pub error_container: Color32,
+    /// Цвет информации (info).
+    pub info: Color32,
+    /// Контент на цвете информации.
+    pub on_info: Color32,
+    /// Контейнерный цвет информации.
+    pub info_container: Color32,
+    /// Цвет состояния "выполняется/запущено" (build/run).
+    pub running: Color32,
+    /// Контент на цвете running.
+    pub on_running: Color32,
+    /// Контейнерный цвет running.
+    pub running_container: Color32,
+    /// Нейтральный цвет для бейджей/меток.
+    pub neutral: Color32,
+    /// Контент на нейтральном цвете.
+    pub on_neutral: Color32,
+    /// Контейнерный нейтральный цвет для бейджей/меток.
+    pub neutral_container: Color32,
 
     // State layers (for hover/focus/pressed overlays)
     /// Оверлей состояния hover.
@@ -356,18 +374,18 @@ impl MaterialTheme {
         let glass_tint = if dark {
             mix(surface_container_high, primary, 0.05)
         } else {
-            mix(Color32::from_rgb(255, 255, 255), primary, 0.025)
+            mix(surface_container_high, primary, 0.035)
         };
-        let glass = with_alpha(glass_tint, if dark { 188 } else { 214 });
+        let glass = with_alpha(glass_tint, if dark { 188 } else { 206 });
         let glass_border = if dark {
             with_alpha(mix(outline_variant, primary, 0.18), 132)
         } else {
-            with_alpha(mix(outline_variant, primary, 0.12), 155)
+            with_alpha(mix(outline_variant, primary, 0.14), 160)
         };
         let glass_highlight = if dark {
             Color32::from_rgba_unmultiplied(255, 255, 255, 20)
         } else {
-            Color32::from_rgba_unmultiplied(255, 255, 255, 170)
+            Color32::from_rgba_unmultiplied(255, 255, 255, 140)
         };
         let glass_shadow = if dark {
             Color32::from_rgba_unmultiplied(0, 0, 0, 76)
@@ -375,36 +393,36 @@ impl MaterialTheme {
             Color32::from_rgba_unmultiplied(24, 28, 36, 24)
         };
         let glass_panel = with_alpha(
-            mix(surface_container_high, glass_tint, 0.30),
-            if dark { 202 } else { 226 },
+            mix(surface_container_high, glass_tint, if dark { 0.30 } else { 0.40 }),
+            if dark { 202 } else { 220 },
         );
         let glass_panel_hover = with_alpha(
             mix(glass_panel, primary, if dark { 0.08 } else { 0.05 }),
-            if dark { 220 } else { 236 },
+            if dark { 220 } else { 232 },
         );
         let glass_panel_active = with_alpha(
             mix(glass_panel, primary, if dark { 0.14 } else { 0.09 }),
-            if dark { 236 } else { 244 },
+            if dark { 236 } else { 242 },
         );
 
         // Multi-layer glass stack (window -> panel -> card -> modal).
         let glass_card = with_alpha(
             mix(glass_panel, surface_container_highest, if dark { 0.22 } else { 0.18 }),
-            if dark { 214 } else { 232 },
+            if dark { 214 } else { 228 },
         );
         let glass_modal = with_alpha(
-            mix(surface_container_high, background, 0.14),
-            if dark { 242 } else { 246 },
+            mix(surface_container_high, background, if dark { 0.14 } else { 0.10 }),
+            if dark { 242 } else { 242 },
         );
         let glass_sheen_top = if dark {
             Color32::from_rgba_unmultiplied(255, 255, 255, 26)
         } else {
-            Color32::from_rgba_unmultiplied(255, 255, 255, 188)
+            Color32::from_rgba_unmultiplied(255, 255, 255, 150)
         };
         let glass_sheen_bottom = if dark {
             Color32::from_rgba_unmultiplied(0, 0, 0, 34)
         } else {
-            Color32::from_rgba_unmultiplied(40, 48, 64, 14)
+            Color32::from_rgba_unmultiplied(40, 48, 64, 12)
         };
         let glass_inner_glow = if dark {
             with_alpha(mix(primary, Color32::from_rgb(255, 255, 255), 0.25), 28)
@@ -483,6 +501,54 @@ impl MaterialTheme {
             Color32::from_rgb(252, 228, 226)
         };
 
+        let info = if dark {
+            Color32::from_rgb(142, 200, 238)
+        } else {
+            Color32::from_rgb(28, 102, 158)
+        };
+        let on_info = if dark {
+            Color32::from_rgb(10, 38, 58)
+        } else {
+            Color32::from_rgb(248, 252, 255)
+        };
+        let info_container = if dark {
+            Color32::from_rgb(36, 70, 98)
+        } else {
+            Color32::from_rgb(220, 238, 250)
+        };
+
+        let running = if dark {
+            Color32::from_rgb(150, 190, 255)
+        } else {
+            Color32::from_rgb(40, 92, 168)
+        };
+        let on_running = if dark {
+            Color32::from_rgb(14, 34, 72)
+        } else {
+            Color32::from_rgb(248, 250, 255)
+        };
+        let running_container = if dark {
+            Color32::from_rgb(44, 66, 110)
+        } else {
+            Color32::from_rgb(224, 234, 252)
+        };
+
+        let neutral = if dark {
+            Color32::from_rgb(188, 194, 204)
+        } else {
+            Color32::from_rgb(88, 94, 104)
+        };
+        let on_neutral = if dark {
+            Color32::from_rgb(34, 38, 44)
+        } else {
+            Color32::from_rgb(250, 251, 252)
+        };
+        let neutral_container = if dark {
+            Color32::from_rgb(62, 68, 78)
+        } else {
+            Color32::from_rgb(236, 238, 242)
+        };
+
         // State layers (used as overlays/fills depending on widget).
         let state_base = if dark {
             mix(Color32::from_rgb(255, 255, 255), primary, 0.08)
@@ -500,11 +566,11 @@ impl MaterialTheme {
         let disabled_container = with_alpha(on_surface, if dark { 24 } else { 20 });
         let disabled_content = with_alpha(on_surface, if dark { 168 } else { 158 });
 
-        let glass_fill_sidebar_cache = with_alpha(glass_panel, if dark { 184 } else { 218 });
+        let glass_fill_sidebar_cache = with_alpha(glass_panel, if dark { 184 } else { 214 });
         let glass_fill_panel_cache = glass_panel;
         let glass_fill_popover_cache = with_alpha(
             mix(glass_panel, surface_container_highest, 0.24),
-            if dark { 228 } else { 240 },
+            if dark { 228 } else { 236 },
         );
         let glass_fill_modal_cache = glass_modal;
 
@@ -672,6 +738,15 @@ impl MaterialTheme {
             error,
             on_error,
             error_container,
+            info,
+            on_info,
+            info_container,
+            running,
+            on_running,
+            running_container,
+            neutral,
+            on_neutral,
+            neutral_container,
             state_hover,
             state_pressed,
             state_focus,
@@ -864,6 +939,54 @@ impl MaterialTheme {
         }
     }
 
+    /// Базовый семантический цвет для расширенных бейджей (build/run/info/neutral и т.д.).
+    pub fn badge_color(&self, kind: BadgeKind) -> Color32 {
+        match kind {
+            BadgeKind::Ok => self.ok,
+            BadgeKind::Warn => self.warn,
+            BadgeKind::Error => self.error,
+            BadgeKind::Info => self.info,
+            BadgeKind::Running => self.running,
+            BadgeKind::Neutral => self.neutral,
+        }
+    }
+
+    /// Контейнерная заливка для расширенных бейджей.
+    pub fn badge_container(&self, kind: BadgeKind) -> Color32 {
+        match kind {
+            BadgeKind::Ok => self.ok_container,
+            BadgeKind::Warn => self.warn_container,
+            BadgeKind::Error => self.error_container,
+            BadgeKind::Info => self.info_container,
+            BadgeKind::Running => self.running_container,
+            BadgeKind::Neutral => self.neutral_container,
+        }
+    }
+
+    /// Контентный цвет для сплошного бейджа (на badge_color).
+    pub fn on_badge(&self, kind: BadgeKind) -> Color32 {
+        match kind {
+            BadgeKind::Ok => self.on_ok,
+            BadgeKind::Warn => self.on_warn,
+            BadgeKind::Error => self.on_error,
+            BadgeKind::Info => self.on_info,
+            BadgeKind::Running => self.on_running,
+            BadgeKind::Neutral => self.on_neutral,
+        }
+    }
+
+    /// Читаемый цвет текста/иконки поверх контейнерного бейджа.
+    pub fn on_badge_container(&self, kind: BadgeKind) -> Color32 {
+        let bg = self.badge_container(kind);
+        let base = self.badge_color(kind);
+        let preferred = mix(base, self.on_surface, if self.dark { 0.35 } else { 0.55 });
+        if contrast_ratio(preferred, bg) >= 4.5 {
+            preferred
+        } else {
+            self.on_color(bg)
+        }
+    }
+
     /// Цвет focus-ring с достаточной видимостью на слоистых поверхностях.
     pub fn focus_ring(&self) -> Color32 {
         self.focus_ring_cache
@@ -1035,6 +1158,24 @@ pub enum StatusKind {
     Error,
 }
 
+/// Расширенный семантический статус для бейджей/индикаторов (build/run/info/neutral).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum BadgeKind {
+    /// Успех.
+    Ok,
+    /// Предупреждение.
+    Warn,
+    /// Ошибка.
+    Error,
+    /// Информационный статус.
+    Info,
+    /// Выполняется / запущено (build/run).
+    Running,
+    /// Нейтральный/вторичный бейдж.
+    Neutral,
+}
+
 /// Тип поверхности для выбора тени.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(dead_code)]
@@ -1127,6 +1268,29 @@ pub struct UiTokens;
 
 #[allow(dead_code)]
 impl UiTokens {
+    /// Базовая сетка 8pt.
+    pub const GRID: f32 = 8.0;
+    /// Полушаг сетки (4pt).
+    pub const GRID_HALF: f32 = 4.0;
+
+    /// 8pt-алиасы отступов (дополнительно к SPACING, старые значения сохранены).
+    pub const SPACE_2: f32 = 2.0;
+    pub const SPACE_4: f32 = 4.0;
+    pub const SPACE_8: f32 = 8.0;
+    pub const SPACE_12: f32 = 12.0;
+    pub const SPACE_16: f32 = 16.0;
+    pub const SPACE_24: f32 = 24.0;
+    pub const SPACE_32: f32 = 32.0;
+
+    /// 8pt-friendly алиасы радиусов (дополнительно к RADIUS, старые значения сохранены).
+    pub const RADIUS_4: u8 = 4;
+    pub const RADIUS_8: u8 = 8;
+    pub const RADIUS_12: u8 = 12;
+    pub const RADIUS_16: u8 = 16;
+    pub const RADIUS_20: u8 = 20;
+    pub const RADIUS_24: u8 = 24;
+    pub const RADIUS_PILL: u8 = 255;
+
     /// Шкала отступов.
     pub const SPACING: SpacingTokens = SpacingTokens {
         xxs: 2.0,
@@ -1689,6 +1853,62 @@ mod tests {
         assert_eq!(s.blur, 28);
         assert_eq!(t.interactive_stroke(InteractiveState::Focused), t.focus_ring());
         assert_eq!(t.inner_glow(false), t.glass_inner_glow);
+    }
+
+    #[test]
+    fn light_theme_contrast_and_glass_readability() {
+        let t = MaterialTheme::coreide_default(false);
+
+        // Core surfaces in light theme must keep text readable.
+        assert_aa_text(t.on_surface, t.background, "light on_surface/background");
+        assert_aa_text(t.on_surface, t.surface, "light on_surface/surface");
+        assert_aa_text(t.on_surface_variant, t.surface_container, "light on_surface_variant/surface_container");
+        assert_aa_text(t.primary, t.surface, "light primary/surface (accent readable)");
+        assert_aa_text(t.on_primary, t.primary, "light on_primary/primary");
+
+        // Glass should not wash out text (effective opaque bg used for checks).
+        for kind in [GlassKind::Sidebar, GlassKind::Panel, GlassKind::Popover, GlassKind::Modal] {
+            let bg = t.effective_glass_bg(kind);
+            assert_aa_text(t.on_glass(kind), bg, &format!("light on_glass({kind:?})"));
+            let variant = t.on_glass_variant(kind);
+            assert!(
+                contrast_ratio(variant, bg) >= 3.8,
+                "light on_glass_variant({kind:?}) too low: {:.2}",
+                contrast_ratio(variant, bg)
+            );
+        }
+
+        // Light glass should remain translucent/tinted (not fully opaque "milky" fill).
+        assert!(t.glass_fill(GlassKind::Panel).a() < 245, "light panel glass should not be near-opaque");
+        assert!(t.glass_fill(GlassKind::Sidebar).a() < 235, "light sidebar glass should keep some translucency");
+    }
+
+    #[test]
+    fn semantic_badge_tokens_have_readable_contrast() {
+        for dark in [true, false] {
+            let t = MaterialTheme::coreide_default(dark);
+            let mode = if dark { "dark" } else { "light" };
+            for kind in [
+                BadgeKind::Ok,
+                BadgeKind::Warn,
+                BadgeKind::Error,
+                BadgeKind::Info,
+                BadgeKind::Running,
+                BadgeKind::Neutral,
+            ] {
+                let solid = t.badge_color(kind);
+                let on_solid = t.on_badge(kind);
+                assert_aa_text(on_solid, solid, &format!("{mode} on_badge({kind:?})/badge"));
+
+                let container = t.badge_container(kind);
+                let on_container = t.on_badge_container(kind);
+                assert_aa_text(
+                    on_container,
+                    container,
+                    &format!("{mode} on_badge_container({kind:?})/badge_container"),
+                );
+            }
+        }
     }
 }
 

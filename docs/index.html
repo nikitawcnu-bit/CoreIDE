@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
@@ -297,7 +297,74 @@
       *, *::before, *::after{animation:none !important;transition:none !important}
       .blob,.shard,.shard-card,.shard-ring{animation:none !important}
     }
-  </style>
+
+    /* - Demo: "как это выглядит" - */
+    .ide-demo{position:relative;border:1px solid rgba(255,255,255,.92);border-radius:24px;background:linear-gradient(180deg, rgba(255,255,255,.62), rgba(236,245,247,.38));box-shadow:0 28px 68px rgba(29,35,43,.18), 0 6px 14px rgba(29,35,43,.06), 0 0 0 1px rgba(160,210,200,.10), inset 0 1px 0 rgba(255,255,255,1), inset 0 0 0 1px rgba(255,255,255,.35);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);overflow:hidden;transform:translateZ(0);isolation:isolate;transition:transform .35s cubic-bezier(.22,.8,.2,1),box-shadow .35s ease}
+    .ide-demo::before{content:"";position:absolute;left:24px;right:24px;top:0;height:1px;background:var(--refract);z-index:2;pointer-events:none}
+    .ide-demo:hover{transform:translateY(-3px);box-shadow:0 36px 80px rgba(29,35,43,.20), 0 8px 18px rgba(29,35,43,.08), 0 0 0 1px rgba(150,215,200,.20), inset 0 1px 0 rgba(255,255,255,1)}
+    .ide-demo-top{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(120,135,140,.14);background:linear-gradient(180deg, rgba(255,255,255,.82), rgba(242,248,250,.52));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);position:relative}
+    .ide-demo-top::after{content:"";position:absolute;left:8%;right:8%;top:0;height:1px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent)}
+    .ide-demo-traffic{display:flex;gap:8px}
+    .ide-demo-title{font-size:12px;color:#5d6771;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:"Cascadia Mono","JetBrains Mono","Consolas",monospace;letter-spacing:-.01em}
+    .ide-demo-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .ide-pill{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#52615d;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.76);border:1px solid rgba(140,170,165,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.9);white-space:nowrap}
+    .ide-pill.subtle{color:#5f6a72;background:rgba(255,255,255,.5)}
+    .ide-pill.accent{color:#1f4a44;background:rgba(47,106,98,.10);border-color:rgba(47,106,98,.20)}
+    .ide-demo-body{display:grid;grid-template-columns:210px minmax(0,1fr) 220px;min-height:420px;background:#1b2026}
+    .ide-demo-side{padding:16px 14px;background:linear-gradient(180deg,#20262d,#1a2026);border-right:1px solid #2d353d;color:#b7c2cb;min-width:0}
+    .ide-side-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 4px}
+    .ide-side-dot{width:7px;height:7px;border-radius:50%;background:#6abf9a;box-shadow:0 0 0 3px rgba(106,191,154,.12)}
+    .ide-side-card{margin-top:22px;padding:12px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+    .ide-side-card-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a959e;margin-bottom:8px}
+    .ide-side-card-value{display:flex;align-items:center;gap:8px;font-size:12px;color:#dbe5ea;font-weight:600}
+    .ide-side-card-meta{margin-top:6px;font-size:11px;color:#7f8a93;font-family:"Cascadia Mono","JetBrains Mono","Consolas",monospace}
+    .ide-demo-main{min-width:0;display:flex;flex-direction:column;background:#1b2026}
+    .ide-demo-editor{margin:0;padding:14px 0 16px;overflow:auto;flex:1;font-family:"Cascadia Mono","JetBrains Mono","Consolas","Liberation Mono",ui-monospace,monospace;font-size:12.5px;line-height:1.75;color:#d8dee3;background:linear-gradient(180deg, #1a1f25, #171c21)}
+    .code-line.hl{background:rgba(120,190,175,.10);box-shadow:inset 3px 0 0 rgba(120,200,180,.75)}
+    .code-line.hl .ln{color:#7fa89d}
+    .ide-demo-panel{border-top:1px solid #2a323a;background:#151a20}
+    .ide-panel-tabs{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid #242c34}
+    .ide-panel-tab{padding:7px 10px;font-size:11px;color:#7f8a93;border-bottom:2px solid transparent;font-family:"Cascadia Mono","JetBrains Mono","Consolas",monospace}
+    .ide-panel-tab.active{color:#dbe5ea;border-bottom-color:#6abf9a;background:rgba(255,255,255,.03);border-radius:6px 6px 0 0}
+    .ide-panel-body{padding:12px 16px 16px;font-family:"Cascadia Mono","JetBrains Mono","Consolas",monospace;font-size:12px;line-height:1.8;color:#cfd8de}
+    .ide-panel-body .p{color:#9bc2a3}
+    .ide-panel-body .dim{color:#7b8791}
+    .ide-panel-body .ok-line{color:#8fd3a8}
+    .ide-demo-right{padding:16px 14px;background:linear-gradient(180deg, rgba(40,48,56,.96), rgba(30,37,44,.96));border-left:1px solid #2d353d;display:flex;flex-direction:column;gap:14px}
+    .ide-right-card{padding:14px;border-radius:14px;background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 10px 24px rgba(0,0,0,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    .ide-right-card.soft{background:linear-gradient(180deg, rgba(86,180,160,.12), rgba(255,255,255,.03));border-color:rgba(120,200,180,.18)}
+    .ide-right-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#93a0aa;margin-bottom:10px}
+    .ide-right-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#c8d3da;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+    .ide-right-row:last-child{border-bottom:0;padding-bottom:0}
+    .ide-right-row span:last-child{color:#e7ecef;font-family:"Cascadia Mono","JetBrains Mono","Consolas",monospace;font-size:11px}
+    .ide-right-row .ok{color:#8fd3a8}
+    .ide-right-action{margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10);color:#e7ecef;font-size:12px;font-weight:600}
+    .ide-right-action.muted{color:#aeb9c2;background:rgba(255,255,255,.04);font-weight:500}
+    @media (max-width: 1120px){
+      .ide-demo-body{grid-template-columns:200px minmax(0,1fr)}
+      .ide-demo-right{grid-column:1 / -1;border-left:0;border-top:1px solid #2d353d;flex-direction:row;flex-wrap:wrap}
+      .ide-right-card{flex:1 1 220px}
+    }
+
+    /* - Quickstart / команды - */
+    .cmd-block{margin-top:16px;border:1px solid #2a3238;border-radius:12px;overflow:hidden;background:var(--code-bg);box-shadow:0 10px 24px rgba(29,35,43,.12)}
+    .cmd-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 16px;background:linear-gradient(180deg,#252d35,#1f272e);border-bottom:1px solid #343d46}
+    .cmd-title{font-size:12px;font-weight:700;color:#c9d4dc;letter-spacing:.01em;font-family:"Cascadia Mono","JetBrains Mono","Consolas",monospace}
+    .cmd-pre{border:0;border-radius:0;box-shadow:none;margin:0}
+    .copy-btn{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dbe5ea;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,transform .16s ease,color .16s ease;white-space:nowrap}
+    .copy-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.24);transform:translateY(-1px)}
+    .copy-btn:active{transform:translateY(0)}
+    .copy-btn:focus-visible{outline:2px solid #7fd6c5;outline-offset:2px}
+    .copy-btn.copied{color:#b9f0d1;border-color:rgba(140,220,170,.35);background:rgba(120,200,160,.10)}
+    .copy-ico{width:14px;height:14px;flex-shrink:0}
+    @media (max-width: 700px){
+      .ide-demo-body{grid-template-columns:1fr}
+      .ide-demo-side{border-right:0;border-bottom:1px solid #2d353d}
+      .ide-demo-right{flex-direction:column}
+      .ide-demo-top{flex-wrap:wrap}
+      .ide-demo-actions{margin-left:0}
+      .cmd-head{flex-wrap:wrap}
+    }  </style>
 </head>
 <body>
   <a class="skip-link" href="#main">Перейти к содержанию</a>
@@ -321,9 +388,10 @@
       </a>
       <ul class="nav-links">
         <li><a href="#features">Возможности</a></li>
+        <li><a href="#demo">Как выглядит</a></li>
         <li><a href="#corepair">CorePair</a></li>
         <li><a href="#status">Статус</a></li>
-        <li><a href="#roadmap">Планы</a></li>
+        <li><a href="#quickstart">Быстрый старт</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li><a href="#download">Скачать</a></li>
         <li><a href="#docs">Документация</a></li>
@@ -462,6 +530,112 @@
             </ul>
           </article>
         </div>
+      </section>
+      <section class="section" id="demo" aria-labelledby="demo-title">
+        <div class="section-head">
+          <p class="eyebrow">Как это выглядит</p>
+          <h2 id="demo-title">Живой интерфейс, собранный в духе Liquid Glass</h2>
+          <p class="sub">Это не скриншот, а аккуратная HTML/CSS-демонстрация окна CoreIDE. Те же стеклянные панели, спокойная типографика и фокус на коде — чтобы вы заранее понимали, как ощущается продукт.</p>
+        </div>
+        <div class="ide-demo" role="img" aria-label="Демонстрация интерфейса CoreIDE: верхняя панель, боковая панель проекта, вкладки редактора, код на Rust с подсветкой строк и стеклянная панель состояния">
+          <div class="ide-demo-top">
+            <div class="ide-demo-traffic" aria-hidden="true">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            </div>
+            <div class="ide-demo-title">CoreIDE — workspace / coreide</div>
+            <div class="ide-demo-actions" aria-hidden="true">
+              <span class="ide-pill">main</span>
+              <span class="ide-pill subtle">Rust</span>
+              <span class="ide-pill accent">Запуск</span>
+            </div>
+          </div>
+          <div class="ide-demo-body">
+            <aside class="ide-demo-side" aria-hidden="true">
+              <div class="ide-side-head">
+                <span class="side-label">Проводник</span>
+                <span class="ide-side-dot"></span>
+              </div>
+              <div class="tree-item active">
+                <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                <span>main.rs</span>
+              </div>
+              <div class="tree-item">
+                <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                <span>app.rs</span>
+              </div>
+              <div class="tree-item">
+                <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                <span>ui.rs</span>
+              </div>
+              <div class="tree-item">
+                <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                <span>corepair-server</span>
+              </div>
+              <div class="tree-item">
+                <svg class="tree-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>
+                <span>Cargo.toml</span>
+              </div>
+              <div class="ide-side-card">
+                <div class="ide-side-card-label">CorePair</div>
+                <div class="ide-side-card-value"><span class="status-dot" style="width:7px;height:7px"></span>сервер активен</div>
+                <div class="ide-side-card-meta">localhost:3210 · /mobile</div>
+              </div>
+            </aside>
+            <div class="ide-demo-main">
+              <div class="mock-tabs" aria-hidden="true">
+                <span class="mock-tab active">main.rs</span>
+                <span class="mock-tab">app.rs</span>
+                <span class="mock-tab">Cargo.toml</span>
+              </div>
+              <div class="ide-demo-editor" aria-hidden="true">
+                <div class="code-line"><span class="ln">1</span><span class="kw">use</span> eframe::egui;</div>
+                <div class="code-line"><span class="ln">2</span><span class="kw">use</span> coreide::CoreApp;</div>
+                <div class="code-line"><span class="ln">3</span></div>
+                <div class="code-line"><span class="ln">4</span><span class="kw">fn</span> <span class="fn">main</span>() -&gt; <span class="ty">eframe</span>::<span class="ty">Result</span>&lt;()&gt; {</div>
+                <div class="code-line hl"><span class="ln">5</span>    <span class="kw">let</span> options = eframe::<span class="ty">NativeOptions</span> {</div>
+                <div class="code-line hl"><span class="ln">6</span>        viewport: egui::<span class="ty">ViewportBuilder</span>::default()</div>
+                <div class="code-line hl"><span class="ln">7</span>            .with_inner_size([<span class="st">1280.0</span>, <span class="st">800.0</span>])</div>
+                <div class="code-line hl"><span class="ln">8</span>            .with_min_inner_size([<span class="st">960.0</span>, <span class="st">600.0</span>]),</div>
+                <div class="code-line"><span class="ln">9</span>        ..<span class="ty">Default</span>::default()</div>
+                <div class="code-line"><span class="ln">10</span>    };</div>
+                <div class="code-line"><span class="ln">11</span></div>
+                <div class="code-line"><span class="ln">12</span>    eframe::<span class="fn">run_native</span>(</div>
+                <div class="code-line"><span class="ln">13</span>        <span class="st">"CoreIDE"</span>,</div>
+                <div class="code-line"><span class="ln">14</span>        options,</div>
+                <div class="code-line"><span class="ln">15</span>        <span class="ty">Box</span>::new(|cc| <span class="ty">Ok</span>(<span class="ty">Box</span>::new(<span class="ty">CoreApp</span>::<span class="fn">new</span>(cc)))),</div>
+                <div class="code-line"><span class="ln">16</span>    )</div>
+                <div class="code-line"><span class="ln">17</span>}</div>
+              </div>
+              <div class="ide-demo-panel" aria-hidden="true">
+                <div class="ide-panel-tabs">
+                  <span class="ide-panel-tab active">Терминал</span>
+                  <span class="ide-panel-tab">Вывод</span>
+                  <span class="ide-panel-tab">CorePair</span>
+                </div>
+                <div class="ide-panel-body">
+                  <div><span class="p">$</span> cargo run</div>
+                  <div class="dim">   Compiling coreide v0.1.0</div>
+                  <div class="ok-line">    Finished dev profile in 2.41s</div>
+                  <div class="dim">     Running <span class="p">target/debug/coreide</span></div>
+                </div>
+              </div>
+            </div>
+            <aside class="ide-demo-right" aria-hidden="true">
+              <div class="ide-right-card">
+                <div class="ide-right-label">Состояние</div>
+                <div class="ide-right-row"><span>Сборка</span><span class="ok">готово</span></div>
+                <div class="ide-right-row"><span>Файл</span><span>main.rs</span></div>
+                <div class="ide-right-row"><span>Кодировка</span><span>UTF-8</span></div>
+              </div>
+              <div class="ide-right-card soft">
+                <div class="ide-right-label">Быстрое действие</div>
+                <div class="ide-right-action">▶ Запустить проект</div>
+                <div class="ide-right-action muted">⌘ Открыть палитру</div>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <p class="mockup-caption">Демонстрация интерфейса на HTML/CSS: упрощённая, но узнаваемая компоновка CoreIDE — топбар, сайдбар, вкладки, редактор и стеклянные панели.</p>
       </section>
       <section class="section" id="corepair" aria-labelledby="corepair-title">
         <div class="section-head">
@@ -656,7 +830,6 @@ http://127.0.0.1:8787/mobile</code></pre>
           </article>
         </div>
       </section>
-      </section>
 
       <section class="section" id="mobile" aria-labelledby="mobile-title">
         <div class="section-head">
@@ -718,6 +891,67 @@ http://127.0.0.1:8787/mobile</code></pre>
         </div>
       </section>
 
+      <section class="section" id="quickstart" aria-labelledby="quickstart-title">
+        <div class="section-head">
+          <p class="eyebrow">Быстрый старт</p>
+          <h2 id="quickstart-title">Реальные команды, чтобы запустить CoreIDE за пару минут</h2>
+          <p class="sub">Никакой магии: клонируйте репозиторий, запустите десктоп через Cargo, а при необходимости поднимите CorePair-сервер отдельно. Команды ниже — те самые, с которых начинается работа.</p>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <span class="card-label live">Десктоп</span>
+            <h3>Запуск и сборка IDE</h3>
+            <p>Понадобится установленный Rust toolchain (stable). Все команды выполняются из корня репозитория.</p>
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title">Терминал</span>
+                <button class="copy-btn" type="button" data-copy="git clone https://github.com/nikitawcnu-bit/CoreIDE.git&#10;cd CoreIDE&#10;cargo run" aria-label="Скопировать команды запуска">
+                  <svg class="copy-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span class="copy-text">Копировать</span>
+                </button>
+              </div>
+              <pre class="code-block cmd-pre"><code><span class="c"># Клонировать репозиторий</span>
+<span class="p">git</span> clone https://github.com/nikitawcnu-bit/CoreIDE.git
+<span class="p">cd</span> CoreIDE
+
+<span class="c"># Запустить десктопное приложение</span>
+<span class="p">cargo</span> run</code></pre>
+            </div>
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title">Релизная сборка</span>
+                <button class="copy-btn" type="button" data-copy="cargo build --release" aria-label="Скопировать команду релизной сборки">
+                  <svg class="copy-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span class="copy-text">Копировать</span>
+                </button>
+              </div>
+              <pre class="code-block cmd-pre"><code><span class="c"># Собрать оптимизированный бинарник</span>
+<span class="p">cargo</span> build --release</code></pre>
+            </div>
+          </article>
+          <article class="card">
+            <span class="card-label live">CorePair</span>
+            <h3>Запуск сервера для мобильной связки</h3>
+            <p>CorePair запускается отдельным бинарником. После старта API и веб-интерфейс <span class="mono">/mobile</span> будут доступны локально.</p>
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title">Терминал</span>
+                <button class="copy-btn" type="button" data-copy="cargo run -p corepair-server" aria-label="Скопировать команду запуска CorePair">
+                  <svg class="copy-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span class="copy-text">Копировать</span>
+                </button>
+              </div>
+              <pre class="code-block cmd-pre"><code><span class="c"># Запустить CorePair-сервер</span>
+<span class="p">cargo</span> run -p corepair-server</code></pre>
+            </div>
+            <ul class="steps" aria-label="Что будет дальше" style="margin-top:18px">
+              <li><span class="step-n">1</span><span>Откройте <span class="mono">/health</span>, чтобы убедиться, что сервер отвечает.</span></li>
+              <li><span class="step-n">2</span><span>Зайдите на <span class="mono">/mobile</span> с телефона в той же сети.</span></li>
+              <li><span class="step-n">3</span><span>Выполните pairing и управляйте сессией из браузера.</span></li>
+            </ul>
+          </article>
+        </div>
+      </section>
       <section class="section" id="download" aria-labelledby="download-title">
         <div class="section-head">
           <p class="eyebrow">Скачать и собрать</p>
@@ -802,7 +1036,9 @@ http://127.0.0.1:8787/mobile</code></pre>
         <p>Локальная IDE на Rust. Открытый исходный код, отдельный сервер CorePair и честный статус разработки.</p>
       </div>
       <div class="footer-links" aria-label="Ссылки">
-        <a href="#roadmap">Планы</a>
+        <a href="#demo">Как выглядит</a>
+        <a href="#quickstart">Быстрый старт</a>
+        <a href="#roadmap">План</a>
         <a href="#faq">FAQ</a>
         <a href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">Релизы</a>
@@ -811,5 +1047,47 @@ http://127.0.0.1:8787/mobile</code></pre>
       </div>
     </footer>
   </div>
-</body>
+  <script>
+    (function () {
+      var buttons = document.querySelectorAll('.copy-btn[data-copy]');
+      if (!buttons.length) return;
+      function fallbackCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      }
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+          var text = btn.getAttribute('data-copy') || '';
+          var ok = false;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              ok = true;
+            } else {
+              ok = fallbackCopy(text);
+            }
+          } catch (e) {
+            ok = fallbackCopy(text);
+          }
+          var label = btn.querySelector('.copy-text');
+          var original = label ? label.textContent : '';
+          if (label) label.textContent = ok ? 'Скопировано' : 'Не удалось';
+          btn.classList.toggle('copied', ok);
+          setTimeout(function () {
+            if (label) label.textContent = original;
+            btn.classList.remove('copied');
+          }, 1600);
+        });
+      });
+    })();
+  </script></body>
 </html>

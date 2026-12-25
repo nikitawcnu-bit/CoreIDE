@@ -12,6 +12,26 @@ const DEVICE_CODE_TTL_MINUTES: i64 = 10;
 const DEVICE_CODE_INTERVAL_SECONDS: u64 = 5;
 const ONLINE_WINDOW_SECONDS: i64 = 90;
 
+// In-memory safety limits (MVP hardening). Values are conservative to prevent unbounded growth.
+const MAX_USERS: usize = 5_000;
+const MAX_SESSIONS: usize = 10_000;
+const MAX_PENDING_DEVICE_CODES: usize = 2_000;
+const MAX_AGENTS: usize = 5_000;
+const MAX_RATE_LIMIT_KEYS: usize = 20_000;
+const SESSION_TTL_HOURS: i64 = 24 * 7; // lazy cleanup horizon for local stub sessions
+
+// Simple fixed-window rate limits (per key).
+const REGISTER_LIMIT: usize = 10;
+const REGISTER_WINDOW_SECS: i64 = 60 * 60; // 10/hour per email key
+const LOGIN_LIMIT: usize = 20;
+const LOGIN_WINDOW_SECS: i64 = 10 * 60; // 20/10min per email key
+const DEVICE_CODE_CREATE_LIMIT: usize = 30;
+const DEVICE_CODE_CREATE_WINDOW_SECS: i64 = 10 * 60; // 30/10min per key
+const DEVICE_CODE_CONFIRM_LIMIT: usize = 30;
+const DEVICE_CODE_CONFIRM_WINDOW_SECS: i64 = 10 * 60; // 30/10min per key
+const DEVICE_CODE_POLL_LIMIT: usize = 120;
+const DEVICE_CODE_POLL_WINDOW_SECS: i64 = 10 * 60; // 120/10min per device code key
+
 #[derive(Debug, Clone)]
 pub struct Session {
     pub user_id: Uuid,
@@ -36,16 +56,24 @@ pub struct AgentRecord {
     pub access_token: String,
 }
 
+#[derive(Debug, Clone)]
+struct RateBucket {
+    window_started_at: DateTime<Utc>,
+    count: usize,
+}
+
 #[derive(Debug, Default)]
 pub struct InnerState {
     pub users: HashMap<Uuid, User>,
     pub users_by_email: HashMap<String, Uuid>,
     pub passwords: HashMap<Uuid, String>, // stub only: plaintext in-memory
     pub sessions: HashMap<String, Session>,
+    pub session_created_at: HashMap<String, DateTime<Utc>>, // lazy TTL cleanup for local sessions
     pub pending_device_codes: HashMap<String, PendingDeviceCode>, // key: normalized user_code
     pub device_code_index: HashMap<String, String>,               // device_code -> user_code key
     pub agents: HashMap<Uuid, AgentRecord>,
     pub agent_tokens: HashMap<String, Uuid>, // agent access token -> agent id
+    rate_limits: HashMap<String, RateBucket>,
 }
 
 #[derive(Clone)]
@@ -95,6 +123,30 @@ impl AppState {
         self.started_at.elapsed().as_secs()
     }
 
+    fn rate_limit_or_error(
+        state: &mut InnerState,
+        key: String,
+        limit: usize,
+        window_secs: i64,
+    ) -> Result<(), String> {
+        cleanup_rate_limits(state);
+        let now = Utc::now();
+        let window = Duration::seconds(window_secs.max(1));
+        let bucket = state.rate_limits.entry(key).or_insert(RateBucket {
+            window_started_at: now,
+            count: 0,
+        });
+        if now - bucket.window_started_at >= window {
+            bucket.window_started_at = now;
+            bucket.count = 0;
+        }
+        if bucket.count >= limit {
+            return Err("rate_limited".to_string());
+        }
+        bucket.count += 1;
+        Ok(())
+    }
+
     pub async fn register_user(
         &self,
         email: String,
@@ -102,9 +154,25 @@ impl AppState {
         display_name: String,
     ) -> Result<(User, String), String> {
         let mut state = self.inner.write().await;
+        cleanup_sessions(&mut state);
         let email_key = normalize_email(&email);
+        Self::rate_limit_or_error(
+            &mut state,
+            format!("register:{}", email_key),
+            REGISTER_LIMIT,
+            REGISTER_WINDOW_SECS,
+        )?;
         if state.users_by_email.contains_key(&email_key) {
             return Err("user_already_exists".to_string());
+        }
+        if state.users.len() >= MAX_USERS {
+            return Err("user_limit_reached".to_string());
+        }
+        if state.sessions.len() >= MAX_SESSIONS {
+            cleanup_sessions(&mut state);
+            if state.sessions.len() >= MAX_SESSIONS {
+                return Err("session_limit_reached".to_string());
+            }
         }
 
         let user = User {
@@ -120,6 +188,9 @@ impl AppState {
         state
             .sessions
             .insert(token.clone(), Session { user_id: user.id });
+        state
+            .session_created_at
+            .insert(token.clone(), Utc::now());
         state.users.insert(user.id, user.clone());
 
         Ok((user, token))
@@ -127,7 +198,14 @@ impl AppState {
 
     pub async fn login_user(&self, email: &str, password: &str) -> Result<(User, String), String> {
         let mut state = self.inner.write().await;
+        cleanup_sessions(&mut state);
         let email_key = normalize_email(email);
+        Self::rate_limit_or_error(
+            &mut state,
+            format!("login:{}", email_key),
+            LOGIN_LIMIT,
+            LOGIN_WINDOW_SECS,
+        )?;
         let user_id = state
             .users_by_email
             .get(&email_key)
@@ -149,21 +227,40 @@ impl AppState {
             .cloned()
             .ok_or_else(|| "user_not_found".to_string())?;
 
+        if state.sessions.len() >= MAX_SESSIONS {
+            cleanup_sessions(&mut state);
+            if state.sessions.len() >= MAX_SESSIONS {
+                return Err("session_limit_reached".to_string());
+            }
+        }
+
         let token = format!("cp_sess_{}", Uuid::new_v4().simple());
         state.sessions.insert(token.clone(), Session { user_id });
+        state.session_created_at.insert(token.clone(), Utc::now());
 
         Ok((user, token))
     }
 
     pub async fn user_by_token(&self, token: &str) -> Option<User> {
-        let state = self.inner.read().await;
-        let session = state.sessions.get(token)?;
+        let mut state = self.inner.write().await;
+        cleanup_sessions(&mut state);
+        let session = state.sessions.get(token)?.clone();
+        // Defensive TTL check for sessions that existed before metadata was introduced.
+        if let Some(created_at) = state.session_created_at.get(token).cloned() {
+            if Utc::now() - created_at > Duration::hours(SESSION_TTL_HOURS) {
+                state.sessions.remove(token);
+                state.session_created_at.remove(token);
+                return None;
+            }
+        }
         state.users.get(&session.user_id).cloned()
     }
 
     pub async fn revoke_local_session(&self, token: &str) -> bool {
         let mut state = self.inner.write().await;
-        state.sessions.remove(token).is_some()
+        let removed = state.sessions.remove(token).is_some();
+        state.session_created_at.remove(token);
+        removed
     }
 
     pub async fn create_device_code(
@@ -175,17 +272,48 @@ impl AppState {
     ) -> DeviceCodeResponse {
         let mut state = self.inner.write().await;
         cleanup_expired_codes(&mut state);
+        cleanup_rate_limits(&mut state);
 
         let device_name = normalize_device_name(&device_name);
         let platform = normalize_platform(&platform);
         let client_version = clean_opt(client_version, 64);
         let capabilities = clean_caps(capabilities, 32, 64);
 
+        // Anti-spam / memory cap: keep pending-code storage bounded.
+        // (Signature is kept for route compatibility; hard cap prevents unbounded growth.)
+        enforce_pending_device_code_limit(&mut state);
+
+        let rate_key = format!(
+            "device_code_create:{}:{}",
+            platform,
+            normalize_device_name(&device_name).to_lowercase()
+        );
+        let rate_limited = Self::rate_limit_or_error(
+            &mut state,
+            rate_key,
+            DEVICE_CODE_CREATE_LIMIT,
+            DEVICE_CODE_CREATE_WINDOW_SECS,
+        )
+        .is_err();
+
         let device_code = format!("dc_{}", Uuid::new_v4().simple());
         let user_code = generate_user_code(&state);
         let user_code_key = normalize_user_code(&user_code);
         let now = Utc::now();
         let expires_at = now + Duration::minutes(DEVICE_CODE_TTL_MINUTES);
+
+        if rate_limited {
+            // Signature cannot return Result (kept for route compatibility), so we do a safe
+            // anti-spam fallback: no pending code is stored, and the returned code will not poll/confirm.
+            // Route-level 429 is provided for Result-based sensitive operations.
+            return DeviceCodeResponse {
+                device_code,
+                user_code,
+                verification_uri: "https://pair.coreide.local/device".to_string(),
+                expires_in_seconds: 0,
+                interval_seconds: DEVICE_CODE_INTERVAL_SECONDS,
+            };
+        }
 
         state.pending_device_codes.insert(
             user_code_key.clone(),
@@ -222,8 +350,15 @@ impl AppState {
     ) -> Result<(AgentDevice, String), String> {
         let mut state = self.inner.write().await;
         cleanup_expired_codes(&mut state);
+        cleanup_rate_limits(&mut state);
 
         let key = normalize_user_code(user_code);
+        Self::rate_limit_or_error(
+            &mut state,
+            format!("pair_confirm:{}", key),
+            DEVICE_CODE_CONFIRM_LIMIT,
+            DEVICE_CODE_CONFIRM_WINDOW_SECS,
+        )?;
         let pending = state
             .pending_device_codes
             .get(&key)
@@ -246,6 +381,10 @@ impl AppState {
                     return Ok((record.device.clone(), token));
                 }
             }
+        }
+
+        if state.agents.len() >= MAX_AGENTS {
+            return Err("agent_limit_reached".to_string());
         }
 
         let now = Utc::now();
@@ -293,11 +432,18 @@ impl AppState {
     pub async fn poll_device_code(&self, device_code: &str) -> Result<PairPollResult, String> {
         let mut state = self.inner.write().await;
         cleanup_expired_codes(&mut state);
+        cleanup_rate_limits(&mut state);
 
         let device_code = device_code.trim().to_string();
         if device_code.is_empty() {
             return Err("invalid_device_code".to_string());
         }
+        Self::rate_limit_or_error(
+            &mut state,
+            format!("pair_poll:{}", device_code),
+            DEVICE_CODE_POLL_LIMIT,
+            DEVICE_CODE_POLL_WINDOW_SECS,
+        )?;
 
         let Some(user_code_key) = state.device_code_index.get(&device_code).cloned() else {
             return Err("device_code_not_found".to_string());
@@ -411,6 +557,8 @@ impl AppState {
     pub async fn stats(&self) -> crate::models::ServerStats {
         let mut state = self.inner.write().await;
         cleanup_expired_codes(&mut state);
+        cleanup_sessions(&mut state);
+        cleanup_rate_limits(&mut state);
         refresh_agent_online_flags(&mut state);
 
         let agents_total = state.agents.len();
@@ -529,6 +677,113 @@ fn refresh_agent_online_flags(state: &mut InnerState) {
         let recent = record.device.last_seen_at + Duration::seconds(ONLINE_WINDOW_SECONDS) >= now;
         if !recent && record.device.status != "revoked" {
             record.device.status = "offline".to_string();
+        }
+    }
+}
+
+fn cleanup_rate_limits(state: &mut InnerState) {
+    let now = Utc::now();
+    // Drop stale buckets (older than the longest window we use) to keep memory bounded.
+    let max_window = Duration::seconds(REGISTER_WINDOW_SECS.max(LOGIN_WINDOW_SECS).max(
+        DEVICE_CODE_CREATE_WINDOW_SECS
+            .max(DEVICE_CODE_CONFIRM_WINDOW_SECS.max(DEVICE_CODE_POLL_WINDOW_SECS)),
+    ));
+    state
+        .rate_limits
+        .retain(|_, bucket| now - bucket.window_started_at <= max_window * 2);
+
+    if state.rate_limits.len() <= MAX_RATE_LIMIT_KEYS {
+        return;
+    }
+
+    // Hard cap fallback: evict oldest buckets first.
+    let mut entries: Vec<(String, DateTime<Utc>)> = state
+        .rate_limits
+        .iter()
+        .map(|(k, v)| (k.clone(), v.window_started_at))
+        .collect();
+    entries.sort_by_key(|(_, ts)| *ts);
+    let overflow = state.rate_limits.len().saturating_sub(MAX_RATE_LIMIT_KEYS);
+    for (key, _) in entries.into_iter().take(overflow) {
+        state.rate_limits.remove(&key);
+    }
+}
+
+fn cleanup_sessions(state: &mut InnerState) {
+    let now = Utc::now();
+    let ttl = Duration::hours(SESSION_TTL_HOURS);
+
+    // Remove expired sessions (lazy TTL).
+    let expired: Vec<String> = state
+        .session_created_at
+        .iter()
+        .filter_map(|(token, created_at)| {
+            if now - *created_at > ttl {
+                Some(token.clone())
+            } else {
+                None
+            }
+        })
+        .collect();
+    for token in expired {
+        state.sessions.remove(&token);
+        state.session_created_at.remove(&token);
+    }
+
+    // Defensive: drop orphan metadata entries.
+    let orphan_meta: Vec<String> = state
+        .session_created_at
+        .keys()
+        .filter(|token| !state.sessions.contains_key(*token))
+        .cloned()
+        .collect();
+    for token in orphan_meta {
+        state.session_created_at.remove(&token);
+    }
+
+    // If map grew without metadata (shouldn't happen), keep bounded by evicting arbitrary oldest-ish fallback.
+    if state.sessions.len() > MAX_SESSIONS {
+        let mut entries: Vec<(String, DateTime<Utc>)> = state
+            .sessions
+            .keys()
+            .map(|token| {
+                (
+                    token.clone(),
+                    state
+                        .session_created_at
+                        .get(token)
+                        .cloned()
+                        .unwrap_or_else(|| now - Duration::hours(SESSION_TTL_HOURS + 1)),
+                )
+            })
+            .collect();
+        entries.sort_by_key(|(_, ts)| *ts);
+        let overflow = state.sessions.len().saturating_sub(MAX_SESSIONS);
+        for (token, _) in entries.into_iter().take(overflow) {
+            state.sessions.remove(&token);
+            state.session_created_at.remove(&token);
+        }
+    }
+}
+
+fn enforce_pending_device_code_limit(state: &mut InnerState) {
+    if state.pending_device_codes.len() < MAX_PENDING_DEVICE_CODES {
+        return;
+    }
+
+    // Prefer dropping expired/unconfirmed oldest entries first.
+    let mut entries: Vec<(String, DateTime<Utc>, bool)> = state
+        .pending_device_codes
+        .iter()
+        .map(|(k, v)| (k.clone(), v.expires_at, v.confirmed))
+        .collect();
+    // Unconfirmed first, then earliest expiry.
+    entries.sort_by(|a, b| a.2.cmp(&b.2).then_with(|| a.1.cmp(&b.1)));
+
+    while state.pending_device_codes.len() >= MAX_PENDING_DEVICE_CODES && !entries.is_empty() {
+        let (key, _, _) = entries.remove(0);
+        if let Some(pending) = state.pending_device_codes.remove(&key) {
+            state.device_code_index.remove(&pending.device_code);
         }
     }
 }

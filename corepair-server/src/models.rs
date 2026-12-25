@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize)]
+#[allow(dead_code)]
 pub struct HealthResponse {
     pub status: String,
     pub service: String,
@@ -19,6 +20,7 @@ pub struct VersionResponse {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[allow(dead_code)]
 pub struct InfoResponse {
     pub name: String,
     pub version: String,
@@ -32,6 +34,7 @@ pub struct InfoResponse {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[allow(dead_code)]
 pub struct InfoEndpoints {
     pub health: String,
     pub version: String,
@@ -53,6 +56,7 @@ pub struct InfoEndpoints {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[allow(dead_code)]
 pub struct McpInfo {
     pub endpoint: String,
     pub protocol_version: String,

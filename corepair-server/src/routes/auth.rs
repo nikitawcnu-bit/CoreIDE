@@ -43,7 +43,14 @@ pub async fn register(
                 "auth.register failed mode=local email={} code={}",
                 email, code
             );
-            ApiError::from_code(&code)
+            match code.as_str() {
+                // Keep code stable, but avoid echoing account-existence details beyond necessity.
+                "user_already_exists" => ApiError::conflict(
+                    "user_already_exists",
+                    "Registration could not be completed",
+                ),
+                _ => ApiError::from_code(&code),
+            }
         })?;
 
     info!("auth.register success mode=local user_id={}", user.id);
@@ -338,7 +345,7 @@ fn session_to_auth_response(
         }
         return Err(ApiError::bad_request(
             "supabase_signup_incomplete",
-            "Supabase signup did not return a session. Check email confirmation settings.",
+            "Registration requires additional confirmation before sign-in",
         ));
     }
 
@@ -380,15 +387,17 @@ fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) ->
         axum::http::StatusCode::BAD_REQUEST | axum::http::StatusCode::UNPROCESSABLE_ENTITY => {
             let code = sanitize_supabase_code(&upstream_code, "invalid_request");
             let message = match code.as_str() {
-                "invalid_credentials" => "Invalid email or password".to_string(),
-                "user_already_exists" => "User with this email already exists".to_string(),
-                "weak_password" => "Password is too weak".to_string(),
-                "invalid_grant" => "Invalid email or password".to_string(),
-                "email_not_confirmed" => "Email is not confirmed".to_string(),
+                "invalid_credentials" | "invalid_grant" => {
+                    "Invalid email or password".to_string()
+                }
+                "user_already_exists" => "Registration could not be completed".to_string(),
+                "weak_password" => "Password does not meet requirements".to_string(),
+                "email_not_confirmed" => "Email confirmation is required".to_string(),
                 "over_email_send_rate_limit" => {
                     "Too many requests. Please try again later.".to_string()
                 }
-                _ => "Invalid request".to_string(),
+                "otp_expired" | "otp_disabled" => "Confirmation code is invalid or expired".to_string(),
+                _ => "Request could not be completed".to_string(),
             };
             let public_code = match code.as_str() {
                 "invalid_grant" => "invalid_credentials".to_string(),
@@ -397,9 +406,12 @@ fn map_supabase_err((status, err): (u16, crate::supabase::SupabaseAuthError)) ->
             ApiError::new(status_code, public_code, message)
         }
         axum::http::StatusCode::CONFLICT => {
-            ApiError::conflict("user_already_exists", "User with this email already exists")
+            // Keep stable code for clients; message stays neutral.
+            ApiError::conflict("user_already_exists", "Registration could not be completed")
         }
-        axum::http::StatusCode::NOT_FOUND => ApiError::not_found("not_found", "Resource not found"),
+        axum::http::StatusCode::NOT_FOUND => {
+            ApiError::not_found("not_found", "Resource not found")
+        }
         _ => ApiError::new(
             axum::http::StatusCode::BAD_GATEWAY,
             "upstream_auth_error",

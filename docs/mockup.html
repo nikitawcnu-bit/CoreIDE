@@ -587,6 +587,256 @@
       .command-input { min-width: 160px; width: 100%; }
       .editor-scroll { grid-template-columns: 44px 1px 1fr; font-size: 12px; }
     }
+
+    /* ---------- Info sections (status / roadmap / faq) ---------- */
+    .info-sections {
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .info-sections-head {
+      padding: 6px 4px 4px;
+      max-width: 860px;
+    }
+    .info-sections-title {
+      margin: 10px 0 8px;
+      font-size: clamp(24px, 3.6vw, 34px);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: #f0f3f8;
+    }
+    .info-sections-sub {
+      margin: 0;
+      color: #aeb8c8;
+      font-size: 14px;
+      line-height: 1.7;
+      max-width: 760px;
+    }
+    .info-section {
+      background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 20px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.10);
+      backdrop-filter: blur(12px) saturate(115%);
+      -webkit-backdrop-filter: blur(12px) saturate(115%);
+      padding: 22px 22px 20px;
+    }
+    .info-section .section-head { margin-bottom: 16px; }
+    .info-section .eyebrow { margin-bottom: 8px; }
+    .info-section h2 {
+      margin: 0 0 8px;
+      font-size: clamp(20px, 2.8vw, 28px);
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+      color: #f0f3f8;
+    }
+    .info-section .sub {
+      margin: 0;
+      color: #a8b3c6;
+      font-size: 13px;
+      line-height: 1.7;
+      max-width: 760px;
+    }
+    .info-section .card {
+      background: rgba(10, 14, 22, 0.35);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 16px 16px 14px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+    .info-section .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      line-height: 1.3;
+      color: #eef2f8;
+      letter-spacing: -0.01em;
+    }
+    .info-section .card p {
+      margin: 0;
+      color: #aab5c8;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .info-section .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .info-section .grid.two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 12px;
+    }
+    .status-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 680px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .status-table th,
+    .status-table td {
+      text-align: left;
+      vertical-align: top;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .status-table th {
+      color: #dbe4f2;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: rgba(255,255,255,0.04);
+    }
+    .status-table th:first-child { border-top-left-radius: 10px; }
+    .status-table th:last-child { border-top-right-radius: 10px; }
+    .status-table td { color: #b8c4d8; }
+    .status-table td strong { color: #eef2f8; font-weight: 650; }
+    .status-table tbody tr:hover td { background: rgba(255,255,255,0.025); }
+    .status-table tbody tr:last-child td { border-bottom: none; }
+    .status-table .col-note { min-width: 280px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge.ok {
+      color: #d9f5df;
+      background: rgba(125, 211, 154, 0.14);
+      border-color: rgba(125, 211, 154, 0.28);
+    }
+    .badge.wip {
+      color: #f6e6bf;
+      background: rgba(215, 190, 138, 0.14);
+      border-color: rgba(215, 190, 138, 0.30);
+    }
+    .badge.plan {
+      color: #d7e4fb;
+      background: rgba(154, 183, 230, 0.12);
+      border-color: rgba(154, 183, 230, 0.26);
+    }
+    .card-label {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      border: 1px solid transparent;
+    }
+    .card-label.wip {
+      color: #f6e6bf;
+      background: rgba(215, 190, 138, 0.14);
+      border-color: rgba(215, 190, 138, 0.30);
+    }
+    .card-label.plan {
+      color: #d7e4fb;
+      background: rgba(154, 183, 230, 0.12);
+      border-color: rgba(154, 183, 230, 0.26);
+    }
+    .fact-list {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .fact-list li {
+      position: relative;
+      padding-left: 14px;
+      color: #aab5c8;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+    .fact-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.62em;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #d7be8a;
+      box-shadow: 0 0 0 3px rgba(215,190,138,0.10);
+    }
+    .fact-list strong { color: #e6ebf3; font-weight: 650; }
+    .mono {
+      font-family: var(--mono);
+      font-size: 0.92em;
+      color: #dce5f3;
+      word-break: break-word;
+    }
+    .info-section a {
+      color: #f0ddb0;
+      text-decoration: underline;
+      text-decoration-color: rgba(240, 221, 176, 0.35);
+      text-underline-offset: 3px;
+    }
+    .info-section a:hover { text-decoration-color: rgba(240, 221, 176, 0.8); }
+    .info-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 4px 2px 0;
+    }
+    .info-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: #f0f3f8;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 80ms ease;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
+    }
+    .info-btn:hover {
+      background: rgba(255,255,255,0.09);
+      border-color: rgba(255,255,255,0.2);
+      text-decoration: none;
+    }
+    .info-btn:active { transform: translateY(1px); }
+    .info-btn.primary {
+      color: #1a1712;
+      background: linear-gradient(180deg, #e8d39c, #d2b56f);
+      border-color: rgba(255, 231, 170, 0.55);
+      box-shadow: 0 6px 16px rgba(215,190,138,0.22), inset 0 1px 0 rgba(255,255,255,0.55);
+    }
+    .info-btn.primary:hover {
+      background: linear-gradient(180deg, #ecdba8, #d9bf7d);
+    }
+    .info-btn svg { flex: 0 0 auto; }
+
+    @media (max-width: 1100px) {
+      .info-section .grid { grid-template-columns: 1fr; }
+      .info-section .grid.two { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+      .info-section { padding: 16px 14px; }
+      .info-sections-title { font-size: 24px; }
+    }
   </style>
 </head>
 <body>
@@ -772,6 +1022,145 @@
           <span>CoreIDE 0.1.0</span>
         </div>
       </footer>
+    </div>
+
+
+    <div class="info-sections" aria-label="Статус, планы и FAQ">
+      <div class="info-sections-head">
+        <div class="eyebrow">О проекте</div>
+        <h2 class="info-sections-title">Статус, планы и ответы</h2>
+        <p class="info-sections-sub">Честная картина того, что уже работает в CoreIDE, что в работе и что запланировано. Основано на текущем состоянии репозитория.</p>
+      </div>
+
+<section class="info-section" id="status" aria-labelledby="status-title">
+        <div class="section-head">
+          <p class="eyebrow">Статус</p>
+          <h2 id="status-title">Что уже работает, а что ещё в работе</h2>
+          <p class="sub">Короткая сводка по основным частям репозитория. Без маркетинга: только то, что подтверждается кодом и документацией.</p>
+        </div>
+        <div class="card">
+          <div class="table-wrap" role="region" aria-label="Таблица статуса компонентов" tabindex="0">
+          <table class="status-table">
+            <thead>
+              <tr>
+                <th>Компонент</th>
+                <th>Статус</th>
+                <th class="col-note">Комментарий</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>CoreIDE Desktop</strong></td>
+                <td><span class="badge ok">Рабочий MVP</span></td>
+                <td class="col-note">Редактор, проект и файлы, поиск по текущему файлу, палитра команд, темы, подсветка синтаксиса, настройки. Терминальная панель пока заглушка.</td>
+              </tr>
+              <tr>
+                <td><strong>CorePair Server</strong></td>
+                <td><span class="badge ok">Рабочий MVP</span></td>
+                <td class="col-note">HTTP API, pairing, MCP, страница <span class="mono">/mobile</span>. Auth: local или Supabase. Состояние в памяти, без production-hardening.</td>
+              </tr>
+              <tr>
+                <td><strong>Мобильная веб-страница</strong></td>
+                <td><span class="badge ok">Рабочий MVP</span></td>
+                <td class="col-note">Отдаётся сервером на <span class="mono">/mobile</span> и работает с реальным API: статус, вход, pairing, агенты.</td>
+              </tr>
+              <tr>
+                <td><strong>Android companion</strong></td>
+                <td><span class="badge wip">Каркас MVP</span></td>
+                <td class="col-note">Отдельный Gradle-проект (Kotlin + Compose): URL сервера, auth, pairing, список агентов. Собирается и проверяется отдельно.</td>
+              </tr>
+              <tr>
+                <td><strong>Сайт и документация</strong></td>
+                <td><span class="badge ok">Актуально</span></td>
+                <td class="col-note">Эта страница и папка <span class="mono">docs/</span> описывают текущее состояние репозитория.</td>
+              </tr>
+              <tr>
+                <td><strong>LSP, git, задачи в терминале</strong></td>
+                <td><span class="badge plan">В разработке</span></td>
+                <td class="col-note">Подсветка синтаксиса уже есть. LSP-диагностика/переходы, git-интеграция, поиск по проекту и реальный запуск задач в терминале пока не реализованы.</td>
+              </tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </section>
+
+<section class="info-section" id="roadmap" aria-labelledby="roadmap-title">
+        <div class="section-head">
+          <p class="eyebrow">Что дальше</p>
+          <h2 id="roadmap-title">Ближайшие направления</h2>
+          <p class="sub">Без обещаний по срокам. Приоритет — то, что делает ежедневную работу в редакторе надёжнее.</p>
+        </div>
+        <div class="grid">
+          <article class="card">
+            <span class="card-label wip">В разработке</span>
+            <h3>Удобнее для кода</h3>
+            <p>Встроенный терминал с реальными задачами, интеграция с git и поиск по всему проекту — то, чего сейчас не хватает для полного цикла.</p>
+            <ul class="fact-list">
+              <li><strong>Терминал</strong> — запуск команд и задач вместо заглушки.</li>
+              <li><strong>Git</strong> — статус, диффы и базовые операции в интерфейсе.</li>
+              <li><strong>Поиск по проекту</strong> — не только по открытому файлу.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="card-label plan">Дальше</span>
+            <h3>Понимание кода</h3>
+            <p>Подсветка синтаксиса уже есть. Следующий шаг — LSP: диагностика, переходы и подсказки там, где это действительно помогает.</p>
+            <ul class="fact-list">
+              <li><strong>LSP</strong> — диагностика, go-to-definition, подсказки.</li>
+              <li><strong>Аккуратно</strong> — только когда это не утяжеляет редактор.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="card-label plan">Дальше</span>
+            <h3>Связка устройств</h3>
+            <p>CorePair и компаньоны полезнее, когда основной десктопный сценарий стабилен. Фокус — понятный pairing, понятные статусы и безопасные настройки по умолчанию.</p>
+            <ul class="fact-list">
+              <li><strong>CorePair</strong> — устойчивые сессии и прозрачные действия.</li>
+              <li><strong>Компаньоны</strong> — удобный статус и управление с телефона.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+      </section>
+
+<section class="info-section" id="faq" aria-labelledby="faq-title">
+        <div class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2 id="faq-title">Короткие ответы</h2>
+          <p class="sub">Основное перед первым запуском.</p>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Что такое CoreIDE?</h3>
+            <p>Настольная IDE на Rust (eframe/egui) для повседневной работы с кодом: проект, редактор, поиск по файлу, настройки. Исходный код открыт.</p>
+          </article>
+          <article class="card">
+            <h3>Что такое CorePair?</h3>
+            <p>Отдельный сервер рядом с IDE. Даёт HTTP API, страницу <span class="mono">/mobile</span>, pairing устройств и MCP-эндпоинт для инструментов.</p>
+          </article>
+          <article class="card">
+            <h3>Сколько стоит?</h3>
+            <p>Бесплатно. Проект распространяется под лицензией Apache-2.0, исходный код доступен на GitHub.</p>
+          </article>
+          <article class="card">
+            <h3>Какие системные требования?</h3>
+            <p>Windows или Linux для десктопа. Для сборки из исходников нужен Rust toolchain (stable). Android-компаньон собирается отдельно через Gradle.</p>
+          </article>
+          <article class="card">
+            <h3>Где исходный код?</h3>
+            <p>На GitHub: <a href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">github.com/nikitawcnu-bit/CoreIDE</a>. Там же релизы, issues и документация.</p>
+          </article>
+        </div>
+      </section>
+
+      <div class="info-cta">
+        <a class="info-btn primary" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836a9.59 9.59 0 0 1 2.504.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10Z"/></svg>
+          <span>Репозиторий на GitHub</span>
+        </a>
+        <a class="info-btn" href="https://github.com/nikitawcnu-bit/CoreIDE#%D0%B1%D1%8B%D1%81%D1%82%D1%80%D1%8B%D0%B9-%D1%81%D1%82%D0%B0%D1%80%D1%82" target="_blank" rel="noopener noreferrer">Быстрый старт</a>
+      </div>
     </div>
 
     <p class="note"><strong>Примечание.</strong> Это статический макет для документации. В реальном приложении layout строится через eframe/egui, а тема/стеклянные эффекты вычисляются в <code>src/theme.rs</code> (MaterialTheme + glass-панели/блики/тени). Макет намеренно показывает только реализованные элементы.</p>

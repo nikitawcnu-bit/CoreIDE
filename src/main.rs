@@ -231,7 +231,57 @@ impl Default for RunTask {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SidebarTab { Explorer, Settings, Account }
+enum SidebarTab { Explorer, Search, Settings, Account }
+
+#[derive(Debug, Clone)]
+struct ProjectSearchResult {
+    path: PathBuf,
+    line: usize,
+    snippet: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProjectSearchStatus {
+    Idle,
+    Searching,
+    Done,
+    Truncated,
+}
+
+struct ProjectSearchState {
+    query: String,
+    results: Vec<ProjectSearchResult>,
+    status: ProjectSearchStatus,
+    receiver: Option<mpsc::Receiver<ProjectSearchMessage>>,
+    running: bool,
+    searched_files: usize,
+    matched_count: usize,
+    last_query: String,
+    last_error: Option<String>,
+}
+
+impl Default for ProjectSearchState {
+    fn default() -> Self {
+        Self {
+            query: String::new(),
+            results: Vec::new(),
+            status: ProjectSearchStatus::Idle,
+            receiver: None,
+            running: false,
+            searched_files: 0,
+            matched_count: 0,
+            last_query: String::new(),
+            last_error: None,
+        }
+    }
+}
+
+enum ProjectSearchMessage {
+    Result(ProjectSearchResult),
+    Progress { searched_files: usize, matched_count: usize },
+    Done { searched_files: usize, matched_count: usize, truncated: bool },
+    Error(String),
+}
 
 #[derive(Debug, Clone)]
 struct CommandAction {
@@ -252,6 +302,7 @@ fn command_actions() -> &'static [CommandAction] {
         CommandAction { id: "next_tab", label: "Следующая вкладка", detail: "Ctrl+Tab" },
         CommandAction { id: "prev_tab", label: "Предыдущая вкладка", detail: "Ctrl+Shift+Tab" },
         CommandAction { id: "find", label: "Найти в файле", detail: "Ctrl+F" },
+        CommandAction { id: "search_project", label: "Поиск по проекту", detail: "Ctrl+Shift+F" },
         CommandAction { id: "build", label: "Собрать проект", detail: "cargo build в папке проекта" },
         CommandAction { id: "run", label: "Запустить проект", detail: "cargo run в папке проекта" },
         CommandAction { id: "stop_task", label: "Остановить задачу", detail: "Остановить текущую сборку/запуск" },
@@ -302,6 +353,7 @@ struct CoreIdeApp {
     action_log: Vec<String>,
     pending_close_tab: Option<usize>,
     run_task: RunTask,
+    project_search: ProjectSearchState,
 }
 
 impl CoreIdeApp {
@@ -343,6 +395,7 @@ impl CoreIdeApp {
             action_log: Vec::new(),
             pending_close_tab: None,
             run_task: RunTask::default(),
+            project_search: ProjectSearchState::default(),
         };
         app.run_task.cwd = app.explorer_dir.clone();
         app.log(settings_msg);
@@ -1007,7 +1060,7 @@ impl CoreIdeApp {
         let lower = cmd.to_lowercase();
         match lower.as_str() {
             "help" | "?" => {
-                self.log("Команды: open, open folder, save, save as, new, close, next, prev, find, build, run, stop, clear output, settings, account, explorer, theme dark/light, font +/-, wrap, sidebar, panel, sync, clear recent");
+                self.log("Команды: open, open folder, save, save as, new, close, next, prev, find, search project, build, run, stop, clear output, settings, account, explorer, theme dark/light, font +/-, wrap, sidebar, panel, sync, clear recent");
             }
             "settings" => { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; self.log("Открыты настройки"); }
             "account" => { self.sidebar_tab = SidebarTab::Account; self.settings.show_sidebar = true; self.log("Открыт аккаунт"); }
@@ -1022,6 +1075,7 @@ impl CoreIdeApp {
             "next" | "next tab" => self.next_tab(),
             "prev" | "previous" | "prev tab" => self.prev_tab(),
             "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); self.log("Открыта панель поиска"); }
+            "search project" | "project search" | "search" | "grep" | "global search" => { self.open_project_search(); }
             "build" | "cargo build" => self.run_build(),
             "run" | "cargo run" => self.run_project(),
             "stop" | "cancel" | "stop task" => self.stop_run_task(),
@@ -1061,6 +1115,7 @@ impl CoreIdeApp {
             "next_tab" => self.next_tab(),
             "prev_tab" => self.prev_tab(),
             "find" => { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
+            "search_project" => { self.open_project_search(); }
             "build" => self.run_build(),
             "run" => self.run_project(),
             "stop_task" => self.stop_run_task(),
@@ -1130,7 +1185,8 @@ impl eframe::App for CoreIdeApp {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_run_task();
-        if matches!(self.run_task.status, RunStatus::Running) {
+        self.poll_project_search();
+        if matches!(self.run_task.status, RunStatus::Running) || self.project_search.running {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
         self.refresh_theme();
@@ -1142,7 +1198,7 @@ impl eframe::App for CoreIdeApp {
         }
 
         // Keyboard shortcuts
-        let (ctrl_s, ctrl_o, ctrl_n, ctrl_w, ctrl_tab, ctrl_shift_tab, ctrl_p, ctrl_f, ctrl_shift_s, ctrl_comma, escape) = ctx.input(|i| {
+        let (ctrl_s, ctrl_o, ctrl_n, ctrl_w, ctrl_tab, ctrl_shift_tab, ctrl_p, ctrl_f, ctrl_shift_f, ctrl_shift_s, ctrl_comma, escape) = ctx.input(|i| {
             (
                 i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::S),
                 i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::O),
@@ -1152,6 +1208,7 @@ impl eframe::App for CoreIdeApp {
                 i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::Tab),
                 i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::P),
                 i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::F),
+                i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::F),
                 i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::S),
                 i.modifiers.command && i.key_pressed(egui::Key::Comma),
                 i.key_pressed(egui::Key::Escape),
@@ -1165,6 +1222,7 @@ impl eframe::App for CoreIdeApp {
         if ctrl_tab { self.next_tab(); }
         if ctrl_shift_tab { self.prev_tab(); }
         if ctrl_p { self.command_palette_open = !self.command_palette_open; self.command_palette_query.clear(); self.command_palette_selected = 0; }
+        if ctrl_shift_f { self.open_project_search(); }
         if ctrl_f { self.find_open = true; self.find_focus_next = true; self.recompute_find_matches(); }
         if ctrl_comma { self.sidebar_tab = SidebarTab::Settings; self.settings.show_sidebar = true; }
         if escape {
@@ -1403,6 +1461,7 @@ impl eframe::App for CoreIdeApp {
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Explorer, "Проводник");
+                        ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Search, "Поиск");
                         ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Settings, "Настройки");
                         ui.selectable_value(&mut self.sidebar_tab, SidebarTab::Account, "Аккаунт");
                     });
@@ -1411,6 +1470,7 @@ impl eframe::App for CoreIdeApp {
                     ui.add_space(8.0);
                     match self.sidebar_tab {
                         SidebarTab::Explorer => self.draw_explorer(ui, &t),
+                        SidebarTab::Search => self.draw_project_search(ui, &t),
                         SidebarTab::Settings => self.draw_settings(ui, &t),
                         SidebarTab::Account => self.draw_account(ui, &t),
                     }
@@ -1886,6 +1946,260 @@ impl CoreIdeApp {
                 self.explorer_last_refresh = Some(Instant::now());
                 self.log(format!("Ошибка чтения папки {}: {e}", self.explorer_dir.display()));
             }
+        }
+    }
+
+    fn open_project_search(&mut self) {
+        self.settings.show_sidebar = true;
+        self.sidebar_tab = SidebarTab::Search;
+        self.status = "Поиск по проекту: введите запрос и нажмите «Найти»".to_string();
+    }
+
+    fn start_project_search(&mut self) {
+        let query = self.project_search.query.trim().to_string();
+        if query.is_empty() {
+            self.project_search.status = ProjectSearchStatus::Idle;
+            self.project_search.results.clear();
+            self.project_search.last_error = Some("Введите текст для поиска.".to_string());
+            self.project_search.running = false;
+            return;
+        }
+        if self.project_search.running {
+            self.status = "Поиск уже выполняется...".to_string();
+            return;
+        }
+
+        let root = if self.explorer_dir.exists() {
+            self.explorer_dir.clone()
+        } else {
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+        };
+
+        let (tx, rx) = mpsc::channel::<ProjectSearchMessage>();
+        self.project_search.receiver = Some(rx);
+        self.project_search.running = true;
+        self.project_search.status = ProjectSearchStatus::Searching;
+        self.project_search.results.clear();
+        self.project_search.searched_files = 0;
+        self.project_search.matched_count = 0;
+        self.project_search.last_error = None;
+        self.project_search.last_query = query.clone();
+        self.status = format!("Поиск по проекту: \"{}\"...", query);
+        self.log(format!("Поиск по проекту: \"{}\" (папка: {})", query, root.display()));
+
+        thread::spawn(move || {
+            project_search_worker(root, query, tx);
+        });
+    }
+
+    fn poll_project_search(&mut self) {
+        if !self.project_search.running {
+            // Still drain any late messages if receiver exists.
+        }
+        let Some(rx) = self.project_search.receiver.as_ref() else { return; };
+
+        let mut messages: Vec<ProjectSearchMessage> = Vec::new();
+        while let Ok(msg) = rx.try_recv() {
+            messages.push(msg);
+            if messages.len() > 500 { break; }
+        }
+        if messages.is_empty() { return; }
+
+        let mut finished = false;
+        let mut truncated = false;
+        for msg in messages {
+            match msg {
+                ProjectSearchMessage::Result(r) => {
+                    self.project_search.matched_count = self.project_search.matched_count.saturating_add(1);
+                    self.project_search.results.push(r);
+                }
+                ProjectSearchMessage::Progress { searched_files, matched_count } => {
+                    self.project_search.searched_files = searched_files;
+                    self.project_search.matched_count = matched_count;
+                }
+                ProjectSearchMessage::Done { searched_files, matched_count, truncated: t } => {
+                    self.project_search.searched_files = searched_files;
+                    self.project_search.matched_count = matched_count;
+                    truncated = t;
+                    finished = true;
+                }
+                ProjectSearchMessage::Error(e) => {
+                    self.project_search.last_error = Some(e);
+                    finished = true;
+                }
+            }
+        }
+
+        if finished {
+            self.project_search.running = false;
+            self.project_search.receiver = None;
+            if let Some(err) = &self.project_search.last_error {
+                self.project_search.status = ProjectSearchStatus::Done;
+                self.status = format!("Ошибка поиска: {}", err);
+                self.log(format!("Ошибка поиска по проекту: {}", err));
+            } else if truncated {
+                self.project_search.status = ProjectSearchStatus::Truncated;
+                self.status = format!(
+                    "Поиск завершён: {} совпадений (показаны первые), файлов проверено: {}",
+                    self.project_search.matched_count, self.project_search.searched_files
+                );
+            } else {
+                self.project_search.status = ProjectSearchStatus::Done;
+                if self.project_search.results.is_empty() {
+                    self.status = format!(
+                        "Ничего не найдено (файлов проверено: {})",
+                        self.project_search.searched_files
+                    );
+                } else {
+                    self.status = format!(
+                        "Поиск завершён: {} совпадений, файлов проверено: {}",
+                        self.project_search.matched_count, self.project_search.searched_files
+                    );
+                }
+            }
+        }
+    }
+
+    fn draw_project_search(&mut self, ui: &mut egui::Ui, t: &theme::MaterialTheme) {
+        ui.label(RichText::new("Поиск по проекту").strong().color(t.on_surface));
+        ui.label(
+            RichText::new("Ищет по текстовым файлам в открытой папке проекта.")
+                .small()
+                .color(t.on_surface_variant),
+        );
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new(format!("Папка: {}", self.explorer_dir.display()))
+                .small()
+                .color(t.on_surface_variant),
+        );
+        ui.add_space(8.0);
+
+        let mut trigger_search = false;
+        ui.horizontal(|ui| {
+            let resp = ui.add(
+                egui::TextEdit::singleline(&mut self.project_search.query)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("Например: TODO, fn main, ошибка..."),
+            );
+            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                trigger_search = true;
+            }
+        });
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            let can_search = !self.project_search.running;
+            if ui.add_enabled(can_search, egui::Button::new("Найти")).clicked() {
+                trigger_search = true;
+            }
+            if ui.add_enabled(self.project_search.running, egui::Button::new("Идёт поиск...")).clicked() {
+                // no-op; button indicates state
+            }
+            if ui.button("Очистить").clicked() {
+                self.project_search.query.clear();
+                self.project_search.results.clear();
+                self.project_search.status = ProjectSearchStatus::Idle;
+                self.project_search.last_error = None;
+                self.project_search.matched_count = 0;
+                self.project_search.searched_files = 0;
+                self.status = "Поиск по проекту очищен".to_string();
+            }
+        });
+
+        if trigger_search {
+            self.start_project_search();
+        }
+
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(6.0);
+
+        match self.project_search.status {
+            ProjectSearchStatus::Idle => {
+                if let Some(err) = &self.project_search.last_error {
+                    ui.label(RichText::new(err).small().color(t.warn));
+                } else {
+                    ui.label(RichText::new("Введите запрос и нажмите «Найти» (или Enter).").small().color(t.on_surface_variant));
+                }
+            }
+            ProjectSearchStatus::Searching => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new("Идёт поиск...").small().color(t.warn));
+                });
+                ui.label(
+                    RichText::new(format!(
+                        "Проверено файлов: {} • Найдено совпадений: {}",
+                        self.project_search.searched_files, self.project_search.matched_count
+                    ))
+                    .small()
+                    .color(t.on_surface_variant),
+                );
+            }
+            ProjectSearchStatus::Done => {
+                if let Some(err) = &self.project_search.last_error {
+                    ui.label(RichText::new(format!("Ошибка: {}", err)).small().color(t.warn));
+                } else if self.project_search.results.is_empty() {
+                    ui.label(RichText::new("Ничего не найдено.").small().color(t.on_surface_variant));
+                } else {
+                    ui.label(
+                        RichText::new(format!(
+                            "Найдено: {} (файлов проверено: {})",
+                            self.project_search.matched_count, self.project_search.searched_files
+                        ))
+                        .small()
+                        .color(t.ok),
+                    );
+                }
+            }
+            ProjectSearchStatus::Truncated => {
+                ui.label(
+                    RichText::new(format!(
+                        "Показаны первые {} результатов (лимит достигнут). Уточните запрос.",
+                        self.project_search.results.len()
+                    ))
+                    .small()
+                    .color(t.warn),
+                );
+                ui.label(
+                    RichText::new(format!("Файлов проверено: {}", self.project_search.searched_files))
+                        .small()
+                        .color(t.on_surface_variant),
+                );
+            }
+        }
+
+        ui.add_space(6.0);
+
+        let mut goto: Option<(PathBuf, usize)> = None;
+        egui::ScrollArea::vertical().auto_shrink([false; 2]).max_height(420.0).show(ui, |ui| {
+            if self.project_search.results.is_empty() && !self.project_search.running && self.project_search.status != ProjectSearchStatus::Idle {
+                // message already shown above
+            }
+            for r in &self.project_search.results {
+                let file_name = r.path.file_name().and_then(|s| s.to_str()).unwrap_or("(файл)");
+                let rel = r
+                    .path
+                    .strip_prefix(&self.explorer_dir)
+                    .ok()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| r.path.display().to_string());
+                let label = format!("{}:{}  {}", rel, r.line, r.snippet);
+                let resp = ui.add(
+                    egui::Button::new(RichText::new(label).small().color(t.on_surface))
+                        .wrap()
+                        .fill(Color32::TRANSPARENT)
+                        .stroke(Stroke::new(1.0_f32, Color32::TRANSPARENT)),
+                );
+                if resp.clicked() {
+                    goto = Some((r.path.clone(), r.line));
+                }
+                resp.on_hover_text(format!("Открыть {} (строка {})", file_name, r.line));
+            }
+        });
+
+        if let Some((path, line)) = goto {
+            self.goto_file_line(path, line, 1);
         }
     }
 
@@ -2483,6 +2797,164 @@ fn material_button(ui: &mut egui::Ui, text: &str, t: &theme::MaterialTheme, prim
 
     resp
 }
+fn project_search_worker(root: PathBuf, query: String, tx: mpsc::Sender<ProjectSearchMessage>) {
+    const MAX_RESULTS: usize = 500;
+    const MAX_FILE_BYTES: u64 = 1024 * 1024;
+    const MAX_FILES: usize = 5000;
+
+    let query_lower = query.to_lowercase();
+    if query_lower.is_empty() {
+        let _ = tx.send(ProjectSearchMessage::Done { searched_files: 0, matched_count: 0, truncated: false });
+        return;
+    }
+
+    if !root.exists() {
+        let _ = tx.send(ProjectSearchMessage::Error(format!("Папка проекта не найдена: {}", root.display())));
+        return;
+    }
+    if !root.is_dir() {
+        let _ = tx.send(ProjectSearchMessage::Error(format!("Путь проекта не является папкой: {}", root.display())));
+        return;
+    }
+
+    let mut stack: Vec<PathBuf> = vec![root];
+    let mut searched_files: usize = 0;
+    let mut matched_count: usize = 0;
+    let mut truncated = false;
+
+    while let Some(dir) = stack.pop() {
+        let entries = match fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
+
+        let mut entries: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        entries.sort();
+
+        for path in entries {
+            if searched_files >= MAX_FILES {
+                truncated = true;
+                let _ = tx.send(ProjectSearchMessage::Done { searched_files, matched_count, truncated });
+                return;
+            }
+
+            let file_name = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+            if file_name.is_empty() { continue; }
+
+            let is_dir = path.is_dir();
+            if is_dir {
+                if should_skip_search_dir(&file_name) {
+                    continue;
+                }
+                stack.push(path);
+                continue;
+            }
+
+            if !path.is_file() {
+                continue;
+            }
+            if should_skip_search_file(&file_name) {
+                continue;
+            }
+
+            let meta = match fs::metadata(&path) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            if meta.len() > MAX_FILE_BYTES {
+                continue;
+            }
+
+            searched_files += 1;
+            if searched_files % 50 == 0 {
+                let _ = tx.send(ProjectSearchMessage::Progress { searched_files, matched_count });
+            }
+
+            // Read as bytes first for binary detection.
+            let bytes = match fs::read(&path) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+            if bytes.iter().take(8192).any(|b| *b == 0) {
+                continue;
+            }
+            let text = match String::from_utf8(bytes) {
+                Ok(s) => s,
+                Err(_) => continue, // skip non-utf8/binary-ish
+            };
+
+            for (line_idx, line) in text.lines().enumerate() {
+                let hay_lower = line.to_lowercase();
+                if let Some(byte_pos) = hay_lower.find(&query_lower) {
+                    let line_no = line_idx + 1;
+                    let match_char_pos = hay_lower[..byte_pos].chars().count();
+                    let match_char_len = query_lower.chars().count().max(1);
+                    let snippet = make_search_snippet(line, match_char_pos, match_char_len);
+                    matched_count += 1;
+                    let _ = tx.send(ProjectSearchMessage::Result(ProjectSearchResult {
+                        path: path.clone(),
+                        line: line_no,
+                        snippet,
+                    }));
+                    if matched_count >= MAX_RESULTS {
+                        truncated = true;
+                        let _ = tx.send(ProjectSearchMessage::Done { searched_files, matched_count, truncated });
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    let _ = tx.send(ProjectSearchMessage::Done { searched_files, matched_count, truncated });
+}
+
+fn should_skip_search_dir(name: &str) -> bool {
+    matches!(
+        name,
+        ".git" | "target" | "node_modules" | ".idea" | ".vscode" | "dist" | "build" | ".next" | ".cache" | "__pycache__"
+    ) || name.starts_with('.')
+}
+
+fn should_skip_search_file(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    let binary_exts = [
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".pdf", ".zip", ".gz", ".7z", ".rar",
+        ".exe", ".dll", ".so", ".dylib", ".bin", ".obj", ".o", ".a", ".lib", ".pdb", ".class", ".jar",
+        ".ttf", ".otf", ".woff", ".woff2", ".mp3", ".mp4", ".wav", ".avi", ".mov",
+    ];
+    binary_exts.iter().any(|ext| lower.ends_with(ext))
+}
+
+fn make_search_snippet(line: &str, match_char_pos: usize, match_char_len: usize) -> String {
+    let line = line.trim_end_matches(['\r', '\n']);
+    let max_len = 180usize;
+    let chars: Vec<char> = line.chars().collect();
+    let total = chars.len();
+    if total == 0 {
+        return String::new();
+    }
+
+    if total <= max_len {
+        return line.trim().to_string();
+    }
+
+    let match_char_pos = match_char_pos.min(total.saturating_sub(1));
+    let match_char_len = match_char_len.max(1);
+
+    let context = 50usize;
+    let start = match_char_pos.saturating_sub(context);
+    let end = (match_char_pos + match_char_len + context).min(total);
+    let mut snippet: String = chars[start..end].iter().collect();
+    if start > 0 {
+        snippet = format!("…{}", snippet.trim_start());
+    }
+    if end < total {
+        snippet = format!("{}…", snippet.trim_end());
+    }
+    snippet.trim().to_string()
+}
+
 fn detect_language(path: &Path, content: &str) -> String {
     let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
     match ext.as_str() {

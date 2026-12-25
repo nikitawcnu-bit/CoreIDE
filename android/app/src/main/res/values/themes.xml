@@ -1,7 +1,15 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.CorePair" parent="android:Theme.Material.Light.NoActionBar">
+﻿<resources xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        Минимальная XML-тема окна до инициализации Compose.
+        Светлая/тёмная палитра и системные панели управляются Compose-темой
+        и enableEdgeToEdge() в MainActivity (SystemBarStyle.auto), поэтому здесь
+        не фиксируем windowLightStatusBar/windowLightNavigationBar.
+    -->
+    <style name="Theme.CorePair" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
     </style>
 </resources>
