@@ -354,6 +354,11 @@ struct CoreIdeApp {
     pending_close_tab: Option<usize>,
     run_task: RunTask,
     project_search: ProjectSearchState,
+    // Git branch (cached, non-blocking)
+    git_branch: Option<String>,
+    git_branch_rx: Option<mpsc::Receiver<Option<String>>>,
+    git_branch_last_poll: Option<Instant>,
+    git_branch_pending: bool,
 }
 
 impl CoreIdeApp {
@@ -396,8 +401,13 @@ impl CoreIdeApp {
             pending_close_tab: None,
             run_task: RunTask::default(),
             project_search: ProjectSearchState::default(),
+            git_branch: None,
+            git_branch_rx: None,
+            git_branch_last_poll: None,
+            git_branch_pending: false,
         };
         app.run_task.cwd = app.explorer_dir.clone();
+        app.schedule_git_branch_refresh();
         app.log(settings_msg);
 
         if let Ok(tab) = EditorTab::from_path(PathBuf::from("README.md")) {
@@ -481,6 +491,9 @@ impl CoreIdeApp {
             self.refresh_explorer(true);
             self.sidebar_tab = SidebarTab::Explorer;
             self.settings.show_sidebar = true;
+            self.git_branch_last_poll = None;
+            self.git_branch = None;
+            self.schedule_git_branch_refresh();
             self.log(format!("Папка: {}", self.explorer_dir.display()));
         }
     }
@@ -491,6 +504,9 @@ impl CoreIdeApp {
             self.refresh_explorer(true);
             self.sidebar_tab = SidebarTab::Explorer;
             self.settings.show_sidebar = true;
+            self.git_branch_last_poll = None;
+            self.git_branch = None;
+            self.schedule_git_branch_refresh();
             self.log(format!("Папка: {}", self.explorer_dir.display()));
             return;
         }
@@ -657,15 +673,13 @@ impl CoreIdeApp {
         self.pending_close_tab = None;
 
         if self.tabs.len() <= 1 {
-            // Keep one tab alive: replace with a fresh untitled buffer.
-            self.new_file_counter += 1;
-            let fresh = EditorTab::untitled(self.new_file_counter);
-            let name = fresh.title.clone();
-            self.tabs[0] = fresh;
+            // ????????? ??????? ????????? ? ?????????? ?????????????? ?????.
+            self.tabs.clear();
             self.active_tab = 0;
+            self.pending_close_tab = None;
             self.invalidate_find();
             if self.find_open { self.recompute_find_matches(); }
-            self.log(format!("Вкладка «{title}» закрыта. Открыта новая: {name}"));
+            self.log(format!("??????? <{title}> ???????. ???????? ???? ??? ???????? ?????."));
             return;
         }
 
@@ -745,6 +759,67 @@ impl CoreIdeApp {
         self.settings.account.status = "Синхронизировано (локальный режим).".to_string();
         self.mark_settings_dirty();
         self.log("Синхронизация завершена (локальный режим)");
+    }
+
+    fn schedule_git_branch_refresh(&mut self) {
+        if self.git_branch_pending {
+            return;
+        }
+        let cwd = self.explorer_dir.clone();
+        let (tx, rx) = mpsc::channel::<Option<String>>();
+        self.git_branch_rx = Some(rx);
+        self.git_branch_pending = true;
+        self.git_branch_last_poll = Some(Instant::now());
+        thread::spawn(move || {
+            let result = (|| {
+                let mut cmd = Command::new("git");
+                cmd.arg("rev-parse")
+                    .arg("--abbrev-ref")
+                    .arg("HEAD")
+                    .current_dir(&cwd)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null());
+                #[cfg(windows)]
+                cmd.creation_flags(CREATE_NO_WINDOW);
+                let out = cmd.output().ok()?;
+                if !out.status.success() {
+                    return None;
+                }
+                let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if s.is_empty() { None } else { Some(s) }
+            })();
+            let _ = tx.send(result);
+        });
+    }
+
+    fn poll_git_branch(&mut self) {
+        let mut received = false;
+        if let Some(rx) = &self.git_branch_rx {
+            match rx.try_recv() {
+                Ok(branch) => {
+                    self.git_branch = branch;
+                    received = true;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    received = true;
+                    // keep previous value
+                }
+            }
+        }
+        if received {
+            self.git_branch_rx = None;
+            self.git_branch_pending = false;
+        }
+
+        let should_refresh = match self.git_branch_last_poll {
+            None => true,
+            Some(t) => t.elapsed() >= Duration::from_secs(5),
+        };
+        if should_refresh {
+            self.schedule_git_branch_refresh();
+        }
     }
 
     fn parse_output_link(line: &str, cwd: &Path) -> Option<OutputLink> {
@@ -1185,6 +1260,15 @@ impl eframe::App for CoreIdeApp {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_run_task();
+        self.poll_git_branch();
+
+        // ????????? ????: ?????????? ??? ????? ? ????????? ????????????? ?????????
+        let dirty_count = self.tabs.iter().filter(|tab| tab.dirty).count();
+        let active_name = self.active_tab().map(|t| t.title.clone()).unwrap_or_else(|| "CoreIDE".to_string());
+        let dirty_mark = if dirty_count > 0 { "? " } else { "" };
+        let branch_part = self.git_branch.as_ref().map(|b| format!("  [{b}]")).unwrap_or_default();
+        let title = format!("{dirty_mark}{active_name}{branch_part} ? CoreIDE");
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
         self.poll_project_search();
         if matches!(self.run_task.status, RunStatus::Running) || self.project_search.running {
             ctx.request_repaint_after(Duration::from_millis(100));
@@ -1246,6 +1330,7 @@ impl eframe::App for CoreIdeApp {
 
                     if material_button(ui, "Новый", &t, true).clicked() { self.new_tab(); }
                     if material_button(ui, "Открыть", &t, false).clicked() { self.open_file_dialog(); }
+                    if material_button(ui, "????????", &t, false).clicked() { self.command_palette_open = true; self.command_palette_selected = 0; self.command_palette_query.clear(); }
                     if material_button(ui, "Сохранить", &t, false).clicked() { self.save_active(); }
                     if material_button(ui, "Сохранить как", &t, false).clicked() { self.save_active_as(); }
 
@@ -1304,20 +1389,24 @@ impl eframe::App for CoreIdeApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(RichText::new("CoreIDE 0.1.0").small().color(t.on_surface_variant));
                         ui.separator();
-                        ui.label(RichText::new(format!("Пробелов: {}", self.settings.tab_size)).small().color(t.on_surface_variant));
+                        ui.label(RichText::new(format!("????????: {}", self.settings.tab_size)).small().color(t.on_surface_variant));
                         ui.separator();
-                        ui.label(RichText::new(format!("Строк: {}", line_count)).small().color(t.on_surface_variant));
+                        ui.label(RichText::new(format!("?????: {}", line_count)).small().color(t.on_surface_variant));
                         ui.separator();
-                        ui.label(RichText::new(format!("Стр {}, Стб {}", cursor_line, cursor_col)).small().color(t.primary));
+                        ui.label(RichText::new(format!("??? {}, ???? {}", cursor_line, cursor_col)).small().color(t.primary));
                         ui.separator();
                         ui.label(RichText::new("UTF-8").small().color(t.on_surface_variant));
                         ui.separator();
                         if dirty_count > 0 {
-                            ui.label(RichText::new(format!("Несохранено: {dirty_count}")).small().color(t.warn));
+                            ui.label(RichText::new(format!("? ???????????: {dirty_count}")).small().color(t.warn));
                         } else {
-                            ui.label(RichText::new("Все изменения сохранены").small().color(t.ok));
+                            ui.label(RichText::new("? ??? ?????????").small().color(t.ok));
                         }
                         ui.separator();
+                        if let Some(branch) = &self.git_branch {
+                            ui.label(RichText::new(format!("? {branch}")).small().color(t.secondary));
+                            ui.separator();
+                        }
                         ui.label(RichText::new(lang).small().color(t.secondary));
                     });
                 });
@@ -1386,10 +1475,23 @@ impl eframe::App for CoreIdeApp {
                         BottomTab::Output => {
                             ui.horizontal_wrapped(|ui| {
                                 let running = matches!(self.run_task.status, RunStatus::Running);
-                                if material_button(ui, "Собрать", &t, !running).clicked() { self.run_build(); }
-                                if material_button(ui, "Запуск", &t, !running).clicked() { self.run_project(); }
-                                if material_button(ui, "Стоп", &t, running).clicked() { self.stop_run_task(); }
-                                if material_button(ui, "Очистить", &t, false).clicked() { self.clear_run_output(); }
+                                if material_button(ui, "??????", &t, !running).clicked() { self.run_build(); }
+                                if material_button(ui, "??????", &t, !running).clicked() { self.run_project(); }
+                                if material_button(ui, "????", &t, running).clicked() { self.stop_run_task(); }
+                                if material_button(ui, "????????", &t, false).clicked() { self.clear_run_output(); }
+                                if material_button(ui, "?????????? ?????", &t, false).clicked() {
+                                    let text_out = self.run_task.output.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("
+");
+                                    if text_out.is_empty() {
+                                        let log = self.action_log.iter().cloned().collect::<Vec<_>>().join("
+");
+                                        ui.ctx().copy_text(log);
+                                        self.status = "?????????? ?????? ????????".to_string();
+                                    } else {
+                                        ui.ctx().copy_text(text_out);
+                                        self.status = "????? ?????????? ? ????? ??????".to_string();
+                                    }
+                                }
                                 ui.separator();
                                 let (status_text, status_color) = match self.run_task.status {
                                     RunStatus::Idle => ("Ожидание".to_string(), t.on_surface_variant),
@@ -1517,7 +1619,67 @@ impl eframe::App for CoreIdeApp {
                 let mut find_close_clicked = false;
                 let mut find_query_changed = false;
 
-                if self.tabs.get(active).is_none() { return; }
+                if self.tabs.get(active).is_none() {
+                    // ?????????????? ????? (?????? ????????)
+                    let welcome_frame = egui::Frame::new()
+                        .fill(tclone.glass_card)
+                        .stroke(Stroke::new(1.0_f32, tclone.interactive_stroke(theme::InteractiveState::Rest)))
+                        .corner_radius(egui::CornerRadius::same(16))
+                        .shadow(glass_shadow(&tclone, false))
+                        .inner_margin(egui::Margin::symmetric(28, 24));
+                    let resp = welcome_frame.show(ui, |ui| {
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(18.0);
+                            ui.label(RichText::new("CoreIDE").size(34.0).strong().color(tclone.primary));
+                            ui.add_space(6.0);
+                            ui.label(RichText::new("?????? ???????? ???? ?? Rust + egui").size(16.0).color(tclone.on_surface_variant));
+                            ui.add_space(18.0);
+                            ui.label(RichText::new("??????? ??????").size(18.0).strong().color(tclone.on_surface));
+                            ui.add_space(10.0);
+                        });
+                        ui.add_space(4.0);
+                        let hints = [
+                            ("Ctrl+O", "??????? ????"),
+                            ("Ctrl+N", "????? ????"),
+                            ("Ctrl+P", "??????? ??????"),
+                            ("Ctrl+Shift+F", "????? ?? ???????"),
+                            ("Ctrl+S", "????????? ????"),
+                            ("Ctrl+F", "????? ? ?????"),
+                            ("Ctrl+,", "?????????"),
+                        ];
+                        for (key, desc) in hints {
+                            ui.horizontal(|ui| {
+                                let key_frame = egui::Frame::new()
+                                    .fill(tclone.glass_fill(theme::GlassKind::Panel))
+                                    .stroke(Stroke::new(1.0_f32, tclone.interactive_stroke(theme::InteractiveState::Rest)))
+                                    .corner_radius(egui::CornerRadius::same(6))
+                                    .inner_margin(egui::Margin::symmetric(8, 4));
+                                key_frame.show(ui, |ui| {
+                                    ui.label(RichText::new(key).monospace().strong().color(tclone.primary));
+                                });
+                                ui.add_space(8.0);
+                                ui.label(RichText::new(desc).color(tclone.on_surface));
+                            });
+                            ui.add_space(6.0);
+                        }
+                        ui.add_space(12.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if material_button(ui, "??????? ????", &tclone, true).clicked() {
+                                self.open_file_dialog();
+                            }
+                            if material_button(ui, "??????? ?????", &tclone, false).clicked() {
+                                self.open_folder_dialog();
+                            }
+                            if material_button(ui, "????? ????", &tclone, false).clicked() {
+                                self.new_tab();
+                            }
+                        });
+                        ui.add_space(8.0);
+                        ui.label(RichText::new("?????????: ????? ?????????? ????? ? ?????? ????? ??? ??????? ???????? ????? ????? Ctrl+P.").small().color(tclone.on_surface_variant));
+                    });
+                    paint_glass_sheen(ui.painter(), resp.response.rect, &tclone, 16);
+                    return;
+                }
 
                 // Editor header
                 {

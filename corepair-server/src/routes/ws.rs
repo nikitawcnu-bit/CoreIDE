@@ -1,4 +1,4 @@
-use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+﻿use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
 use axum::response::IntoResponse;
 use chrono::Utc;
@@ -105,16 +105,26 @@ async fn handle_socket(mut socket: WebSocket) {
                     .await;
                     continue;
                 }
-                let response = handle_text_message(&text);
-                if send_json(&mut socket, response).await.is_err() {
+                let reply = handle_text_message(&text);
+                if send_json(&mut socket, reply.message).await.is_err() {
                     break;
+                }
+                if let Some((code, reason)) = reply.close {
+                    let _ = socket
+                        .send(Message::Close(Some(CloseFrame {
+                            code,
+                            reason: Cow::Borrowed(reason),
+                        })))
+                        .await;
+                    info!("ws.client.disconnected reason={}", reason);
+                    return;
                 }
             }
             Message::Binary(_) => {
                 let ack = json!({
                     "type": "error",
                     "error": "unsupported_binary",
-                    "message": "Binary frames are not supported",
+                    "message": "Binary frames are not supported; send a JSON text message",
                     "time": Utc::now()
                 });
                 if send_json(&mut socket, ack).await.is_err() {
@@ -138,78 +148,151 @@ async fn send_json(socket: &mut WebSocket, value: Value) -> Result<(), axum::Err
     socket.send(Message::Text(value.to_string())).await
 }
 
-fn handle_text_message(text: &str) -> Value {
-    // Accept plain text or JSON. For JSON, respond with a typed ack.
-    match serde_json::from_str::<Value>(text) {
-        Ok(value) => {
-            if !value.is_object() {
-                return json!({
-                    "type": "error",
-                    "error": "invalid_message",
-                    "message": "JSON message must be an object",
-                    "time": Utc::now()
-                });
-            }
+struct WsReply {
+    message: Value,
+    close: Option<(u16, &'static str)>,
+}
 
-            let msg_type = value
-                .get("type")
-                .and_then(|v| v.as_str())
-                .map(|s| s.trim())
-                .filter(|s| !s.is_empty())
-                .unwrap_or("message");
-
-            if msg_type.chars().count() > 64 {
-                return json!({
-                    "type": "error",
-                    "error": "invalid_message_type",
-                    "message": "Message type is too long",
-                    "time": Utc::now()
-                });
-            }
-
-            match msg_type {
-                "ping" => json!({
-                    "type": "pong",
-                    "time": Utc::now(),
-                    "ok": true
-                }),
-                "hello" => json!({
-                    "type": "hello_ack",
-                    "time": Utc::now(),
-                    "ok": true
-                }),
-                "close" => json!({
-                    "type": "bye",
-                    "time": Utc::now(),
-                    "ok": true
-                }),
-                _ => {
-                    debug!("ws.message.unknown_type type={}", msg_type);
-                    json!({
-                        "type": "error",
-                        "error": "unknown_message_type",
-                        "message": "Unsupported message type",
-                        "received_type": truncate_chars(msg_type, 64),
-                        "time": Utc::now()
-                    })
-                }
-            }
+impl WsReply {
+    fn ok(message: Value) -> Self {
+        Self {
+            message,
+            close: None,
         }
+    }
+
+    fn close_with(message: Value, code: u16, reason: &'static str) -> Self {
+        Self {
+            message,
+            close: Some((code, reason)),
+        }
+    }
+}
+
+fn handle_text_message(text: &str) -> WsReply {
+    // Protocol: JSON object messages with a string "type" field.
+    let parsed = match serde_json::from_str::<Value>(text) {
+        Ok(value) => value,
         Err(_) => {
-            let preview = truncate_chars(text.trim(), 256);
-            if preview.is_empty() {
-                return json!({
+            return WsReply::close_with(
+                json!({
                     "type": "error",
-                    "error": "invalid_message",
-                    "message": "Empty message",
+                    "error": "invalid_format",
+                    "message": "Message must be a valid JSON object",
                     "time": Utc::now()
-                });
-            }
+                }),
+                1003u16,
+                "invalid message format",
+            );
+        }
+    };
+
+    let Some(obj) = parsed.as_object() else {
+        return WsReply::close_with(
             json!({
-                "type": "ack",
-                "received_text": preview,
+                "type": "error",
+                "error": "invalid_format",
+                "message": "JSON message must be an object",
                 "time": Utc::now()
-            })
+            }),
+            1003u16,
+            "invalid message format",
+        );
+    };
+
+    let msg_type = obj
+        .get("type")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+
+    let Some(msg_type) = msg_type else {
+        return WsReply::close_with(
+            json!({
+                "type": "error",
+                "error": "invalid_message",
+                "message": "JSON message must contain a non-empty string field \"type\"",
+                "time": Utc::now()
+            }),
+            1003u16,
+            "invalid message format",
+        );
+    };
+
+    if msg_type.chars().count() > 64 {
+        return WsReply::close_with(
+            json!({
+                "type": "error",
+                "error": "invalid_message_type",
+                "message": "Message type is too long",
+                "time": Utc::now()
+            }),
+            1008u16,
+            "invalid message type",
+        );
+    }
+
+    match msg_type {
+        "ping" => WsReply::ok(json!({
+            "type": "pong",
+            "ok": true,
+            "service": "corepair-server",
+            "version": env!("CARGO_PKG_VERSION"),
+            "time": Utc::now()
+        })),
+        "hello" => {
+            // Accept an optional client version/name for diagnostics (not trusted, just echoed length-limited).
+            let client_version = obj
+                .get("version")
+                .and_then(|v| v.as_str())
+                .map(|s| truncate_chars(s.trim(), 64))
+                .filter(|s| !s.is_empty());
+            let client_name = obj
+                .get("client")
+                .and_then(|v| v.as_str())
+                .map(|s| truncate_chars(s.trim(), 64))
+                .filter(|s| !s.is_empty());
+
+            let mut reply = json!({
+                "type": "hello_ack",
+                "ok": true,
+                "service": "corepair-server",
+                "version": env!("CARGO_PKG_VERSION"),
+                "time": Utc::now(),
+                "message": "CorePair WebSocket ready"
+            });
+            if let Some(v) = client_version {
+                reply["client_version"] = Value::String(v);
+            }
+            if let Some(name) = client_name {
+                reply["client"] = Value::String(name);
+            }
+            WsReply::ok(reply)
+        }
+        "close" => WsReply::close_with(
+            json!({
+                "type": "bye",
+                "ok": true,
+                "time": Utc::now(),
+                "message": "Closing connection"
+            }),
+            1000u16,
+            "client requested close",
+        ),
+        _ => {
+            debug!("ws.message.unknown_type type={}", msg_type);
+            WsReply::close_with(
+                json!({
+                    "type": "error",
+                    "error": "unknown_message_type",
+                    "message": "Unsupported message type. Supported types: hello, ping, close",
+                    "received_type": truncate_chars(msg_type, 64),
+                    "supported_types": ["hello", "ping", "close"],
+                    "time": Utc::now()
+                }),
+                1008u16,
+                "unknown message type",
+            )
         }
     }
 }

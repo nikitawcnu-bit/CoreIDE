@@ -13,7 +13,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Changelog](https://img.shields.io/badge/changelog-docs%2FCHANGELOG.md-informational)](docs/CHANGELOG.md)
 
-[Превью](docs/index.html#preview) • [Mockup](docs/mockup.html) • [Спецификация](docs/PRODUCT_SPEC.md) • [Архитектура](docs/ARCHITECTURE.md) • [CorePair](docs/COREPAIR.md) • [Changelog](docs/CHANGELOG.md) • [License](LICENSE)
+[Превью](docs/index.html#preview) • [Mockup](docs/mockup.html) • [Спецификация](docs/PRODUCT_SPEC.md) • [Архитектура](docs/ARCHITECTURE.md) • [CorePair](docs/COREPAIR.md) • [Changelog](docs/CHANGELOG.md) • [Contributing](CONTRIBUTING.md) • [Security](SECURITY.md) • [License](LICENSE)
 
 </div>
 
@@ -25,27 +25,29 @@
 
 Это не «ещё одна тяжёлая IDE» и не обёртка поверх чужого движка. Desktop-приложение работает локально; сеть подключается только там, где она действительно нужна (auth, pairing, heartbeat агентов, MCP).
 
+## Спецификация и архитектура
+
+- [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) — продуктовая спецификация (цели, MVP, статус, roadmap)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — архитектура компонентов и технические границы
+
 ## Скриншоты
 
 - **Живой preview (GitHub Pages-версия):** [docs/index.html#preview](docs/index.html#preview)
 - **UI-мокап (статичный HTML):** [docs/mockup.html](docs/mockup.html)
 - **Реальные скриншоты:** будут добавляться в [`docs/screenshots/`](docs/screenshots/) (см. [`docs/screenshots/README.md`](docs/screenshots/README.md)).
 
-<!-- Когда появятся реальные скриншоты, добавьте их сюда, например:
-![CoreIDE — главное окно](docs/screenshots/main-window.png)
-![CoreIDE — редактор и панели](docs/screenshots/editor-panels.png)
--->
+<!-- Пример: положить PNG в docs/screenshots/ и вставить сюда markdown-изображения (alt + относительный путь). -->
 
 > Пока реальных скриншотов в репозитории нет — используйте preview/mockup выше как актуальную визуальную референцию.
 
-## Быстрый старт
+## Сборка и запуск
 
 ### Требования
 
 - Rust toolchain (stable)
 - Для Android companion: Android Studio / Android SDK + JDK 17
 
-### Запуск CoreIDE Desktop
+### Desktop (из исходников)
 
 ```bash
 git clone https://github.com/nikitawcnu-bit/CoreIDE.git
@@ -53,13 +55,18 @@ cd CoreIDE
 cargo run
 ```
 
-### Сборка release-версии
+Сборка release-версии:
 
 ```bash
 cargo build --release
 ```
 
 Готовый бинарник будет в `target/release/` (`coreide` / `coreide.exe`).
+
+### В самом IDE
+
+- **Поиск по проекту:** `Ctrl+Shift+F` (команда `Поиск по проекту` / project search).
+- **Сборка и запуск проекта:** команды `Сборка проекта` (`cargo build`) и `Запуск проекта` (`cargo run`) доступны из интерфейса (command palette / панель запуска). Выполнение идёт в контексте открытой папки проекта.
 
 ## Структура репозитория
 
@@ -133,7 +140,11 @@ Android-приложение в `android/` — лёгкий companion для Cor
 - **Local-first по умолчанию:** CoreIDE работает локально; сетевые вызовы используются только для функций, которым они нужны (например, auth/pairing/heartbeat/MCP в связке с CorePair).
 - **Телеметрии нет:** в репозитории нет встроенной аналитики/телеметрии «по умолчанию».
 - **Честный статус:** CorePair сейчас находится в MVP-стадии (часть хранения in-memory, ограничения безопасности описаны в документации CorePair).
-- **Детали:** см. [corepair-server/README.md](corepair-server/README.md#ограничения-текущие) и документы проекта; политики `SECURITY.md` / `PRIVACY.md` будут добавлены в корень репозитория по мере формализации процесса.
+- **Политики и детали:**
+  - [SECURITY.md](SECURITY.md) — как сообщать об уязвимостях
+  - [docs/PRIVACY.md](docs/PRIVACY.md) — заметки о приватности
+  - [CONTRIBUTING.md](CONTRIBUTING.md) — как вносить изменения
+  - [corepair-server/README.md](corepair-server/README.md#ограничения-текущие) — текущие ограничения CorePair
 
 ## Документация
 
@@ -141,6 +152,7 @@ Android-приложение в `android/` — лёгкий companion для Cor
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — журнал изменений
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — архитектура
 - [docs/COREPAIR.md](docs/COREPAIR.md) — CorePair API/протоколы
+- [docs/PRIVACY.md](docs/PRIVACY.md) — приватность
 - [docs/BRAND.md](docs/BRAND.md) — бренд
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — дизайн-система
 - [docs/UI_LAYOUT.md](docs/UI_LAYOUT.md) — layout/UI заметки
@@ -148,6 +160,8 @@ Android-приложение в `android/` — лёгкий companion для Cor
 - [docs/TEAM_NOTES.md](docs/TEAM_NOTES.md) — заметки команды
 - [docs/index.html](docs/index.html) — лендинг/превью (GitHub Pages)
 - [docs/mockup.html](docs/mockup.html) — UI mockup
+- [CONTRIBUTING.md](CONTRIBUTING.md) — как контрибьютить
+- [SECURITY.md](SECURITY.md) — политика безопасности
 - [LICENSE](LICENSE) — лицензия (Apache-2.0)
 
 ## CI / Релизы

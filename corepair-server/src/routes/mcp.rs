@@ -1,4 +1,4 @@
-use axum::extract::State;
+﻿use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
 use chrono::Utc;
@@ -68,8 +68,13 @@ impl RpcResponse {
 pub async fn handle_mcp(
     State(state): State<AppState>,
     headers: HeaderMap,
-    AppJson(req): AppJson<RpcRequest>,
+    AppJson(raw): AppJson<Value>,
 ) -> Json<RpcResponse> {
+    let req = match parse_rpc_request(raw) {
+        Ok(req) => req,
+        Err((id, msg)) => return Json(RpcResponse::failure(id, -32600, msg, None)),
+    };
+
     let id = normalize_id(req.id.clone());
     let method = req.method.trim().to_string();
 
@@ -121,7 +126,10 @@ pub async fn handle_mcp(
             }),
         ),
         "notifications/initialized" => RpcResponse::success(id, json!({ "ok": true })),
-        "ping" => RpcResponse::success(id, json!({ "ok": true, "pong": true, "time": Utc::now() })),
+        "ping" => RpcResponse::success(
+            id,
+            json!({ "ok": true, "pong": true, "time": Utc::now(), "service": "corepair-server" }),
+        ),
         "tools/list" => RpcResponse::success(id, tools_list()),
         "tools/call" => handle_tools_call(id.clone(), req.params.clone(), &state, caller).await,
         _ => {
@@ -136,6 +144,39 @@ pub async fn handle_mcp(
     Json(response)
 }
 
+fn parse_rpc_request(raw: Value) -> Result<RpcRequest, (Value, String)> {
+    let Some(obj) = raw.as_object() else {
+        return Err((Value::Null, "JSON-RPC request must be an object".to_string()));
+    };
+
+    let id = obj.get("id").cloned();
+    let normalized_id = normalize_id(id.clone());
+
+    if let Some(jsonrpc) = obj.get("jsonrpc") {
+        let Some(ver) = jsonrpc.as_str() else {
+            return Err((normalized_id, "jsonrpc must be a string".to_string()));
+        };
+        if ver != "2.0" {
+            return Err((normalized_id, "jsonrpc version must be \"2.0\"".to_string()));
+        }
+    }
+
+    let Some(method_value) = obj.get("method") else {
+        return Err((normalized_id, "Missing method".to_string()));
+    };
+    let Some(method) = method_value.as_str() else {
+        return Err((normalized_id, "Method must be a string".to_string()));
+    };
+
+    let params = obj.get("params").cloned();
+    if let Some(ref p) = params {
+        if !(p.is_object() || p.is_array() || p.is_null()) {
+            return Err((normalized_id, "params must be an object, array, or null".to_string()));
+        }
+    }
+
+    Ok(RpcRequest { id, method: method.to_string(), params })
+}
 fn tools_list() -> Value {
     json!({
         "tools": [

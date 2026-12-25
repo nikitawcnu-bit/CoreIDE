@@ -456,7 +456,7 @@ impl MaterialTheme {
         let ok = if dark {
             Color32::from_rgb(134, 196, 156)
         } else {
-            Color32::from_rgb(46, 125, 82)
+            Color32::from_rgb(40, 116, 74)
         };
         let on_ok = if dark {
             Color32::from_rgb(14, 42, 27)
@@ -559,7 +559,7 @@ impl MaterialTheme {
         let state_pressed = with_alpha(state_base, if dark { 32 } else { 28 });
         let state_focus = with_alpha(primary, if dark { 52 } else { 42 });
         let state_dragged = with_alpha(state_base, if dark { 28 } else { 24 });
-        let state_selected = with_alpha(primary, if dark { 40 } else { 30 });
+        let state_selected = with_alpha(primary, if dark { 56 } else { 46 });
 
         // Disabled: muted but still legible (WCAG exempts inactive controls,
         // but we keep them discernible on glass/surface layers).
@@ -987,6 +987,38 @@ impl MaterialTheme {
         }
     }
 
+    /// Маппинг статуса сборки в существующий BadgeKind (без дублирования палитры).
+    pub fn build_status_badge_kind(kind: BuildStatusKind) -> BadgeKind {
+        match kind {
+            BuildStatusKind::Idle => BadgeKind::Neutral,
+            BuildStatusKind::Running => BadgeKind::Running,
+            BuildStatusKind::Success => BadgeKind::Ok,
+            BuildStatusKind::Failed => BadgeKind::Error,
+            BuildStatusKind::Cancelled => BadgeKind::Warn,
+        }
+    }
+
+    /// Цвет текста/индикатора статуса сборки для вывода на нейтральных поверхностях.
+    pub fn build_status_color(&self, kind: BuildStatusKind) -> Color32 {
+        match kind {
+            BuildStatusKind::Idle => self.on_surface_variant,
+            BuildStatusKind::Running => self.running,
+            BuildStatusKind::Success => self.ok,
+            BuildStatusKind::Failed => self.error,
+            BuildStatusKind::Cancelled => self.warn,
+        }
+    }
+
+    /// Контейнер статуса сборки (для бейджа/плашки в UI).
+    pub fn build_status_container(&self, kind: BuildStatusKind) -> Color32 {
+        self.badge_container(Self::build_status_badge_kind(kind))
+    }
+
+    /// Контрастный foreground для контейнера статуса сборки.
+    pub fn build_status_on_container(&self, kind: BuildStatusKind) -> Color32 {
+        self.on_badge_container(Self::build_status_badge_kind(kind))
+    }
+
     /// Цвет focus-ring с достаточной видимостью на слоистых поверхностях.
     pub fn focus_ring(&self) -> Color32 {
         self.focus_ring_cache
@@ -1174,6 +1206,22 @@ pub enum BadgeKind {
     Running,
     /// Нейтральный/вторичный бейдж.
     Neutral,
+}
+
+/// Семантический статус сборки/запуска (для UI вывода сборки и статусов).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum BuildStatusKind {
+    /// Нет активной сборки / ожидание.
+    Idle,
+    /// Сборка/запуск выполняется.
+    Running,
+    /// Сборка завершена успешно.
+    Success,
+    /// Сборка завершена с ошибкой.
+    Failed,
+    /// Сборка остановлена/отменена.
+    Cancelled,
 }
 
 /// Тип поверхности для выбора тени.
@@ -1908,6 +1956,80 @@ mod tests {
                     &format!("{mode} on_badge_container({kind:?})/badge_container"),
                 );
             }
+        }
+    }
+
+    #[test]
+    fn running_badge_and_build_status_contrast() {
+        for dark in [true, false] {
+            let t = MaterialTheme::coreide_default(dark);
+            let mode = if dark { "dark" } else { "light" };
+
+            // Explicit running badge contrast (build/run status indicator).
+            assert_aa_text(t.on_badge(BadgeKind::Running), t.badge_color(BadgeKind::Running), &format!("{mode} running badge solid"));
+            assert_aa_text(
+                t.on_badge_container(BadgeKind::Running),
+                t.badge_container(BadgeKind::Running),
+                &format!("{mode} running badge container"),
+            );
+
+            // Build status helpers map to existing badge/status palette.
+            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Idle), BadgeKind::Neutral);
+            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Running), BadgeKind::Running);
+            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Success), BadgeKind::Ok);
+            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Failed), BadgeKind::Error);
+            assert_eq!(MaterialTheme::build_status_badge_kind(BuildStatusKind::Cancelled), BadgeKind::Warn);
+
+            // Build output/status text colors must stay readable on common output surfaces.
+            let output_bgs = [
+                ("surface", t.surface),
+                ("surface_container", t.surface_container),
+                ("surface_container_low", t.surface_container_low),
+                ("surface_container_high", t.surface_container_high),
+                ("glass_panel_effective", t.effective_glass_bg(GlassKind::Panel)),
+            ];
+            for (name, bg) in output_bgs {
+                assert_aa_text(t.build_status_color(BuildStatusKind::Success), bg, &format!("{mode} build success text/{name}"));
+                assert_aa_text(t.build_status_color(BuildStatusKind::Failed), bg, &format!("{mode} build failed text/{name}"));
+                assert_aa_text(t.build_status_color(BuildStatusKind::Running), bg, &format!("{mode} build running text/{name}"));
+                assert_aa_text(t.build_status_color(BuildStatusKind::Cancelled), bg, &format!("{mode} build cancelled text/{name}"));
+                // Idle uses secondary text tone.
+                assert!(contrast_ratio(t.build_status_color(BuildStatusKind::Idle), bg) >= 4.0,
+                    "{mode} build idle text/{name} too low: {:.2}", contrast_ratio(t.build_status_color(BuildStatusKind::Idle), bg));
+            }
+
+            // Container helpers remain AA.
+            for kind in [
+                BuildStatusKind::Idle,
+                BuildStatusKind::Running,
+                BuildStatusKind::Success,
+                BuildStatusKind::Failed,
+                BuildStatusKind::Cancelled,
+            ] {
+                let c = t.build_status_container(kind);
+                let fg = t.build_status_on_container(kind);
+                assert_aa_text(fg, c, &format!("{mode} build_status_on_container({kind:?})"));
+            }
+        }
+    }
+
+    #[test]
+    fn selection_and_focus_visible_for_search_fields() {
+        for dark in [true, false] {
+            let t = MaterialTheme::coreide_default(dark);
+            let mode = if dark { "dark" } else { "light" };
+            // Search/text fields use extreme_bg/surface_container_low as background in the app.
+            let field_bg = t.surface_container_low;
+            let selection = composite_over(t.state_selected, field_bg);
+            // Selection overlay should produce a visible delta from the field background.
+            let delta = ((selection.r() as i16 - field_bg.r() as i16).abs()
+                + (selection.g() as i16 - field_bg.g() as i16).abs()
+                + (selection.b() as i16 - field_bg.b() as i16).abs()) as i32;
+            assert!(delta >= 8, "{mode} selection overlay too weak on search field: delta={delta}");
+
+            // Focus indicator (used as TextEdit selection stroke / focused border) stays visible.
+            assert_non_text_min(t.focus_ring(), field_bg, 2.8, &format!("{mode} focus_ring/search_field"));
+            assert_non_text_min(t.interactive_stroke(InteractiveState::Focused), field_bg, 2.8, &format!("{mode} focused stroke/search_field"));
         }
     }
 }

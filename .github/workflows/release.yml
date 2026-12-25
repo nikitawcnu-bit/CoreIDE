@@ -122,6 +122,7 @@ jobs:
     name: Build Android APK (best-effort)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Deliberate: Android build is optional/best-effort and must not block desktop releases.
     continue-on-error: true
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -263,6 +264,13 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           fail_on_unmatched_files: false
+          body: |
+            ## CoreIDE ${{ github.ref_name }}
+
+            Desktop (Windows/Linux/macOS) + Android (debug, best-effort) release artifacts.
+
+            - Full changelog: [`docs/CHANGELOG.md`](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/CHANGELOG.md)
+            - Checksums: `SHA256SUMS.txt` (combined) and per-artifact `*.sha256` files
           files: |
             release/CoreIDE-windows-x64.exe
             release/CoreIDE-linux-x64

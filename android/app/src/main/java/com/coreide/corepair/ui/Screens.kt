@@ -138,9 +138,9 @@ fun ConnectScreen(state: AppUiState, vm: AppViewModel) {
                     cfg == null && health == null -> {
                         EmptyState(
                             icon = Icons.Default.Info,
-                            title = "Подключение ещё не проверено",
-                            body = "Введите адрес сервера и нажмите «Сохранить и проверить». Мы убедимся, что сервер доступен, и загрузим режим авторизации.",
-                            actionLabel = "Проверить подключение",
+                            title = "??????????? ??? ?? ?????????",
+                            body = "??????? ????????? CorePair-?????? ?? ??????????. ????? ??????? ????? ??????? (??? ?????????: http://10.0.2.2:8787, ??? ????????? ????????: http://LAN-IP:8787) ? ??????? ?????????? ? ??????????.",
+                            actionLabel = "????????? ???????????",
                             onAction = vm::saveServerAndCheck,
                             actionEnabled = !state.busy
                         )
@@ -521,14 +521,16 @@ fun PairingScreen(state: AppUiState, vm: AppViewModel) {
 }
 @Composable
 fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
+    val needsSignIn = !state.isSignedIn || state.phase == UiPhase.NEEDS_SIGN_IN || isAuthRequiredMessage(state.lastError)
+
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(CardSpacing),
         contentPadding = ScreenContentPadding
     ) {
         item {
-            GlassPanel(title = "Подключённые агенты") {
+            GlassPanel(title = "???????????? ??????") {
                 Text(
-                    "Агенты на компьютере, зарегистрированные на вашем сервере CorePair.",
+                    "??????????, ??????? ???????????????? ?? ???? ??????? CorePair.",
                     color = cpTextSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -537,30 +539,34 @@ fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
                     OutlinedButton(onClick = vm::refreshAgents, enabled = !state.busy, modifier = Modifier.cpTouchTarget) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Обновить")
+                        Text("????????")
                     }
                     if (state.busy) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = cpAccent)
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("Всего: ${state.agents.size}", color = cpTextSecondary, style = MaterialTheme.typography.labelLarge)
+                    Text("?????: ${state.agents.size}", color = cpTextSecondary, style = MaterialTheme.typography.labelLarge)
                 }
                 if (state.lastAgentsRefreshMs > 0L) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Обновлено: ${formatTime(state.lastAgentsRefreshMs)}",
+                        "?????????: ${formatTime(state.lastAgentsRefreshMs)}",
                         color = cpTextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
                 Spacer(Modifier.height(6.dp))
+                if (needsSignIn) {
+                    AuthRequiredBanner()
+                    Spacer(Modifier.height(6.dp))
+                }
                 InlineStatus(state = state, onRetry = vm::refreshAgents)
             }
         }
         when {
             state.busy && state.agents.isEmpty() -> {
                 item {
-                    GlassPanel(title = "Загрузка списка") {
+                    GlassPanel(title = "???????? ??????") {
                         SkeletonLines(count = 4)
                     }
                 }
@@ -569,23 +575,44 @@ fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
                 item {
                     GlassPanel {
                         val hadError = state.lastError.isNotBlank()
-                        EmptyState(
-                            icon = if (hadError) Icons.Default.ErrorOutline else Icons.Default.Dns,
-                            title = if (hadError) "Не удалось загрузить агентов" else "Агенты не найдены",
-                            body = if (hadError)
-                                "Проверьте подключение к серверу и попробуйте ещё раз. Если проблема повторяется, откройте вкладку «Подключение»."
-                            else
-                                "Если вы только что выполнили сопряжение, нажмите «Обновить». Также проверьте адрес сервера на вкладке «Подключение», затем создайте код на вкладке «Сопряжение» и подтвердите его в агенте на компьютере.",
-                            actionLabel = "Повторить загрузку",
-                            onAction = vm::refreshAgents,
-                            actionEnabled = !state.busy
-                        )
+                        when {
+                            needsSignIn -> {
+                                EmptyState(
+                                    icon = Icons.Default.Key,
+                                    title = "????? ???? ? ???????",
+                                    body = "?????? ??????? ???????? ?????? ????? ?????. ???????? ??????? ?????????, ??????? (??? ?????????????????), ????? ????????? ???? ? ??????? ??????????.",
+                                    actionLabel = "???????? ????? ?????",
+                                    onAction = vm::refreshAgents,
+                                    actionEnabled = !state.busy
+                                )
+                            }
+                            hadError -> {
+                                EmptyState(
+                                    icon = Icons.Default.ErrorOutline,
+                                    title = "?? ??????? ????????? ???????",
+                                    body = "????????? ??????????? ? ??????? ? ?????????? ??? ???. ???? ???????? ????????, ???????? ??????? ????????????? ? ?????????, ??? ????? ??????? ?????? ? ?????? ???????.",
+                                    actionLabel = "????????? ????????",
+                                    onAction = vm::refreshAgents,
+                                    actionEnabled = !state.busy
+                                )
+                            }
+                            else -> {
+                                EmptyState(
+                                    icon = Icons.Default.Dns,
+                                    title = "??????? ???? ???",
+                                    body = "??? ?????? ??????: 1) ????????? CorePair-?????? ? ????????? ????? ?? ??????? ?????????????; 2) ??????? ? ??????? ?? ??????? ?????????; 3) ???????? ??? ?? ??????? ???????????? ? ??????????? ??? ? ??????? ?? ??????????; 4) ????????? ???? ? ??????? ??????????.",
+                                    actionLabel = "???????? ??????",
+                                    onAction = vm::refreshAgents,
+                                    actionEnabled = !state.busy
+                                )
+                            }
+                        }
                     }
                 }
             }
             else -> {
                 items(state.agents, key = { agentKey(it) }) { agent ->
-                    GlassPanel(title = agent.name.ifBlank { "Агент без имени" }) {
+                    GlassPanel(title = agent.name.ifBlank { "????? ??? ?????" }) {
                         val status = agent.status.ifBlank { "unknown" }
                         StatusBadge(
                             label = statusLabel(status),
@@ -593,13 +620,13 @@ fun AgentsScreen(state: AppUiState, vm: AppViewModel) {
                             icon = if (status.equals("online", true) || status.equals("active", true)) Icons.Default.CheckCircle else Icons.Default.Info
                         )
                         Spacer(Modifier.height(ItemSpacing))
-                        StatusLine("Платформа", agent.platform.ifBlank { "-" })
-                        StatusLine("Статус", statusLabel(status))
-                        StatusLine("ID агента", agent.id.ifBlank { "-" })
-                        if (!agent.client_version.isNullOrBlank()) StatusLine("Версия клиента", agent.client_version)
-                        if (agent.capabilities.isNotEmpty()) StatusLine("Возможности", agent.capabilities.joinToString(", "))
-                        if (!agent.paired_at.isNullOrBlank()) StatusLine("Привязан", agent.paired_at)
-                        if (!agent.last_seen_at.isNullOrBlank()) StatusLine("Последний контакт", agent.last_seen_at)
+                        StatusLine("?????????", agent.platform.ifBlank { "-" })
+                        StatusLine("??????", statusLabel(status))
+                        StatusLine("ID ??????", agent.id.ifBlank { "-" }, monospace = true)
+                        if (!agent.client_version.isNullOrBlank()) StatusLine("?????? ???????", agent.client_version)
+                        if (agent.capabilities.isNotEmpty()) StatusLine("???????????", agent.capabilities.joinToString(", "))
+                        if (!agent.paired_at.isNullOrBlank()) StatusLine("????????", formatIsoDateTime(agent.paired_at))
+                        if (!agent.last_seen_at.isNullOrBlank()) StatusLine("????????? ???????", formatIsoDateTime(agent.last_seen_at))
                     }
                 }
             }
@@ -624,7 +651,7 @@ fun StatusScreen(state: AppUiState, vm: AppViewModel) {
                 StatusLine("Статус", state.status.ifBlank { "Готово." })
                 StatusLine("Выполняется запрос", if (state.busy) "Да" else "Нет")
                 StatusLine("Последняя ошибка", state.lastError.ifBlank { "Нет" })
-                if (isAuthRequiredMessage(state.lastError)) {
+                if (state.phase == UiPhase.NEEDS_SIGN_IN || isAuthRequiredMessage(state.lastError)) {
                     Spacer(Modifier.height(ItemSpacing))
                     AuthRequiredBanner()
                 }
@@ -675,7 +702,7 @@ fun StatusScreen(state: AppUiState, vm: AppViewModel) {
                 StatusLine("Имя", state.savedDisplayName.ifBlank { "-" })
                 StatusLine("Режим сессии", state.savedMode.ifBlank { "-" })
                 StatusLine("Агентов в списке", state.agents.size.toString())
-                StatusLine("Последний код", state.pairCode.ifBlank { "-" })
+                StatusLine("Последний код", state.pairCode.ifBlank { "-" }, monospace = true)
                 StatusLine("Статус сопряжения", pairStatusLabel(state.pairStatus))
                 if (state.lastAgentsRefreshMs > 0L) {
                     StatusLine("Список обновлён", formatTime(state.lastAgentsRefreshMs))
@@ -695,7 +722,12 @@ fun StatusScreen(state: AppUiState, vm: AppViewModel) {
 }
 
 @Composable
-fun StatusLine(label: String, value: String) {
+fun StatusLine(
+    label: String,
+    value: String,
+    monospace: Boolean = false,
+    maxLines: Int = 3
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -713,6 +745,9 @@ fun StatusLine(label: String, value: String) {
             color = cpTextPrimary,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
+            fontFamily = if (monospace) FontFamily.Monospace else null,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1.1f)
         )
     }
@@ -952,6 +987,38 @@ private fun formatUptime(seconds: Long): String {
         m > 0 -> "${m} мин ${s} с"
         else -> "${s} с"
     }
+}
+
+private fun formatIsoDateTime(raw: String): String {
+    val value = raw.trim()
+    if (value.isBlank()) return "-"
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss.SSS",
+        "yyyy-MM-dd'T'HH:mm:ss",
+        "yyyy-MM-dd HH:mm:ss"
+    )
+    for (pattern in patterns) {
+        try {
+            val parser = SimpleDateFormat(pattern, Locale.US)
+            if (pattern.endsWith("'Z'")) {
+                parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }
+            val date = parser.parse(value)
+            if (date != null) {
+                val out = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+                out.timeZone = java.util.TimeZone.getDefault()
+                return out.format(date)
+            }
+        } catch (_: Throwable) {
+            // try next pattern
+        }
+    }
+    // Fallback: ??????? ???????? ???????? ? ?????????? ????
+    return value.replace('T', ' ').removeSuffix("Z").take(19).ifBlank { value }
 }
 
 private fun formatTime(ms: Long): String {

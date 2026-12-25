@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build and deploy Pages
+    name: Deploy docs to GitHub Pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
