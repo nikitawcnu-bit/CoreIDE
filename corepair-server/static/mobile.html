@@ -950,6 +950,48 @@
         return {};
       }
 
+      function hasSessionToken() {
+        return !!(state.session && state.session.token);
+      }
+
+      function isAuthError(e) {
+        if (!e) return false;
+        if (e.status === 401) return true;
+        const code = String((e.data && e.data.error) || e.code || '');
+        return code === 'missing_authorization' || code === 'invalid_token' || code === 'invalid_authorization';
+      }
+
+      function friendlyApiMessage(e, fallback) {
+        if (!e) return fallback || 'Неизвестная ошибка';
+        const code = String((e.data && e.data.error) || e.code || '');
+        const status = e.status;
+        if (status === 401 || code === 'missing_authorization' || code === 'invalid_token' || code === 'invalid_authorization') {
+          if (code === 'invalid_token') return 'Сессия недействительна или истекла. Войдите в аккаунт снова.';
+          return 'Нужен вход в аккаунт. Войдите, чтобы продолжить.';
+        }
+        if (code === 'invalid_credentials') return 'Неверный email или пароль.';
+        if (code === 'user_already_exists') return 'Пользователь с таким email уже зарегистрирован.';
+        if (code === 'agent_not_found') return 'Устройство не найдено. Обновите список.';
+        if (code === 'device_code_not_found') return 'Код не найден. Возможно, сервер был перезапущен. Создайте новый код.';
+        if (code === 'device_code_expired') return 'Срок действия кода истёк. Создайте новый код.';
+        if (code === 'refresh_not_supported') return 'Обновление токена доступно только при настройке Supabase.';
+        if (status === 0 || (e.name === 'TypeError' && !status)) return 'Не удалось подключиться к серверу. Проверьте адрес и сеть.';
+        if (e.data && e.data.message) return String(e.data.message);
+        if (e.message) return String(e.message);
+        return fallback || 'Произошла ошибка';
+      }
+
+      function applyAuthFailure(message) {
+        saveSession(null);
+        if (message) {
+          els.authResult.textContent = message;
+        }
+      }
+
+      function authRequiredMessage(targetText) {
+        return (targetText || 'Для этого действия') + ' нужно войти в аккаунт. Откройте раздел «Аккаунт» и выполните вход.';
+      }
+
       function fmtTime(iso) {
         if (!iso) return '-';
         try {
@@ -997,11 +1039,12 @@
         let data = null;
         try { data = text ? JSON.parse(text) : null; } catch { data = text ? { raw: text } : null; }
         if (!res.ok) {
-          const msg = (data && (data.message || data.error || data.detail))
-            ? (data.message || data.error || data.detail)
-            : ('HTTP ' + res.status);
+          const code = (data && (data.error || data.code)) ? String(data.error || data.code) : '';
+          const serverMsg = (data && (data.message || data.detail)) ? String(data.message || data.detail) : '';
+          const msg = serverMsg || code || ('HTTP ' + res.status);
           const err = new Error(msg);
           err.status = res.status;
+          err.code = code;
           err.data = data;
           throw err;
         }
@@ -1188,8 +1231,9 @@
           }
           saveSession(data);
           toast('Регистрация выполнена', 'ok');
+          await loadAgents(true).catch(() => {});
         } catch (e) {
-          els.authResult.textContent = 'Ошибка регистрации: ' + e.message;
+          els.authResult.textContent = 'Ошибка регистрации: ' + friendlyApiMessage(e, e.message);
           toast('Ошибка регистрации', 'bad');
         }
       }
@@ -1211,8 +1255,9 @@
           });
           saveSession(data);
           toast('Вход выполнен', 'ok');
+          await loadAgents(true).catch(() => {});
         } catch (e) {
-          els.authResult.textContent = 'Ошибка входа: ' + e.message;
+          els.authResult.textContent = 'Ошибка входа: ' + friendlyApiMessage(e, e.message);
           toast('Ошибка входа', 'bad');
         }
       }
@@ -1230,11 +1275,12 @@
           saveSession(next);
           toast('Профиль обновлён', 'ok');
         } catch (e) {
-          els.authResult.textContent = 'Ошибка: ' + e.message;
-          if (e.status === 401) {
-            saveSession(null);
-            toast('Сессия истекла', 'warn');
+          if (isAuthError(e)) {
+            applyAuthFailure(friendlyApiMessage(e));
+            toast('Сессия недействительна. Войдите снова.', 'warn');
+            await loadAgents(true).catch(() => {});
           } else {
+            els.authResult.textContent = 'Ошибка: ' + friendlyApiMessage(e, e.message);
             toast('Не удалось обновить профиль', 'bad');
           }
         }
@@ -1244,6 +1290,7 @@
         const s = state.session;
         if (!s || !s.token) {
           saveSession(null);
+          await loadAgents(true).catch(() => {});
           toast('Сессия уже очищена', 'ok');
           return;
         }
@@ -1257,6 +1304,7 @@
           // clear locally anyway
         }
         saveSession(null);
+        await loadAgents(true).catch(() => {});
         toast('Выход выполнен', 'ok');
       }
 
@@ -1437,13 +1485,20 @@
           toast('Введите код подтверждения', 'warn');
           return;
         }
+        if (!hasSessionToken()) {
+          const msg = authRequiredMessage('Для подтверждения кода привязки');
+          els.confirmResult.textContent = msg;
+          toast('Нужен вход в аккаунт', 'warn');
+          switchTab('account');
+          return;
+        }
         const deviceName = els.deviceName.value.trim() || defaultDeviceName();
         const platform = els.platform.value.trim() || defaultPlatform();
         els.confirmResult.textContent = 'Подтверждаем код...';
         try {
           const data = await apiFetch('/api/v1/pair/confirm', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
             body: JSON.stringify({ user_code: userCode, device_name: deviceName, platform: platform })
           });
           const agent = data.agent || {};
@@ -1462,7 +1517,13 @@
           toast('Код подтверждён', 'ok');
           await loadAgents(true);
         } catch (e) {
-          els.confirmResult.textContent = 'Ошибка подтверждения: ' + e.message;
+          if (isAuthError(e)) {
+            applyAuthFailure(friendlyApiMessage(e));
+            els.confirmResult.textContent = friendlyApiMessage(e) + ' Откройте раздел «Аккаунт», войдите и повторите подтверждение.';
+            toast('Нужен вход в аккаунт', 'warn');
+            return;
+          }
+          els.confirmResult.textContent = 'Ошибка подтверждения: ' + friendlyApiMessage(e, e.message);
           toast('Ошибка подтверждения', 'bad');
         }
       }
@@ -1519,16 +1580,30 @@
           btn.addEventListener('click', async () => {
             const id = btn.getAttribute('data-agent-revoke');
             if (!id) return;
+            if (!hasSessionToken()) {
+              toast('Нужен вход в аккаунт', 'warn');
+              switchTab('account');
+              return;
+            }
             const ok = window.confirm('Отключить устройство ' + id + '?');
             if (!ok) return;
             btn.disabled = true;
             btn.textContent = 'Отключение...';
             try {
-              await apiFetch('/api/v1/agents/' + encodeURIComponent(id), { method: 'DELETE' });
+              await apiFetch('/api/v1/agents/' + encodeURIComponent(id), {
+                method: 'DELETE',
+                headers: Object.assign({}, authHeaders())
+              });
               toast('Устройство отключено', 'ok');
               await loadAgents(true);
             } catch (e) {
-              toast('Не удалось отключить: ' + e.message, 'bad');
+              if (isAuthError(e)) {
+                applyAuthFailure(friendlyApiMessage(e));
+                toast('Сессия недействительна. Войдите снова.', 'warn');
+                await loadAgents(true);
+                return;
+              }
+              toast('Не удалось отключить: ' + friendlyApiMessage(e, e.message), 'bad');
               btn.disabled = false;
               btn.textContent = 'Отключить';
             }
@@ -1542,23 +1617,53 @@
         if (!silent) {
           els.agentsList.innerHTML = skeletonAgents();
         }
+        if (!hasSessionToken()) {
+          state.agents = [];
+          els.agentsBadge.textContent = 'Нужен вход';
+          els.agentsBadge.className = 'card-badge warn';
+          els.agentsList.innerHTML =
+            '<div class="empty">' +
+              '<div class="empty-title">Войдите в аккаунт</div>' +
+              '<div>' + escapeHtml(authRequiredMessage('Чтобы увидеть список устройств')) + '</div>' +
+              '<button class="btn small mt-12" id="btnAgentsGoAuth" type="button">Перейти к входу</button>' +
+            '</div>';
+          const goAuthBtn = document.getElementById('btnAgentsGoAuth');
+          if (goAuthBtn) goAuthBtn.addEventListener('click', () => switchTab('account'));
+          renderSummary();
+          return;
+        }
         try {
-          const data = await apiFetch('/api/v1/agents');
+          const data = await apiFetch('/api/v1/agents', {
+            headers: Object.assign({}, authHeaders())
+          });
           renderAgents((data && data.agents) || []);
           if (!silent) toast('Список агентов обновлён', 'ok');
         } catch (e) {
           const offline = isOffline();
-          els.agentsBadge.textContent = offline ? 'Нет сети' : 'Ошибка';
-          els.agentsBadge.className = 'card-badge bad';
+          const authErr = isAuthError(e);
+          if (authErr) {
+            applyAuthFailure(friendlyApiMessage(e));
+          }
+          els.agentsBadge.textContent = offline ? 'Нет сети' : (authErr ? 'Нужен вход' : 'Ошибка');
+          els.agentsBadge.className = 'card-badge ' + (offline ? 'bad' : 'warn');
+          const title = offline ? 'Нет подключения к сети' : (authErr ? 'Нужен вход в аккаунт' : 'Не удалось загрузить список');
+          const msg = offline
+            ? 'Проверьте интернет и попробуйте снова.'
+            : (authErr ? friendlyApiMessage(e) + ' Откройте раздел «Аккаунт» и войдите заново.' : friendlyApiMessage(e, 'Не удалось загрузить список устройств.'));
           els.agentsList.innerHTML =
             '<div class="empty">' +
-              '<div class="empty-title">' + (offline ? 'Нет подключения к сети' : 'Не удалось загрузить список') + '</div>' +
-              '<div>' + escapeHtml(offline ? 'Проверьте интернет и попробуйте снова.' : e.message) + '</div>' +
-              '<button class="btn secondary small" id="btnAgentsRetry" type="button">Повторить</button>' +
+              '<div class="empty-title">' + escapeHtml(title) + '</div>' +
+              '<div>' + escapeHtml(msg) + '</div>' +
+              '<div class="row mt-12">' +
+                (authErr ? '<button class="btn small" id="btnAgentsGoAuth" type="button">Перейти к входу</button>' : '') +
+                '<button class="btn secondary small" id="btnAgentsRetry" type="button">Повторить</button>' +
+              '</div>' +
             '</div>';
           const retryBtn = document.getElementById('btnAgentsRetry');
           if (retryBtn) retryBtn.addEventListener('click', () => { loadAgents(false); });
-          if (!silent) toast(offline ? 'Нет подключения к сети' : 'Не удалось загрузить агентов', 'bad');
+          const goAuthBtn = document.getElementById('btnAgentsGoAuth');
+          if (goAuthBtn) goAuthBtn.addEventListener('click', () => switchTab('account'));
+          if (!silent) toast(offline ? 'Нет подключения к сети' : (authErr ? 'Нужен вход в аккаунт' : 'Не удалось загрузить агентов'), authErr ? 'warn' : 'bad');
         }
       }
 
@@ -1599,9 +1704,10 @@
           method: method,
           params: params || {}
         };
+        const headers = Object.assign({ 'Content-Type': 'application/json' }, authHeaders());
         return await apiFetch('/mcp', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: headers,
           body: JSON.stringify(body)
         });
       }

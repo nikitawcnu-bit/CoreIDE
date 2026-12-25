@@ -1,4 +1,4 @@
-﻿package com.coreide.corepair.data
+package com.coreide.corepair.data
 
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -72,10 +72,11 @@ class CorePairApi {
 
     suspend fun me(serverUrl: String, token: String): Result<UserPublic> = withContext(Dispatchers.IO) {
         runCatching {
+            val bearer = requireToken(token)
             requestJson(
                 request = Request.Builder()
                     .url(base(serverUrl) + "/api/v1/auth/me")
-                    .header("Authorization", "Bearer $token")
+                    .header("Authorization", "Bearer $bearer")
                     .get()
                     .build(),
                 adapter = moshi.adapter(UserPublic::class.java),
@@ -87,10 +88,11 @@ class CorePairApi {
 
     suspend fun logout(serverUrl: String, token: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
+            val bearer = requireToken(token)
             requestNoBody(
                 request = Request.Builder()
                     .url(base(serverUrl) + "/api/v1/auth/logout")
-                    .header("Authorization", "Bearer $token")
+                    .header("Authorization", "Bearer $bearer")
                     .post("{}".toRequestBody(jsonMedia))
                     .build(),
                 allowRetry = true // идемпотентно
@@ -98,10 +100,23 @@ class CorePairApi {
         }.mapFailure()
     }
 
-    suspend fun listAgents(serverUrl: String): Result<AgentsResponse> = withContext(Dispatchers.IO) {
+    /**
+     * Список агентов (защищённый endpoint, owner Bearer token).
+     * token по умолчанию берётся из SessionStore.lastKnownToken() для обратной совместимости
+     * со старыми вызовами listAgents(serverUrl).
+     */
+    suspend fun listAgents(
+        serverUrl: String,
+        token: String = SessionStore.lastKnownToken()
+    ): Result<AgentsResponse> = withContext(Dispatchers.IO) {
         runCatching {
+            val bearer = requireToken(token)
             requestJson(
-                request = Request.Builder().url(base(serverUrl) + "/api/v1/agents").get().build(),
+                request = Request.Builder()
+                    .url(base(serverUrl) + "/api/v1/agents")
+                    .header("Authorization", "Bearer $bearer")
+                    .get()
+                    .build(),
                 adapter = moshi.adapter(AgentsResponse::class.java),
                 emptyMessage = "Сервер вернул пустой список агентов.",
                 allowRetry = true,
@@ -137,7 +152,7 @@ class CorePairApi {
                         .build(),
                     adapter = moshi.adapter(PairPollResponse::class.java),
                     emptyMessage = "Сервер вернул пустой ответ статуса пары.",
-                    allowRetry = true // опрос безопасен для повтора
+                    allowRetry = true // безопасен для повтора
                 )
             }.mapFailure()
         }
@@ -152,6 +167,19 @@ class CorePairApi {
                 allowRetry = false // не дублируем вход/регистрацию
             )
         }.mapFailure()
+    }
+
+    private fun requireToken(token: String): String {
+        val trimmed = token.trim()
+        if (trimmed.isBlank()) {
+            throw CorePairApiException(
+                ApiErrorKind.UNAUTHORIZED,
+                "Нужна авторизация. Войдите в аккаунт заново.",
+                httpCode = 401,
+                requiresReauth = true
+            )
+        }
+        return trimmed
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -186,7 +214,7 @@ class CorePairApi {
         } catch (e: Throwable) {
             throw CorePairApiException(
                 ApiErrorKind.PROTOCOL,
-                "Не удалось разобрать ответ сервера. Попробуйте обновить приложение или проверить сервер.",
+                "Не удалось разобрать ответ сервера. Попробуйте обновить приложение или проверьте сервер.",
                 cause = e
             )
         }
@@ -203,14 +231,14 @@ class CorePairApi {
             try {
                 return executeOnce(request)
             } catch (e: CorePairApiException) {
-                // HTTP/протокольные ошибки не ретраим (кроме явно временных 429/5xx? нет, чтобы не дублировать).
+                // HTTP/протокол ошибки не повторяем.
                 throw e
             } catch (e: Throwable) {
                 val mapped = asNetworkException(e)
                 lastNetworkError = mapped
                 val transient = isTransientNetworkError(e)
                 if (!allowRetry || !transient || attempt >= attempts) throw mapped
-                // короткая пауза перед одной повторной попыткой
+                // Короткая пауза перед повторной попыткой.
                 try {
                     Thread.sleep(350)
                 } catch (_: InterruptedException) {
@@ -235,9 +263,9 @@ class CorePairApi {
     private fun isTransientNetworkError(t: Throwable): Boolean {
         return when (t) {
             is SocketTimeoutException -> true
-            is InterruptedIOException -> true // таймауты OkHttp часто сюда попадают
+            is InterruptedIOException -> true // таймаут OkHttp или обрыв соединения
             is ConnectException -> true
-            is UnknownHostException -> false // повтор не поможет мгновенно, но это тоже сеть; оставим без ретрая
+            is UnknownHostException -> false // DNS не резолвится — повтор бесполезен
             is IOException -> true
             else -> false
         }
@@ -253,17 +281,17 @@ class CorePairApi {
             )
             is SocketTimeoutException -> CorePairApiException(
                 ApiErrorKind.TIMEOUT,
-                "Сервер не ответил вовремя. Проверьте сеть или состояние сервера и попробуйте снова.",
+                "Сервер не ответил вовремя. Проверьте URL или состояние сервера и попробуйте снова.",
                 cause = t
             )
             is InterruptedIOException -> CorePairApiException(
                 ApiErrorKind.TIMEOUT,
-                "Сервер не ответил вовремя. Проверьте сеть или состояние сервера и попробуйте снова.",
+                "Сервер не ответил вовремя. Проверьте URL или состояние сервера и попробуйте снова.",
                 cause = t
             )
             is ConnectException -> CorePairApiException(
                 ApiErrorKind.NETWORK,
-                "Не удаётся подключиться к серверу. Проверьте, запущен ли CorePair и верный ли адрес.",
+                "Не удалось подключиться к серверу. Проверьте, запущен ли CorePair и верен ли адрес.",
                 cause = t
             )
             is IOException -> CorePairApiException(
@@ -294,12 +322,12 @@ class CorePairApi {
         }
 
         val baseMessage = when (code) {
-            400 -> "Некорректный запрос."
-            401 -> "Нужна авторизация. Войдите в аккаунт заново."
+            400 -> "Неверный запрос."
+            401 -> "Нужна авторизация. Войдите в аккаунт снова."
             403 -> "Доступ запрещён."
             404 -> "Не найдено. Проверьте адрес сервера."
             408 -> "Время ожидания истекло. Попробуйте снова."
-            409 -> "Конфликт данных. Возможно, такие данные уже используются."
+            409 -> "Конфликт данных. Возможно, такой аккаунт уже существует."
             422 -> "Не удалось проверить данные. Проверьте введённые значения."
             429 -> "Слишком много запросов. Подождите немного и попробуйте снова."
             in 500..599 -> "Ошибка сервера ($code). Попробуйте позже."
@@ -309,13 +337,18 @@ class CorePairApi {
         val safeDetail = sanitizeDetail(rawDetail)
         val msg = when {
             safeDetail == null -> baseMessage
-            // Сохраняем маркер "expired" для совместимости с существующей логикой UI.
+            // Сохраняем маркер "expired" для совместимости с текущей логикой UI.
             safeDetail.contains("expired", ignoreCase = true) && !baseMessage.contains("expired", ignoreCase = true) ->
                 "$baseMessage Срок действия кода истёк (expired)."
             else -> "$baseMessage $safeDetail"
         }
 
-        return CorePairApiException(kind = kind, userMessage = msg, httpCode = code)
+        return CorePairApiException(
+            kind = kind,
+            userMessage = msg,
+            httpCode = code,
+            requiresReauth = code == 401
+        )
     }
 
     private fun extractServerDetail(body: String): String? {
@@ -330,18 +363,18 @@ class CorePairApi {
 
     /**
      * Оставляем только короткий безопасный текст для UI.
-     * Не пропускаем многострочные/HTML ответы целиком.
+     * Не пропускаем технические/HTML ответы целиком.
      */
     private fun sanitizeDetail(detail: String?): String? {
         if (detail.isNullOrBlank()) return null
         val oneLine = detail.replace(Regex("\\s+"), " ").trim()
         if (oneLine.isBlank()) return null
-        // Не показываем HTML/длинные трассировки.
+        // Не показываем HTML/страницу целиком.
         if (oneLine.startsWith("<!DOCTYPE", ignoreCase = true) || oneLine.startsWith("<html", ignoreCase = true)) {
             return null
         }
         val trimmed = oneLine.take(160)
-        // Если сервер вернул тот же общий текст, не дублируем.
+        // Если сервер отдал нечитабельный текст, не дублируем.
         return trimmed
     }
 
@@ -357,13 +390,20 @@ class CorePairApi {
             return when (t) {
                 is CorePairApiException -> t.userMessage
                 is UnknownHostException -> "Не удалось найти сервер. Проверьте адрес и подключение к интернету."
-                is SocketTimeoutException -> "Сервер не ответил вовремя. Проверьте сеть или состояние сервера и попробуйте снова."
-                is InterruptedIOException -> "Сервер не ответил вовремя. Проверьте сеть или состояние сервера и попробуйте снова."
-                is ConnectException -> "Не удаётся подключиться к серверу. Проверьте, запущен ли CorePair и верный ли адрес."
+                is SocketTimeoutException -> "Сервер не ответил вовремя. Проверьте URL или состояние сервера и попробуйте снова."
+                is InterruptedIOException -> "Сервер не ответил вовремя. Проверьте URL или состояние сервера и попробуйте снова."
+                is ConnectException -> "Не удалось подключиться к серверу. Проверьте, запущен ли CorePair и верен ли адрес."
                 is IOException -> "Ошибка сети. Проверьте подключение к интернету."
                 else -> t.message?.takeIf { it.isNotBlank() } ?: "Неожиданная ошибка. Попробуйте ещё раз."
             }
         }
+
+        /** Сигнал для UI: ошибка означает, что нужна повторная авторизация. */
+        fun requiresReauth(t: Throwable): Boolean {
+            return when (t) {
+                is CorePairApiException -> t.requiresReauth || t.kind == ApiErrorKind.UNAUTHORIZED
+                else -> false
+            }
+        }
     }
 }
-

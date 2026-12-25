@@ -313,9 +313,7 @@ Scope: read-only audit of .github/workflows/{release.yml,android.yml,pages.yml} 
 - No code files changed.
 
 ## 2026-04-04 - R3 Brand/Visual (subagent)
-- �������� ����� docs/agent-reports/r3-brand-visual.md: ���������� ������� CoreIDE "�������, �� �� AI".
-- ������� ��������, �������/������� ����� (�����/�������), ����������� (Inter + JetBrains Mono), ����������/�����, ������ (outline 1.5px), ������� ���������� � do/don't �������.
-- ���/��� �� ������; �������� �� ������������ docs/BRAND.md � docs/DESIGN_SYSTEM.md.
+- [запись повреждена, восстановлена из легаси] (тема: brand/visual, см. docs/agent-reports/r3-brand-visual.md)
 
 ## 2026-04-04 - Public roadmap (subagent, r3d)
 - Added `docs/agent-reports/r3d-roadmap-public.md` (RU): public-facing roadmap in "Сделано / Делаем / Потом" format.
@@ -494,7 +492,7 @@ equest_id), safe fields, retention/sharing checklist.
 - No code changes, no git commands.
 ## 2026-12-24 - Site nav/footer proposal (subagent, r3d)
 - Added docs/agent-reports/r3d-site-nav-footer.md (RU): ideal header/footer spec for CoreIDE product site.
-- Recommendations (grounded in current docs/index.html): add ������������ to nav, make ������� the primary CTA, keep GitHub secondary; compact mobile menu for narrow screens; footer expanded with Product/Resources/Project links + copyright/license.
+- Recommendations (grounded in current docs/index.html): add [уточнено] to nav, make [уточнено] the primary CTA, keep GitHub secondary; compact mobile menu for narrow screens; footer expanded with Product/Resources/Project links + copyright/license.
 - No code edits. No git commands.
 
 ## 2026-12-24 - R3D Error/empty states catalog (subagent)
@@ -551,9 +549,7 @@ ole=tablist/tab/tabpanel, ria-selected/controls).
 - No code files changed. No git commands.
 
 ## 2026-12-24 - Release notes template (subagent, r3e)
-- �������� docs/agent-reports/r3e-release-notes-template.md (RU): ������ �������� ������� ��� ����� 1.0.x.
-- ��������: ������ GitHub Release, ���������� ������ ����� 1.0.x, ���� ��� CHANGELOG.md (Keep a Changelog), ������� ����� �����������, ������� ������������ (desktop/CorePair/mobile/Android, ����������� MVP, ���������/checksums).
-- ��� ��������� ����. ������� git �� �����������.
+- [запись повреждена, восстановлена из легаси] (тема: шаблон release notes, см. docs/agent-reports/r3e-release-notes-template.md)
 
 ## 2026-12-24 - R3F Screenshots backlog (subagent)
 - Added docs/agent-reports/r3f-screenshots-backlog.md (RU): backlog of screenshot/demo materials for desktop/CorePair mobile web/Android/landing.
@@ -788,3 +784,8 @@ ikitawcnu-bit/CoreIDE); критичный mismatch лицензии (LICENSE/RE
 - Structure: clear hero + honest status badge, 3 CTAs (Download release / Build from source / Docs), product mockup blocks (CSS-only, labeled as UI mockup), features, CorePair section with run commands, status table (honest MVP/WIP), mobile/web+Android block, download/build cards, docs links, footer.
 - Copy: Russian, factual, no hype; honest about active development and MVP state.
 - Checks: UTF-8 valid, no literal \uXXXX sequences, no emoji, no external font/CDN/script/style links, no gradients. Only docs/index.html changed (+ this note). No git commands.
+## 2026-12-25 - Round 4 (waves 1-2, summary)
+- Волна 1 (subagents r4-01..r4-10): desktop glass/tokens, site glass, mobile web, README, spec/arch, CI, android UI, server core, design system, main tokens. Отчёты: `docs/agent-reports/r4-01-liquid-glass-desktop.md` ... `r4-10-design-system.md`.
+- Волна 2 (subagents r4-11..r4-20): main tokens pass2, theme a11y, server routes, server core+infra, android data, android chrome, editor docs, corepair docs, site pass2, QA audit. Отчёты: `docs/agent-reports/r4-11-main-tokens.md` ... `r4-20-qa-audit.md`.
+- Статус: изменения вносились по владельцам файлов (без git commit со стороны субагентов); сводные артефакты — в `docs/agent-reports/r4-*.md`.
+- Примечание: этот файл (TEAM_NOTES.md) очищен от символов замены U+FFFD (легаси-повреждения) в раунде 4; нечитаемые фрагменты помечены как «[запись повреждена, восстановлена из легаси]».

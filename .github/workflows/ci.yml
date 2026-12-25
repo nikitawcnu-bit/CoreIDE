@@ -78,3 +78,185 @@ jobs:
       - name: Cargo check (corepair-server)
         working-directory: corepair-server
         run: cargo check --locked --all-targets
+
+  clippy:
+    name: Rust clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            corepair-server -> target
+          cache-on-failure: true
+
+      - name: Install Linux dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libgtk-3-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxkbcommon-dev \
+            libssl-dev
+
+      - name: Cargo clippy (workspace root)
+        run: cargo clippy --locked --all-targets
+
+      - name: Cargo clippy (corepair-server)
+        working-directory: corepair-server
+        run: cargo clippy --locked --all-targets
+
+  repo-sanity:
+    name: Repo sanity gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Secret pattern scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Patterns are split to avoid self-matching this workflow file.
+          p_sb_secret="sb_""secret_"
+          p_sb_publishable="sb_""publishable_"
+          p_ghp="gh""p_"
+          p_sk="sk""-"
+          echo "Scanning tracked files for secret/token patterns..."
+          if git grep -nI -F \
+            -e "$p_sb_secret" \
+            -e "$p_sb_publishable" \
+            -e "$p_ghp" \
+            -e "$p_sk" \
+            -- ':!docs/agent-reports/*' ':!target' ':!node_modules'; then
+            echo "::error::Potential secret/token pattern found (see matches above)."
+            exit 1
+          fi
+          echo "OK: no secret/token patterns found."
+
+      - name: UTF-8 and U+FFFD check (key files)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+
+          targets = []
+          for root, _, files in os.walk('src'):
+              for fn in files:
+                  if fn.endswith('.rs'):
+                      targets.append(os.path.join(root, fn))
+          for root, _, files in os.walk('corepair-server/src'):
+              for fn in files:
+                  if fn.endswith('.rs'):
+                      targets.append(os.path.join(root, fn))
+          for root, _, files in os.walk('corepair-server/static'):
+              for fn in files:
+                  targets.append(os.path.join(root, fn))
+          for fn in ('Cargo.toml', 'Cargo.lock', 'corepair-server/Cargo.toml', 'corepair-server/Cargo.lock', 'README.md', 'docs/index.html', 'docs/mockup.html'):
+              if os.path.exists(fn):
+                  targets.append(fn)
+          for wf in sorted(os.listdir('.github/workflows')):
+              if wf.endswith(('.yml', '.yaml')):
+                  targets.append(os.path.join('.github/workflows', wf))
+          for root, dirs, files in os.walk('android'):
+              dirs[:] = [d for d in dirs if d not in {'.gradle', 'build'}]
+              for fn in files:
+                  if fn.endswith(('.kt', '.kts', '.xml', '.gradle', '.properties', '.yml', '.yaml', '.json', '.pro')):
+                      targets.append(os.path.join(root, fn))
+
+          bad = []
+          checked = 0
+          for p in sorted(set(targets)):
+              data = open(p, 'rb').read()
+              try:
+                  text = data.decode('utf-8')
+              except UnicodeDecodeError as e:
+                  bad.append(f'{p}: not valid UTF-8: {e}')
+                  continue
+              if '\uFFFD' in text:
+                  for i, line in enumerate(text.splitlines(), 1):
+                      if '\uFFFD' in line:
+                          bad.append(f'{p}:{i}: contains U+FFFD replacement character')
+                          break
+              checked += 1
+
+          print(f'Checked {checked} key files for UTF-8/U+FFFD.')
+          if bad:
+              print('FAIL:')
+              for b in bad:
+                  print(' -', b)
+              sys.exit(1)
+          print('OK: all checked files are valid UTF-8 and contain no U+FFFD.')
+          PY
+
+      - name: HTML smoke parse (python html.parser)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import sys
+
+          # Minimal structural smoke check (lenient parser, not full HTML validation).
+          html_files = [
+              Path('docs/index.html'),
+              Path('docs/mockup.html'),
+              Path('corepair-server/static/mobile.html'),
+          ]
+
+          class SmokeParser(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=False)
+                  self.errors = []
+              def error(self, message):
+                  self.errors.append(message)
+
+          bad = []
+          for p in html_files:
+              data = p.read_bytes()
+              try:
+                  text = data.decode('utf-8')
+              except UnicodeDecodeError as e:
+                  bad.append(f'{p}: not UTF-8: {e}')
+                  continue
+              parser = SmokeParser()
+              try:
+                  parser.feed(text)
+                  parser.close()
+              except Exception as e:
+                  bad.append(f'{p}: html.parser error: {e}')
+                  continue
+              lower = text.lower()
+              for tag in ('<!doctype html', '<html', '<head', '<body'):
+                  if tag not in lower:
+                      bad.append(f'{p}: missing required tag/doctype marker: {tag}')
+              if parser.errors:
+                  for err in parser.errors:
+                      bad.append(f'{p}: {err}')
+
+          print(f'Checked {len(html_files)} HTML files (smoke parse).')
+          if bad:
+              print('FAIL:')
+              for b in bad:
+                  print(' -', b)
+              sys.exit(1)
+          print('OK: HTML smoke parse passed.')
+          PY

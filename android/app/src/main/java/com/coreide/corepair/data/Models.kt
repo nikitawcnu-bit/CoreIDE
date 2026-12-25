@@ -1,9 +1,9 @@
-﻿package com.coreide.corepair.data
+package com.coreide.corepair.data
 
 /**
- * Серверные модели.
- * Все поля имеют значения по умолчанию, чтобы парсинг не падал при отсутствии
- * отдельных полей в ответе сервера. Неизвестные поля игнорируются настройкой Moshi.
+ * Модели серверного API.
+ * Поля имеют значения по умолчанию, чтобы парсинг не падал при добавлении
+ * отдельных полей в ответах сервера. Неизвестные поля игнорируются Moshi (lenient).
  */
 data class UserPublic(
     val id: String = "",
@@ -29,6 +29,7 @@ data class HealthResponse(
     val status: String = "",
     val service: String = "",
     val version: String = "",
+    val time: String = "",
     val uptime_seconds: Long = 0,
     val auth_mode: String = "",
     val supabase_configured: Boolean = false
@@ -41,6 +42,7 @@ data class AgentDevice(
     val paired_at: String? = null,
     val last_seen_at: String? = null,
     val status: String = "",
+    val last_heartbeat_at: String? = null,
     val client_version: String? = null,
     val capabilities: List<String> = emptyList()
 )
@@ -69,7 +71,7 @@ data class ApiErrorResponse(
     val message: String? = null
 )
 
-/** Типизированная категория ошибок API/сети для понятной обработки в UI. */
+/** Категории ошибок API/сети для понятной обработки в UI. */
 enum class ApiErrorKind {
     NETWORK,      // нет сети / DNS / соединение
     TIMEOUT,      // таймаут
@@ -80,17 +82,19 @@ enum class ApiErrorKind {
     CONFLICT,     // 409
     RATE_LIMIT,   // 429
     SERVER,       // 5xx
-    PROTOCOL,     // неожиданный ответ/парсинг
+    PROTOCOL,     // некорректный ответ/парсинг
     UNKNOWN
 }
 
 /**
- * Типизированная ошибка CorePair API с понятным сообщением для пользователя.
- * Сообщение [userMessage] безопасно показывать в UI (без секретов).
+ * Нормализованная ошибка CorePair API с понятным сообщением для пользователя.
+ * [userMessage] безопасно показывать в UI (без секретов).
+ * [requiresReauth] — сигнал UI/VM: нужна повторная авторизация.
  */
 class CorePairApiException(
     val kind: ApiErrorKind,
     val userMessage: String,
     val httpCode: Int? = null,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    val requiresReauth: Boolean = false
 ) : Exception(userMessage, cause)

@@ -323,6 +323,8 @@
         <li><a href="#features">Возможности</a></li>
         <li><a href="#corepair">CorePair</a></li>
         <li><a href="#status">Статус</a></li>
+        <li><a href="#roadmap">Планы</a></li>
+        <li><a href="#faq">FAQ</a></li>
         <li><a href="#download">Скачать</a></li>
         <li><a href="#docs">Документация</a></li>
         <li><a class="nav-gh" href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a></li>
@@ -342,9 +344,9 @@
             <a class="btn btn-secondary" href="#download">Собрать из исходников</a>
             <a class="btn btn-secondary" href="#docs">Документация</a>
           </div>
-          <div class="status-line" role="note">
+                    <div class="status-line" role="note">
             <span class="status-dot" aria-hidden="true"></span>
-            <span><strong>Честный статус:</strong> проект в активной разработке. Десктопный редактор и CorePair уже запускаются; часть функций ещё в стадии MVP.</span>
+            <span><strong>Честный статус:</strong> десктопный MVP и CorePair (сервер, страница <span class="mono">/mobile</span>, Android-компаньон) уже запускаются. LSP, git-интеграция и запуск задач в терминале — в разработке.</span>
           </div>
           <ul class="meta-row" aria-label="Кратко о проекте">
             <li><span class="k">Язык</span> Rust</li>
@@ -567,8 +569,8 @@ http://127.0.0.1:8787/mobile</code></pre>
       <section class="section" id="status" aria-labelledby="status-title">
         <div class="section-head">
           <p class="eyebrow">Статус</p>
-          <h2 id="status-title">Что уже есть, а что ещё в работе</h2>
-          <p class="sub">Проект развивается открыто. Ниже — короткая и честная сводка по основным частям репозитория на момент публикации этой страницы.</p>
+          <h2 id="status-title">Что уже работает, а что ещё в работе</h2>
+          <p class="sub">Короткая сводка по основным частям репозитория. Без маркетинга: только то, что подтверждается кодом и документацией.</p>
         </div>
         <div class="card">
           <div class="table-wrap" role="region" aria-label="Таблица статуса компонентов" tabindex="0">
@@ -584,32 +586,76 @@ http://127.0.0.1:8787/mobile</code></pre>
               <tr>
                 <td><strong>CoreIDE Desktop</strong></td>
                 <td><span class="badge ok">Рабочий MVP</span></td>
-                <td class="col-note">Редактор, файлы, базовая навигация и сборка через Cargo.</td>
+                <td class="col-note">Редактор, проект и файлы, поиск по текущему файлу, палитра команд, темы, подсветка синтаксиса, настройки. Терминальная панель пока заглушка.</td>
               </tr>
               <tr>
                 <td><strong>CorePair Server</strong></td>
-                <td><span class="badge wip">В разработке</span></td>
-                <td class="col-note">HTTP API, pairing, MCP и мобильная веб-панель уже есть; hardening продолжается.</td>
+                <td><span class="badge ok">Рабочий MVP</span></td>
+                <td class="col-note">HTTP API, pairing, MCP, страница <span class="mono">/mobile</span>. Auth: local или Supabase. Состояние в памяти, без production-hardening.</td>
               </tr>
               <tr>
-                <td><strong>Мобильная веб-панель</strong></td>
-                <td><span class="badge wip">В разработке</span></td>
-                <td class="col-note">Доступна по адресу <span class="mono">/mobile</span> на запущенном CorePair.</td>
+                <td><strong>Мобильная веб-страница</strong></td>
+                <td><span class="badge ok">Рабочий MVP</span></td>
+                <td class="col-note">Отдаётся сервером на <span class="mono">/mobile</span> и работает с реальным API: статус, вход, pairing, агенты.</td>
               </tr>
               <tr>
                 <td><strong>Android companion</strong></td>
-                <td><span class="badge wip">Скелет / MVP</span></td>
-                <td class="col-note">Нативное приложение на Kotlin + Compose развивается отдельно от веб-панели.</td>
+                <td><span class="badge wip">Каркас MVP</span></td>
+                <td class="col-note">Отдельный Gradle-проект (Kotlin + Compose): URL сервера, auth, pairing, список агентов. Собирается и проверяется отдельно.</td>
               </tr>
               <tr>
-                <td><strong>Аккаунты / Supabase</strong></td>
-                <td><span class="badge plan">Опционально</span></td>
-                <td class="col-note">Для локальной разработки достаточно режима local. Supabase подключается при необходимости.</td>
+                <td><strong>Сайт и документация</strong></td>
+                <td><span class="badge ok">Актуально</span></td>
+                <td class="col-note">Эта страница и папка <span class="mono">docs/</span> описывают текущее состояние репозитория.</td>
+              </tr>
+              <tr>
+                <td><strong>LSP, git, задачи в терминале</strong></td>
+                <td><span class="badge plan">В разработке</span></td>
+                <td class="col-note">Подсветка синтаксиса уже есть. LSP-диагностика/переходы, git-интеграция, поиск по проекту и реальный запуск задач в терминале пока не реализованы.</td>
               </tr>
             </tbody>
           </table>
           </div>
         </div>
+      </section>
+
+      <section class="section" id="roadmap" aria-labelledby="roadmap-title">
+        <div class="section-head">
+          <p class="eyebrow">Что дальше</p>
+          <h2 id="roadmap-title">Ближайшие направления</h2>
+          <p class="sub">Без обещаний по срокам. Приоритет — то, что делает ежедневную работу в редакторе надёжнее.</p>
+        </div>
+        <div class="grid">
+          <article class="card">
+            <span class="card-label wip">В разработке</span>
+            <h3>Удобнее для кода</h3>
+            <p>Встроенный терминал с реальными задачами, интеграция с git и поиск по всему проекту — то, чего сейчас не хватает для полного цикла.</p>
+            <ul class="fact-list">
+              <li><strong>Терминал</strong> — запуск команд и задач вместо заглушки.</li>
+              <li><strong>Git</strong> — статус, диффы и базовые операции в интерфейсе.</li>
+              <li><strong>Поиск по проекту</strong> — не только по открытому файлу.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="card-label plan">Дальше</span>
+            <h3>Понимание кода</h3>
+            <p>Подсветка синтаксиса уже есть. Следующий шаг — LSP: диагностика, переходы и подсказки там, где это действительно помогает.</p>
+            <ul class="fact-list">
+              <li><strong>LSP</strong> — диагностика, go-to-definition, подсказки.</li>
+              <li><strong>Аккуратно</strong> — только когда это не утяжеляет редактор.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="card-label plan">Дальше</span>
+            <h3>Связка устройств</h3>
+            <p>CorePair и компаньоны полезнее, когда основной десктопный сценарий стабилен. Фокус — понятный pairing, понятные статусы и безопасные настройки по умолчанию.</p>
+            <ul class="fact-list">
+              <li><strong>CorePair</strong> — устойчивые сессии и прозрачные действия.</li>
+              <li><strong>Компаньоны</strong> — удобный статус и управление с телефона.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
       </section>
 
       <section class="section" id="mobile" aria-labelledby="mobile-title">
@@ -638,6 +684,36 @@ http://127.0.0.1:8787/mobile</code></pre>
               <li><strong>Тот же сервер CorePair</strong> и те же сценарии подключения.</li>
               <li><strong>Статус:</strong> активная разработка, интерфейс и API уточняются.</li>
             </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="faq" aria-labelledby="faq-title">
+        <div class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2 id="faq-title">Короткие ответы</h2>
+          <p class="sub">Основное перед первым запуском.</p>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Что такое CoreIDE?</h3>
+            <p>Настольная IDE на Rust (eframe/egui) для повседневной работы с кодом: проект, редактор, поиск по файлу, настройки. Исходный код открыт.</p>
+          </article>
+          <article class="card">
+            <h3>Что такое CorePair?</h3>
+            <p>Отдельный сервер рядом с IDE. Даёт HTTP API, страницу <span class="mono">/mobile</span>, pairing устройств и MCP-эндпоинт для инструментов.</p>
+          </article>
+          <article class="card">
+            <h3>Сколько стоит?</h3>
+            <p>Бесплатно. Проект распространяется под лицензией Apache-2.0, исходный код доступен на GitHub.</p>
+          </article>
+          <article class="card">
+            <h3>Какие системные требования?</h3>
+            <p>Windows или Linux для десктопа. Для сборки из исходников нужен Rust toolchain (stable). Android-компаньон собирается отдельно через Gradle.</p>
+          </article>
+          <article class="card">
+            <h3>Где исходный код?</h3>
+            <p>На GitHub: <a href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">github.com/nikitawcnu-bit/CoreIDE</a>. Там же релизы, issues и документация.</p>
           </article>
         </div>
       </section>
@@ -726,6 +802,8 @@ http://127.0.0.1:8787/mobile</code></pre>
         <p>Локальная IDE на Rust. Открытый исходный код, отдельный сервер CorePair и честный статус разработки.</p>
       </div>
       <div class="footer-links" aria-label="Ссылки">
+        <a href="#roadmap">Планы</a>
+        <a href="#faq">FAQ</a>
         <a href="https://github.com/nikitawcnu-bit/CoreIDE" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/nikitawcnu-bit/CoreIDE/releases" target="_blank" rel="noopener noreferrer">Релизы</a>
         <a href="https://github.com/nikitawcnu-bit/CoreIDE/blob/main/docs/COREPAIR.md" target="_blank" rel="noopener noreferrer">CorePair</a>

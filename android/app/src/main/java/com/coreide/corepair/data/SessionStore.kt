@@ -1,4 +1,4 @@
-﻿package com.coreide.corepair.data
+package com.coreide.corepair.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-// Приватное хранилище приложения (app-private DataStore). Токены/коды не логируются.
+// Приватное хранилище приложения (app-private DataStore). Токены/сессия не логируются.
 private val Context.dataStore by preferencesDataStore(name = "corepair_session")
 
 class SessionStore(private val context: Context) {
@@ -28,7 +28,13 @@ class SessionStore(private val context: Context) {
         .safe()
         .map { it[serverUrlKey]?.trimEnd('/').orEmpty().ifBlank { DEFAULT_SERVER_URL } }
 
-    val token: Flow<String> = context.dataStore.data.safe().map { it[tokenKey].orEmpty() }
+    // Кэшируем последний известный токен в памяти процесса, чтобы API-слой мог
+    // прикладывать owner Bearer-токен к защищённым запросам без изменения сигнатур.
+    val token: Flow<String> = context.dataStore.data.safe().map {
+        val value = it[tokenKey].orEmpty()
+        cachedToken = value
+        value
+    }
     val email: Flow<String> = context.dataStore.data.safe().map { it[emailKey].orEmpty() }
     val displayName: Flow<String> = context.dataStore.data.safe().map { it[displayNameKey].orEmpty() }
     val mode: Flow<String> = context.dataStore.data.safe().map { it[modeKey].orEmpty() }
@@ -43,16 +49,18 @@ class SessionStore(private val context: Context) {
     }
 
     suspend fun saveSession(auth: AuthResponse) {
-        // Важно: не логируем token/refresh_token и не отдаём их наружу сверх необходимого.
+        // Важно: не логируем token/refresh_token и не отдаём их дальше сохранённого состояния.
+        val tokenValue = auth.token.trim()
+        val refresh = auth.refresh_token?.trim().orEmpty()
         context.dataStore.edit { prefs ->
-            prefs[tokenKey] = auth.token.trim()
-            val refresh = auth.refresh_token?.trim().orEmpty()
+            prefs[tokenKey] = tokenValue
             if (refresh.isBlank()) prefs.remove(refreshTokenKey) else prefs[refreshTokenKey] = refresh
             prefs[emailKey] = auth.user.email.trim()
             prefs[displayNameKey] = auth.user.display_name.trim()
             prefs[userIdKey] = auth.user.id.trim()
             prefs[modeKey] = auth.mode.trim().ifBlank { "local" }
         }
+        cachedToken = tokenValue
     }
 
     suspend fun savePairCode(deviceCode: String, userCode: String) {
@@ -79,18 +87,28 @@ class SessionStore(private val context: Context) {
             prefs.remove(displayNameKey)
             prefs.remove(userIdKey)
             prefs.remove(modeKey)
-            // Коды пары не являются auth-сессией; оставляем их, чтобы пользователь мог завершить pairing.
+            // Код пары не является auth-сессией; оставляем его, чтобы пользователь мог завершить pairing.
         }
+        cachedToken = ""
     }
 
     private fun Flow<androidx.datastore.preferences.core.Preferences>.safe(): Flow<androidx.datastore.preferences.core.Preferences> {
         return catch { e ->
-            // Не логируем содержимое/ошибку с данными; просто возвращаем пустые prefs при ошибке чтения.
+            // Не падаем на битых/недоступных prefs; отдаём пустое состояние вместо краша чтения.
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
     }
 
-    private companion object {
-        const val DEFAULT_SERVER_URL = "http://10.0.2.2:8787"
+    companion object {
+        private const val DEFAULT_SERVER_URL = "http://10.0.2.2:8787"
+
+        @Volatile
+        private var cachedToken: String = ""
+
+        /**
+         * Последний известный owner-токен (в памяти процесса).
+         * Используется как безопасный fallback для обратной совместимости сигнатур API.
+         */
+        fun lastKnownToken(): String = cachedToken
     }
 }
