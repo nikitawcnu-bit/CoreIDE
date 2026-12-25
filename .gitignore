@@ -1,17 +1,40 @@
-/target
-corepair-server/target/
+# ===== Build / Rust =====
+/target/
 **/target/
-/.idea
-/.vscode
-*.log
+
+# ===== Logs / temp =====
+**/*.log
+build_err.txt
+_tmp_*
+*.tmp
+
+# ===== OS noise =====
 .DS_Store
 Thumbs.db
+Desktop.ini
 
-build_err.txt
-
-
+# ===== Environment / secrets (never commit real keys) =====
 .env
 .env.*
 !.env.example
+!.env.sample
 corepair-server/.env
-android/local.properties
+
+# ===== Local settings =====
+local.properties
+*.local
+*.local.*
+
+# ===== IDE / editor =====
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+
+# ===== Node (if any tooling is added later) =====
+node_modules/
+
+# NOTE: Do NOT ignore LICENSE, README.md, docs/, or Cargo.lock files.

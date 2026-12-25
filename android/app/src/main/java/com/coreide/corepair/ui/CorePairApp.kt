@@ -1,5 +1,6 @@
 ﻿package com.coreide.corepair.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +72,18 @@ fun CorePairApp(vm: AppViewModel = viewModel()) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: "connect"
+
+    // Системная "Назад": с второстепенных вкладок возвращаемся на "Подключение",
+    // а с корневой вкладки даём системе закрыть экран/приложение.
+    BackHandler(enabled = currentRoute != "connect") {
+        navController.navigate("connect") {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     CorePairTheme {
         val danger = cpDangerColor
@@ -219,7 +232,7 @@ private fun GlassTopBar(state: AppUiState, dark: Boolean) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Компаньон для Android",
+                    text = "Компаньон для CoreIDE",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cpTextSecondary
                 )
@@ -250,7 +263,7 @@ private fun GlassBottomBar(
                 )
             )
             .drawBehind {
-                // Верхняя светлая кромка — главный «стеклянный» акцент.
+                // Верхняя светлая кромка - эффект "стеклянной" панели.
                 drawRect(
                     brush = Brush.horizontalGradient(
                         colors = if (dark) {
@@ -291,12 +304,12 @@ private fun GlassBottomBar(
 @Composable
 private fun StatusPill(state: AppUiState) {
     val (label, color) = when {
-        state.busy -> "Занято" to cpWarnColor
+        state.busy -> "Загрузка" to cpWarnColor
         state.lastError.isNotBlank() -> "Ошибка" to cpDangerColor
         state.pairStatus == "pending" && state.pairCode.isNotBlank() -> "Сопряжение" to cpAccentSecondary
         state.token.isNotBlank() -> "Вход выполнен" to cpSuccessColor
         state.config != null || state.health != null -> "Подключено" to cpAccent
-        else -> "Ожидание" to cpTextSecondary
+        else -> "Не подключено" to cpTextSecondary
     }
     val borderColor = color.copy(alpha = 0.28f)
     Surface(

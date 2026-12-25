@@ -32,7 +32,9 @@
 
 ## Скриншоты
 
-- **Живой preview (GitHub Pages-версия):** [docs/index.html#preview](docs/index.html#preview)
+![Превью интерфейса CoreIDE — редактор кода, дерево проекта и встроенный терминал](docs/screenshots/coreide-preview.svg)
+
+- **Живой preview (лендинг, GitHub Pages):** [docs/index.html#preview](docs/index.html#preview)
 - **UI-мокап (статичный HTML):** [docs/mockup.html](docs/mockup.html)
 - **Реальные скриншоты:** будут добавляться в [`docs/screenshots/`](docs/screenshots/) (см. [`docs/screenshots/README.md`](docs/screenshots/README.md)).
 

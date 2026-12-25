@@ -456,6 +456,11 @@ fn command_actions() -> &'static [CommandAction] {
             detail: "Локальный заглушечный режим",
         },
         CommandAction {
+            id: "shortcuts",
+            label: "??????? ???????",
+            detail: "???????? ?????? ????????? ??????",
+        },
+        CommandAction {
             id: "clear_recent",
             label: "Очистить недавние файлы",
             detail: "Удалить список недавних",
@@ -488,6 +493,7 @@ struct CoreIdeApp {
     command_palette_open: bool,
     command_palette_query: String,
     command_palette_selected: usize,
+    show_shortcuts: bool,
     find_open: bool,
     find_query: String,
     find_match_index: usize,
@@ -535,6 +541,7 @@ impl CoreIdeApp {
             command_palette_open: false,
             command_palette_query: String::new(),
             command_palette_selected: 0,
+            show_shortcuts: false,
             find_open: false,
             find_query: String::new(),
             find_match_index: 0,
@@ -1623,6 +1630,9 @@ impl CoreIdeApp {
                     self.status = "????? ??????? ?? ???????".to_string();
                 }
             }
+            "shortcuts" => {
+                self.show_shortcuts = true;
+            }
             "account" => {
                 self.sidebar_tab = SidebarTab::Account;
                 self.settings.show_sidebar = true;
@@ -1817,10 +1827,14 @@ impl eframe::App for CoreIdeApp {
             self.settings.show_sidebar = true;
         }
         if escape {
-            self.command_palette_open = false;
-            self.command_palette_query.clear();
-            self.command_palette_selected = 0;
-            self.find_open = false;
+            if self.show_shortcuts {
+                self.show_shortcuts = false;
+            } else {
+                self.command_palette_open = false;
+                self.command_palette_query.clear();
+                self.command_palette_selected = 0;
+                self.find_open = false;
+            }
         }
 
         // Top bar
@@ -2557,6 +2571,7 @@ impl eframe::App for CoreIdeApp {
 
         // Command palette overlay
         self.draw_command_palette(ctx, &t);
+        self.draw_shortcuts_window(ctx, &t);
 
         self.persist_settings(false);
     }
@@ -3371,6 +3386,9 @@ impl CoreIdeApp {
                 self.mark_settings_dirty();
                 self.log("Настройки сброшены (аккаунт и недавние файлы сохранены)");
             }
+            if material_button(ui, "??????? ???????", t, false).clicked() {
+                self.show_shortcuts = true;
+            }
         });
 
         ui.add_space(10.0);
@@ -3525,6 +3543,94 @@ impl CoreIdeApp {
             .small()
             .color(t.on_surface_variant),
         );
+    }
+
+    fn draw_shortcuts_window(&mut self, ctx: &egui::Context, t: &theme::MaterialTheme) {
+        if !self.show_shortcuts {
+            return;
+        }
+        let mut open = self.show_shortcuts;
+        let gs = t.glass_style(theme::GlassKind::Popover);
+        let window_frame = egui::Frame::new()
+            .fill(gs.fill)
+            .stroke(Stroke::new(1.0_f32, gs.stroke))
+            .corner_radius(egui::CornerRadius::same(gs.radius))
+            .shadow(shadow_from_spec(t.shadow_spec(theme::ShadowKind::Popover)))
+            .inner_margin(egui::Margin::same(14));
+
+        let resp = egui::Window::new("??????? ???????")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .frame(window_frame)
+            .show(ctx, |ui| {
+                ui.set_min_width(420.0);
+                ui.label(
+                    RichText::new("Основные сочетания клавиш")
+                        .strong()
+                        .color(t.on_surface),
+                );
+                ui.add_space(8.0);
+
+                let shortcuts: [(&str, &str); 14] = [
+                    ("Ctrl+O", "??????? ????"),
+                    ("Ctrl+N", "????? ???????"),
+                    ("Ctrl+S", "????????? ????"),
+                    ("Ctrl+Shift+S", "????????? ???..."),
+                    ("Ctrl+F", "????? ?? ?????"),
+                    ("Ctrl+Shift+F", "????? ?? ???????"),
+                    ("Ctrl+P", "??????? ??????"),
+                    ("Ctrl+W", "??????? ???????"),
+                    ("Ctrl+Tab", "????????? ???????"),
+                    ("Ctrl+,", "??????? ?????????"),
+                    ("??????? ???????", "?????? ??????? (???? ???? ???????)"),
+                    ("??????? ???????", "?????? ??????? (???? ???? ???????)"),
+                    ("Esc", "??????? ??????? / ????"),
+                    ("Enter", "??????????? ???????? ? ???????"),
+                ];
+
+                egui::Grid::new("shortcuts_grid")
+                    .num_columns(2)
+                    .spacing([24.0, 8.0])
+                    .striped(true)
+                    .show(ui, |ui| {
+                        for (keys, desc) in shortcuts {
+                            ui.label(RichText::new(keys).monospace().strong().color(t.primary));
+                            ui.label(RichText::new(desc).color(t.on_surface));
+                            ui.end_row();
+                        }
+                    });
+
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("Закрыть: Esc или кнопка")
+                            .small()
+                            .color(t.on_surface_variant),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if material_button(ui, "???????", t, true).clicked() {
+                            self.show_shortcuts = false;
+                        }
+                    });
+                });
+            });
+
+        if let Some(inner) = &resp {
+            let rect = inner.response.rect;
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Foreground,
+                egui::Id::new("shortcuts_glass_sheen"),
+            ));
+            paint_glass_sheen(&painter, rect, t, gs.radius);
+        }
+
+        if !open {
+            self.show_shortcuts = false;
+        }
     }
 
     fn draw_command_palette(&mut self, ctx: &egui::Context, t: &theme::MaterialTheme) {

@@ -1,0 +1,46 @@
+* text=auto
+
+# Source / docs / config - normalize to LF
+*.rs   text eol=lf
+*.md   text eol=lf
+*.html text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.kt   text eol=lf
+*.kts  text eol=lf
+*.svg  text eol=lf
+*.toml text eol=lf
+
+# Other common text files in this repo
+*.xml        text eol=lf
+*.properties text eol=lf
+*.pro        text eol=lf
+*.json       text eol=lf
+*.js         text eol=lf
+*.css        text eol=lf
+*.sh         text eol=lf
+*.ps1        text eol=lf
+*.txt        text eol=lf
+*.lock       text eol=lf
+.gitignore   text eol=lf
+.gitattributes text eol=lf
+Dockerfile   text eol=lf
+Makefile     text eol=lf
+LICENSE      text eol=lf
+
+# Keep Windows scripts as CRLF if they ever appear
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary (explicit, just in case)
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.jar  binary
+*.apk  binary
+*.aab  binary
+*.keystore binary
+*.jks  binary

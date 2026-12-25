@@ -6,6 +6,8 @@ use serde::de::DeserializeOwned;
 use crate::error::ApiError;
 
 const MAX_BEARER_TOKEN_LEN: usize = 4096;
+// "Bearer " (7 chars) + token + small slack; cheap guard against oversized headers.
+const MAX_AUTH_HEADER_LEN: usize = MAX_BEARER_TOKEN_LEN + 32;
 
 /// JSON extractor that maps parse/validation rejections into ApiError responses.
 pub struct AppJson<T>(pub T);
@@ -62,53 +64,44 @@ pub fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
             "Authorization header must be a valid Bearer token",
         ));
     };
-    let value = value.trim();
-    let Some((scheme, token)) = value.split_once(' ') else {
-        return Err(ApiError::unauthorized(
-            "invalid_authorization",
-            "Authorization header must use Bearer scheme",
-        ));
-    };
-    if !scheme.eq_ignore_ascii_case("bearer") {
-        return Err(ApiError::unauthorized(
-            "invalid_authorization",
-            "Authorization header must use Bearer scheme",
-        ));
-    }
-    let token = token.trim();
-    if token.is_empty() || token.chars().count() > MAX_BEARER_TOKEN_LEN {
-        return Err(ApiError::unauthorized(
+
+    extract_bearer_token(value).ok_or_else(|| {
+        ApiError::unauthorized(
             "invalid_authorization",
             "Authorization header must be a valid Bearer token",
-        ));
-    }
-    if token.chars().any(|c| c.is_control() || c.is_whitespace()) {
-        return Err(ApiError::unauthorized(
-            "invalid_authorization",
-            "Authorization header must be a valid Bearer token",
-        ));
-    }
-    Ok(token.to_string())
+        )
+    })
 }
 
 pub fn optional_bearer_token(headers: &HeaderMap) -> Option<String> {
     let value = headers
         .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())?
-        .trim();
+        .and_then(|v| v.to_str().ok())?;
+    extract_bearer_token(value)
+}
 
-    // Accept "Bearer <token>" case-insensitively for the scheme.
+fn extract_bearer_token(value: &str) -> Option<String> {
+    // Fast reject: avoid scanning absurdly large or malformed header values.
+    if value.len() > MAX_AUTH_HEADER_LEN {
+        return None;
+    }
+
+    let value = value.trim();
     let (scheme, token) = value.split_once(' ')?;
     if !scheme.eq_ignore_ascii_case("bearer") {
         return None;
     }
+
     let token = token.trim();
-    if token.is_empty() || token.chars().count() > MAX_BEARER_TOKEN_LEN {
+    if token.is_empty() || token.len() > MAX_BEARER_TOKEN_LEN {
         return None;
     }
-    if token.chars().any(|c| c.is_control() || c.is_whitespace()) {
+
+    // Reject garbage/control/whitespace/non-ASCII-visible tokens.
+    if !token.bytes().all(|b| b.is_ascii_graphic()) {
         return None;
     }
+
     Some(token.to_string())
 }
 
